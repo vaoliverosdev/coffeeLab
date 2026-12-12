@@ -336,3 +336,29 @@ Victor Oliveros
 
 - GitHub: https://github.com/vaoliverosdev
 - LinkedIn: https://www.linkedin.com/in/victor-andres-oliveros-p%C3%A9rez-087035382
+
+## Fotos e avatares (18.11)
+
+Os novos uploads são privados e ficam na tabela `stored_images` do mesmo banco da aplicação.
+Em produção, use PostgreSQL persistente com backups. A aplicação cria a tabela ao iniciar
+e a migração Alembic 004 atende instalações versionadas. O downgrade remove as imagens.
+Monitore a cota do banco, incluindo índices e backups.
+
+Aceita JPG, PNG e WebP estáticos até 5 MB e 16 megapixels. O servidor corrige a orientação,
+remove metadados e grava apenas a versão WebP (avatar até 512 px e 128 KiB, café até 1280 px
+e 512 KiB). A substituição remove a versão anterior. Guarde os originais separadamente.
+A leitura de /api/images/{key} exige Bearer da conta proprietária e conexão.
+Avatares do Google continuam externos. Fotos de compartilhamento não entram no banco.
+
+### Importar arquivos antigos
+
+Use um backup confiável fora de static, com as pastas avatars e coffees e os nomes originais.
+Configure DATABASE_URL para o banco correspondente, faça backup dele e confira a simulação.
+
+```sh
+python import_images.py /caminho/backup/uploads
+python import_images.py /caminho/backup/uploads --apply
+```
+
+A ferramenta só altera registros que ainda apontam para o mesmo arquivo legado. Pode ser repetida.
+Não remove originais nem recupera arquivos ausentes. Sem backup, envie a foto novamente.

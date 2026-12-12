@@ -7,7 +7,7 @@ import re
 from jose import jwt
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import create_engine, String, Integer, Boolean, Text, Float, Date, DateTime, ForeignKey, JSON
+from sqlalchemy import CheckConstraint, LargeBinary, create_engine, String, Integer, Boolean, Text, Float, Date, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import sessionmaker, DeclarativeBase, Mapped, mapped_column, relationship
 
 DEFAULT_SECRET_KEY = "change-me-to-something-really-truly-secret"
@@ -531,3 +531,15 @@ class BeverageResponse(BeverageCreate):
 
 class ExtractionResult(ExtractionResponse):
     stock_deducted: float
+
+
+class StoredImage(Base):
+    __tablename__ = "stored_images"
+    __table_args__ = (
+        CheckConstraint("(avatar_id IS NULL) <> (coffee_id IS NULL)", name="one_image_target"),
+    )
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    avatar_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    coffee_id: Mapped[Optional[int]] = mapped_column(ForeignKey("cafes.id", ondelete="CASCADE"), unique=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary)

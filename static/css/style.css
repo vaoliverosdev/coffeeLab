@@ -1964,3 +1964,11 @@ html.coffee-lab-mobile .flavor-btn {
     transition-duration: 0.01ms !important;
   }
 }
+
+button.coffee-card-img-wrapper { border: 0; padding: 0; color: inherit; }
+.photo-action {
+    position: absolute; right: 10px; bottom: 10px;
+    padding: 5px 10px; border-radius: 16px;
+    background: rgba(20, 15, 12, .8); color: white; font-size: 12px;
+}
+button.avatar-edit-label { opacity: 1; border: 0; width: 100%; }

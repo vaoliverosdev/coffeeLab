@@ -1350,6 +1350,9 @@ async function apiFetch(
     function logout() {
         state.token = null;
         state.user = null;
+        photoObserver.disconnect();
+        coffeeGrid?.replaceChildren();
+        updateUserDOM(null);
 
         localStorage.removeItem("coffee_lab_token");
         localStorage.removeItem("coffee_lab_user");
@@ -1401,6 +1404,65 @@ async function apiFetch(
             }
         }
     }
+
+        // Only attach credentials to same-origin Coffee Lab image endpoints.
+        const imageRequests = new Map();
+        const activePhotos = new WeakMap();
+        async function displayPhoto(img, url, fallback) {
+            const token = state.token;
+            const version = {};
+            activePhotos.set(img, version);
+            const current = () => img.isConnected && token === state.token && activePhotos.get(img) === version;
+            if (!url) return fallback();
+            img.onerror = () => { if (current()) fallback(); };
+            if (!/^\/api\/images\/[a-f0-9]{32}$/.test(url)) {
+                img.src = url;
+                return;
+            }
+            try {
+                const pending = imageRequests.get(url);
+                let request = pending?.token === token ? pending.request : null;
+                if (!request) {
+                    request = fetch(url, {
+                        headers: {Authorization: `Bearer ${token}`}, cache: 'no-store', redirect: 'error'
+                    }).then(response => {
+                        if (!response.ok) throw new Error('Imagem indisponível');
+                        return response.blob();
+                    }).finally(() => {
+                        if (imageRequests.get(url)?.request === request) imageRequests.delete(url);
+                    });
+                    imageRequests.set(url, {token, request});
+                }
+                const blob = await request;
+                if (!current()) return;
+                const src = URL.createObjectURL(blob);
+                img.src = src;
+                try { await img.decode(); } finally { URL.revokeObjectURL(src); }
+            } catch {
+                if (current()) fallback();
+            }
+        }
+
+        const photoObserver = new IntersectionObserver(entries => {
+            for (const {target, isIntersecting} of entries) {
+                if (!isIntersecting) continue;
+                photoObserver.unobserve(target);
+                displayPhoto(target, target.dataset.photo, () => {
+                    const icon = document.createElement('span');
+                    icon.className = 'placeholder-icon';
+                    icon.textContent = '☕';
+                    target.replaceWith(icon);
+                });
+            }
+        }, {rootMargin: '200px'});
+
+        function checkPhoto(file) {
+            if (!navigator.onLine) throw new Error('Conecte-se à internet para enviar a foto.');
+            if (file.size > 5 * 1024 * 1024) throw new Error('Escolha uma foto de até 5 MB.');
+            if (file.type && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                throw new Error('Escolha uma foto JPG, PNG ou WebP.');
+            }
+        }
 
         function updateUserDOM(user = state.user) {
             const avatarImgs = [
@@ -1459,13 +1521,14 @@ async function apiFetch(
             const defaultAvatar = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E";
 
             avatarImgs.forEach((avatarImg) => {
-                avatarImg.onerror = () => {
+                if (user?.avatar_url && avatarImg.dataset.source === user.avatar_url) return;
+                avatarImg.dataset.source = user?.avatar_url || '';
+                avatarImg.src = defaultAvatar;
+                displayPhoto(avatarImg, user?.avatar_url, () => {
+                    delete avatarImg.dataset.source;
+                    avatarImg.onerror = null;
                     avatarImg.src = defaultAvatar;
-                };
-
-                avatarImg.src = user?.avatar_url
-                    ? user.avatar_url
-                    : defaultAvatar;
+                });
             });
             }
 
@@ -1639,11 +1702,12 @@ async function apiFetch(
             <div class="coffee-card">
                 <button class="coffee-card-fav" onclick="window.coffeeActions.toggleFav(${id},
     ${c.is_favorite})">${c.is_favorite ? '&#9733;' : '&#9734;'}</button>
-                <div class="coffee-card-img-wrapper"
+                <button type="button" class="coffee-card-img-wrapper" aria-label="Alterar foto de ${escapeHTML(c.name)}"
     onclick="window.coffeeActions.triggerPhotoUpload(${id})">
-                ${photoUrl ? `<img src="${photoUrl}" alt="${escapeHTML(c.name)}" loading="lazy" decoding="async">` : '<span class="placeholder-icon">&#9749;</span>'}
+                ${photoUrl ? `<img data-photo="${photoUrl}" alt="${escapeHTML(c.name)}" loading="lazy" decoding="async">` : '<span class="placeholder-icon">&#9749;</span>'}
                 ${Number.isFinite(scaScore) ? `<span class="coffee-card-sca">SCA ${escapeHTML(scaScore.toFixed(1))}</span>` : ''}
-                </div>
+                <span class="photo-action">${photoUrl ? 'Trocar foto' : 'Adicionar foto'}</span>
+                </button>
                 <div class="coffee-card-content">
                 <h3 class="coffee-card-title">${escapeHTML(c.name)}</h3>
                 <div class="coffee-card-roastery">${escapeHTML(c.roastery)}</div>
@@ -1668,6 +1732,8 @@ async function apiFetch(
             </div>
             `;
             }).join('');
+            photoObserver.disconnect();
+            coffeeGrid.querySelectorAll('img[data-photo]').forEach(img => photoObserver.observe(img));
         }
 
         window.coffeeActions = {
@@ -1694,13 +1760,15 @@ async function apiFetch(
             triggerPhotoUpload: (id) => {
             const i = document.createElement('input');
             i.type = 'file';
-            i.accept = 'image/*';
+            i.accept = 'image/jpeg,image/png,image/webp';
             i.onchange = async (e) => {
                 const f = e.target.files[0];
                 if (!f) return;
                 const fd = new FormData();
                 fd.append('file', f);
                 try {
+                checkPhoto(f);
+                showToast('Enviando foto…', 'info');
                 await apiFetch(`/api/coffees/${id}/photo`, { method: 'POST', body: fd });
                 showToast('Foto salva!');
                 fetchAndRenderCoffees();
@@ -2660,10 +2728,14 @@ async function apiFetch(
             body.append('file', file);
 
             try {
+                checkPhoto(file);
+                const session = state.token;
+                showToast('Enviando foto…', 'info');
                 const result = await apiFetch('/api/auth/me/avatar', {
                     method: 'POST',
                     body
                 });
+                if (state.token !== session) return;
                 state.user = {
                     ...state.user,
                     avatar_url: result.avatar_url

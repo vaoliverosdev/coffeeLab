@@ -4,7 +4,7 @@ import hashlib
 import secrets
 import smtplib
 import ssl
-from io import BytesIO
+from fastapi.responses import Response
 from email.message import EmailMessage
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,7 +16,8 @@ from fastapi import FastAPI, Depends, HTTPException, status, File, UploadFile, Q
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
-from PIL import Image, UnidentifiedImageError
+from image_storage import prepare_upload, replace_image
+from core import StoredImage
 from jose import jwt, JWTError
 from sqlalchemy.orm import Session, relationship
 from sqlalchemy import or_, desc
@@ -36,13 +37,7 @@ from core import (
 import httpx
 import re
 
-AVATAR_DIR = Path(__file__).parent / "static" / "uploads" / "avatars"
-COFFEE_DIR = Path(__file__).parent / "static" / "uploads" / "coffees"
 AUTH_RATE_LIMIT: dict[str, list[datetime]] = {}
-MAX_IMAGE_BYTES = 5 * 1024 * 1024
-MAX_IMAGE_PIXELS = 16_000_000
-ALLOWED_IMAGE_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
-
 def get_allowed_origins() -> list[str]:
     value = get_settings().allowed_origins.strip()
     if not value or value == "*":
@@ -200,38 +195,11 @@ async def verify_google_credential(credential: str) -> dict:
         "avatar_url": profile.get("picture"),
     }
 
-async def read_valid_image_upload(file: UploadFile) -> tuple[bytes, str]:
-    if file.content_type and file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
-        raise HTTPException(status_code=400, detail="Envie uma imagem JPG, PNG ou WebP.")
-
-    content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="Envie uma imagem válida.")
-    if len(content) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=400, detail="Imagem muito grande. O limite é 5 MB.")
-
-    try:
-        with Image.open(BytesIO(content)) as image:
-            image.verify()
-            image_format = image.format
-            width, height = image.size
-    except (UnidentifiedImageError, OSError):
-        raise HTTPException(status_code=400, detail="Arquivo de imagem inválido.")
-
-    if image_format not in ALLOWED_IMAGE_FORMATS:
-        raise HTTPException(status_code=400, detail="Formato de imagem não suportado.")
-    if width * height > MAX_IMAGE_PIXELS:
-        raise HTTPException(status_code=400, detail="Imagem muito grande em resolução.")
-
-    return content, ALLOWED_IMAGE_FORMATS[image_format]
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_runtime_settings()
     Base.metadata.create_all(bind=engine)
     ensure_auth_columns()
-    AVATAR_DIR.mkdir(parents=True, exist_ok=True)
-    COFFEE_DIR.mkdir(parents=True, exist_ok=True)
     yield
 
 app = FastAPI(title="Coffee Lab", version="0.5.0", lifespan=lifespan)
@@ -522,13 +490,26 @@ async def disconnect_google_account(
 @app.post("/api/auth/me/avatar")
 async def upload_avatar(file: UploadFile = File(...), authorization: Annotated[str | None, Depends(get_token_from_header)] = None, db: Session = Depends(get_db)):
     u = await get_current_user(db, token=authorization)
-    image_bytes, ext = await read_valid_image_upload(file)
-    filename = f"user_{u.id}_{secrets.token_hex(8)}{ext}"
-    with open(AVATAR_DIR / filename, "wb") as b:
-        b.write(image_bytes)
-    u.avatar_url = f"/static/uploads/avatars/{filename}"
+    data = await prepare_upload(file, avatar=True)
+    user = db.query(User).filter_by(id=u.id).with_for_update().one()
+    url = replace_image(db, user, data)
     db.commit()
-    return {"avatar_url": u.avatar_url}
+    return {"avatar_url": url}
+
+
+@app.get("/api/images/{key}", response_class=Response)
+async def get_image(key: str, authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
+                    db: Session = Depends(get_db)):
+    user = await get_current_user(db, token=authorization)
+    content = db.query(StoredImage.content).filter(
+        StoredImage.key == key,
+        or_(StoredImage.avatar_id == user.id,
+            StoredImage.coffee_id.in_(db.query(Coffee.id).filter(Coffee.user_id == user.id))),
+    ).scalar()
+    if content is None:
+        raise HTTPException(404, "Imagem não encontrada.")
+    return Response(content, media_type="image/webp",
+                    headers={"Cache-Control": "private, no-store", "Vary": "Authorization"})
 
 # --- ENDPOINTS DE CAFÉS ---
 @app.post("/api/coffees", response_model=CoffeeResponse)
@@ -578,21 +559,21 @@ async def delete_coffee(coffee_id: int, authorization: Annotated[str | None, Dep
     u = await get_current_user(db, token=authorization)
     c = db.query(Coffee).filter(Coffee.id == coffee_id, Coffee.user_id == u.id).first()
     if not c: raise HTTPException(status_code=404, detail="Café não encontrado")
+    db.query(StoredImage).filter_by(coffee_id=c.id).delete(synchronize_session=False)
     db.delete(c); db.commit()
     return {"detail": "Café removido com sucesso"}
 
 @app.post("/api/coffees/{coffee_id}/photo")
 async def upload_coffee_photo(coffee_id: int, file: UploadFile = File(...), authorization: Annotated[str | None, Depends(get_token_from_header)] = None, db: Session = Depends(get_db)):
     u = await get_current_user(db, token=authorization)
-    c = db.query(Coffee).filter(Coffee.id == coffee_id, Coffee.user_id == u.id).first()
-    if not c: raise HTTPException(status_code=404, detail="Café não encontrado")
-    image_bytes, ext = await read_valid_image_upload(file)
-    filename = f"coffee_{c.id}_{secrets.token_hex(8)}{ext}"
-    with open(COFFEE_DIR / filename, "wb") as b:
-        b.write(image_bytes)
-    c.photo_url = f"/static/uploads/coffees/{filename}"
+    data = await prepare_upload(file, avatar=False)
+    coffee = db.query(Coffee).filter_by(id=coffee_id, user_id=u.id).with_for_update().first()
+    if not coffee:
+        raise HTTPException(404, "Café não encontrado")
+    url = replace_image(db, coffee, data)
     db.commit()
-    return {"photo_url": c.photo_url}
+    return {"photo_url": url}
+
 
 # --- ENDPOINTS DE INVENTÁRIO / ESTOQUE ---
 @app.get("/api/stock", response_model=List[StockResponse])

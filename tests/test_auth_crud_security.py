@@ -205,7 +205,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
 
     assert '"display": "standalone"' in manifest
     assert '"purpose": "any maskable"' in manifest
-    assert "coffee-lab-v18.10" in sw
+    assert "coffee-lab-v18.11" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -261,3 +261,69 @@ def test_extraction_stock_transaction():
         history = client.get(path + "/movements").json()
         assert [m["quantity_changed"] for m in history if m["action_type"] == "consumo"] == [-15]
         assert client.post(url, json={"total_time": 30}).json()["stock_deducted"] == 0
+
+
+def test_private_images_persist_and_replace():
+    from io import BytesIO
+    from PIL import Image
+    from core import StoredImage, SessionLocal
+
+    AUTH_RATE_LIMIT.clear()
+    buf = BytesIO()
+    metadata = Image.Exif()
+    metadata[270] = "private description"
+    metadata[274] = 6
+    Image.new("RGB", (1600, 800), "brown").save(buf, "JPEG", exif=metadata)
+    files = {"file": ("photo.jpg", buf.getvalue(), "image/jpeg")}
+    with TestClient(app) as client:
+        owner, _ = register_verify_login(client, "photo")
+        other, _ = register_verify_login(client, "viewer")
+        coffee = client.post("/api/coffees", headers=owner, json=coffee_payload()).json()
+        endpoint = f"/api/coffees/{coffee['id']}/photo"
+        assert client.post(endpoint, headers=other, files=files).status_code == 404
+        avatar = client.post("/api/auth/me/avatar", headers=owner, files=files).json()["avatar_url"]
+        photo = client.post(endpoint, headers=owner, files=files).json()["photo_url"]
+
+    engine.dispose()
+    with TestClient(app) as client:
+        for url, size in [(avatar, (256, 512)), (photo, (640, 1280))]:
+            assert url.startswith("/api/images/")
+            assert client.get(url).status_code == 401
+            assert client.get(url, headers=other).status_code == 404
+            response = client.get(url, headers=owner)
+            assert response.headers["content-type"] == "image/webp"
+            assert "no-store" in response.headers["cache-control"]
+            with Image.open(BytesIO(response.content)) as image:
+                assert image.size == size
+                assert not image.getexif()
+        for bad in [b"invalid", b"a" * (5 * 1024 * 1024 + 1)]:
+            assert client.post(endpoint, headers=owner,
+                               files={"file": ("photo.jpg", bad, "image/jpeg")}).status_code == 400
+            assert client.get(photo, headers=owner).is_success
+        fresh = client.post(endpoint, headers=owner, files=files).json()["photo_url"]
+        assert client.get(photo, headers=owner).status_code == 404
+        assert client.get(fresh, headers=owner).is_success
+        assert client.delete(endpoint.removesuffix("/photo"), headers=owner).is_success
+        with SessionLocal() as db:
+            assert db.query(StoredImage).filter_by(coffee_id=coffee["id"]).count() == 0
+        assert client.get(avatar, headers=owner).is_success
+
+
+def test_import_legacy_avatar(tmp_path):
+    from PIL import Image
+    from core import User, SessionLocal
+    from import_images import import_images
+
+    with SessionLocal.begin() as db:
+        user = User(email="backup@example.com", name="Backup", hashed_password="unused")
+        db.add(user)
+        db.flush()
+        name = f"user_{user.id}_0123456789abcdef.jpg"
+        user.avatar_url = f"/static/uploads/avatars/{name}"
+    assert import_images(tmp_path, True)["missing"] == 1
+    folder = tmp_path / "avatars"
+    folder.mkdir()
+    Image.new("RGB", (30, 30)).save(folder / name)
+    assert import_images(tmp_path)["available"] == 1
+    assert import_images(tmp_path, True)["imported"] == 1
+    assert import_images(tmp_path, True)["imported"] == 0
