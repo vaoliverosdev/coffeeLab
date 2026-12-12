@@ -2,29 +2,29 @@ from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import desc
-from sqlalchemy.orm import Session, contains_eager
+from sqlalchemy.orm import Session
 
+from backend.config import utc_now
 from backend.database import get_db
+from backend.forecast import stock_forecasts
 from backend.models import Coffee, Stock, StockMovement
-from backend.schemas import StockResponse, StockUpdate
+from backend.schemas import StockOverview, StockResponse, StockUpdate
 from backend.security import get_current_user, get_token_from_header
 
 router = APIRouter()
 
 
-@router.get("/api/stock", response_model=List[StockResponse])
+@router.get("/api/stock", response_model=List[StockOverview])
 async def list_stock(
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
-    return (
-        db.query(Stock)
-        .join(Coffee).options(contains_eager(Stock.coffee))
-        .filter(Coffee.user_id == u.id)
-        .order_by(Stock.current_quantity.asc())
-        .all()
-    )
+    result = []
+    for item, forecast, _ in stock_forecasts(db, u.id, utc_now()):
+        item.forecast = forecast
+        result.append(item)
+    return result
 
 
 @router.put("/api/stock/{stock_id}", response_model=StockResponse)

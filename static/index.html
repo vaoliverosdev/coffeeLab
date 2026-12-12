@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.24">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.24">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.24">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.24">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.24">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.24">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.25">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.25">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.25">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.25">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.25">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.25">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -384,7 +384,7 @@
                         <label class="notification-setting-row">
                             <span>
                                 <strong>Estoque baixo e crítico</strong>
-                                <small>Avise quando grãos passarem do limite configurado.</small>
+                                <small>Avise até 7 dias antes de atingir o mínimo e quando o estoque estiver baixo. Use mínimo de 0 g para silenciar um café.</small>
                             </span>
                             <input type="checkbox" id="notify-stock-enabled">
                         </label>
@@ -453,10 +453,11 @@
                 <div class="view-header">
                     <div>
                         <h1>Estoque</h1>
-                        <p>Acompanhe o peso atual dos seus grãos e evite ficar sem café.</p>
+                        <p>Acompanhe o consumo e planeje sua próxima compra.</p>
                     </div>
                 </div>
 
+                <section id="stock-outlook" class="card" aria-label="Previsão de consumo" hidden></section>
                 <div class="card" style="padding: 0; overflow: hidden; margin-top: 20px;">
                     <table class="stock-table">
                         <thead>
@@ -1248,6 +1249,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script type="module" src="/static/js/app.js?v=18.24"></script>
+    <script type="module" src="/static/js/app.js?v=18.25"></script>
 </body>
 </html>

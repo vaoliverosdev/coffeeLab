@@ -446,3 +446,9 @@ Em **Extrações**, marque preparos como favoritos ou salve a receita de destaqu
 Busque por café, receita, método, observações ou notas percebidas. Combine datas inclusivas em UTC, método, nota mínima e ordenação. A busca e os favoritos precisam de conexão. A linha do tempo sem filtros e as comparações já consultadas usam o cache offline por conta.
 
 Marque dois preparos em **Comparar** e escolha **Salvar comparação**. Os pares ficam na conta e mostram as avaliações mais recentes, o tempo medido e a dose registrada quando disponível. Nome e método acompanham a receita atual. Remover uma comparação mantém os preparos. A migração 009 cria as tabelas de favoritos e comparações. Repetições anteriores à migração podem ser vinculadas manualmente.
+
+## Estoque inteligente
+
+O app soma as baixas de consumo confirmadas de cada café nos últimos 30 dias (datas UTC, incluindo hoje). Divide pelo número de dias desde o primeiro consumo, limitado a 30, incluindo dias sem preparo. Compras e ajustes alteram o saldo, sem entrar na média. Após três dias distintos com consumo na janela, o app projeta a demanda semanal e arredonda para cima os dias de duração e de chegada ao mínimo. A demanda pode superar o saldo disponível.
+
+Em Estoque → Ajustar, defina o mínimo em gramas. Com até sete dias para atingir esse valor, aparece o aviso de reposição. Ao atingir o limite, o alerta de estoque baixo ou crítico tem prioridade mesmo sem histórico. Zero desativa os alertas daquele café. O sino respeita as preferências de estoque. Notificações do sistema dependem de permissão e do app em execução. Offline, a previsão corresponde à última consulta salva.

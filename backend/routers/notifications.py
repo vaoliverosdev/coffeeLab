@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from backend.config import utc_now
 from backend.database import get_db
-from backend.models import Beverage, Coffee, Extraction, Recipe, SensoryLog, Stock
+from backend.forecast import stock_forecasts
+from backend.models import Beverage, Coffee, Extraction, Recipe, SensoryLog
 from backend.schemas import NotificationItem
 from backend.security import get_current_user, get_token_from_header
 
@@ -23,24 +24,17 @@ async def get_notifications(
     now = utc_now()
     notifications: list[NotificationItem] = []
 
-    stock_items = (
-        db.query(Stock)
-        .join(Coffee)
-        .filter(Coffee.user_id == u.id)
-        .order_by(Stock.current_quantity.asc())
-        .all()
-    )
-    for item in stock_items:
+    for item, forecast, cycle in stock_forecasts(db, u.id, now):
         min_qty = max(float(item.min_quantity or 0), 0)
         current_qty = float(item.current_quantity or 0)
         coffee_name = item.coffee.name if item.coffee else "Café"
         if min_qty <= 0:
             continue
-        critical_limit = max(15.0, min_qty * 0.35)
+        critical_limit = min(min_qty, max(15.0, min_qty * 0.35))
         if current_qty <= critical_limit:
             notifications.append(
                 NotificationItem(
-                    id=f"stock-critical-{item.id}-{int(current_qty)}",
+                    id=f"stock-critical-{item.id}-{cycle}",
                     type="stock_critical",
                     title="Estoque crítico",
                     message=f"{coffee_name} está com {current_qty:g}g. Reabasteça antes do próximo preparo.",
@@ -52,12 +46,27 @@ async def get_notifications(
         elif current_qty <= min_qty:
             notifications.append(
                 NotificationItem(
-                    id=f"stock-low-{item.id}-{int(current_qty)}",
+                    id=f"stock-low-{item.id}-{cycle}",
                     type="stock_low",
                     title="Estoque baixo",
-                    message=f"{coffee_name} está abaixo do limite configurado ({current_qty:g}g de {min_qty:g}g).",
+                    message=f"{coffee_name} atingiu o limite configurado ({current_qty:g}g de {min_qty:g}g).",
                     severity="warning",
                     created_at=item.updated_at or now,
+                    action_url="#/stock",
+                )
+            )
+
+        elif forecast.restock_soon:
+            days = forecast.days_to_minimum
+            period = "1 dia" if days == 1 else f"{days} dias"
+            notifications.append(
+                NotificationItem(
+                    id=f"stock-forecast-{item.id}-{cycle}",
+                    type="stock_forecast",
+                    title="Planeje a reposição",
+                    message=f"{coffee_name} pode atingir o mínimo de {min_qty:g} g em cerca de {period}. Saldo: {current_qty:g} g.",
+                    severity="warning",
+                    created_at=now,
                     action_url="#/stock",
                 )
             )

@@ -43,7 +43,7 @@ function saveStoredIdList(key, values) {
 
 function isNotificationAllowedBySettings(item, settings) {
   if (item.type === 'coffee_time') return settings.coffeeTimeEnabled;
-  if (item.type === 'stock_low' || item.type === 'stock_critical') return settings.stockEnabled;
+  if (['stock_low', 'stock_critical', 'stock_forecast'].includes(item.type)) return settings.stockEnabled;
   if (item.type === 'achievement') return settings.achievementsEnabled;
   if (item.type === 'new_recipe') return settings.recipesEnabled;
   return true;
@@ -155,6 +155,7 @@ async function refreshNotifications({ notify = false } = {}) {
   if (!state.token) return;
   const settings = getNotificationSettings();
   const items = [];
+  const token = state.token;
 
   try {
     const remoteItems = await apiFetch('/api/notifications');
@@ -163,6 +164,7 @@ async function refreshNotifications({ notify = false } = {}) {
     console.warn('[Notifications] Não foi possível carregar alertas remotos:', error.message);
   }
 
+  if (token !== state.token) return;
   const coffeeTimeItem = buildCoffeeTimeNotification(settings);
   if (coffeeTimeItem) items.unshift(coffeeTimeItem);
 

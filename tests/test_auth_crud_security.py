@@ -15,11 +15,10 @@ os.environ["GOOGLE_CLIENT_ID"] = ""
 
 from fastapi.testclient import TestClient
 
-from backend.database import Base, engine
 from backend.config import get_settings, validate_runtime_settings
+from backend.database import Base, engine
 from main import app
 from usage_limits import AuthWindow
-
 
 TEST_DB_PATH = Path(tempfile.gettempdir()) / "coffee_lab_pytest.db"
 
@@ -219,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.24" in sw
+    assert "coffee-lab-v18.25" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -280,9 +279,11 @@ def test_extraction_stock_transaction():
 
 def test_private_images_persist_and_replace():
     from io import BytesIO
+
     from PIL import Image
-    from backend.models import StoredImage
+
     from backend.database import SessionLocal
+    from backend.models import StoredImage
 
     with engine.begin() as conn:
         conn.execute(AuthWindow.__table__.delete())
@@ -328,8 +329,9 @@ def test_private_images_persist_and_replace():
 
 def test_import_legacy_avatar(tmp_path):
     from PIL import Image
-    from backend.models import User
+
     from backend.database import SessionLocal
+    from backend.models import User
     from import_images import import_images
 
     with SessionLocal.begin() as db:
@@ -392,10 +394,12 @@ def test_session_revocation():
 def test_shared_auth_limits():
     from datetime import timedelta
     from types import SimpleNamespace
+
     import pytest
     from fastapi import HTTPException
-    from backend.database import SessionLocal
+
     from backend.config import utc_now
+    from backend.database import SessionLocal
     from usage_limits import check_auth_rate_limit
 
     def attempt(ip, account):
@@ -415,8 +419,10 @@ def test_shared_auth_limits():
 
 
 def test_barista_quotas_costs_and_outages(monkeypatch):
-    import httpx
     from decimal import Decimal
+
+    import httpx
+
     from backend.database import SessionLocal
     from usage_limits import AIUsage
 
@@ -586,3 +592,62 @@ def test_history_filters_highlights_and_saved_pairs():
         for path in (fav, pair):
             assert client.put(path+"?enabled=false", headers=auth).is_success
         assert not get("/comparisons")["items"] and not get("?favorites=true")["items"]
+
+
+def test_stock_forecast():
+    from datetime import timedelta
+
+    from backend.config import utc_now
+    from backend.forecast import project
+    from backend.models import StockMovement
+
+    now = utc_now()
+    assert project(now, 100, 50, now, 1, 20).daily_g is None
+    assert project(now, 100, 50, now - timedelta(days=40), 3, 90).daily_g == 3
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        auth, _ = register_verify_login(client, "forecast")
+        other, _ = register_verify_login(client, "isolated")
+        client.post("/api/coffees", headers=auth, json=coffee_payload())
+        url = "/api/stock"
+        item = client.get(url, headers=auth).json()[0]
+        assert item["forecast"]["daily_g"] is None
+        stock = item["id"]
+
+        def adjust(qty, minimum=50):
+            response = client.put(
+                f"{url}/{stock}", headers=auth,
+                json={"current_quantity": qty, "min_quantity": minimum},
+            )
+            assert response.status_code == 200
+
+        def alerts(headers):
+            items = client.get("/api/notifications", headers=headers).json()
+            return [x for x in items if x["type"].startswith("stock_")]
+
+        adjust(150)
+        with engine.begin() as conn:
+            conn.execute(StockMovement.__table__.insert(), [
+                dict(stock_id=stock, action_type="consumo", quantity_changed=-15,
+                     created_at=now - timedelta(days=i)) for i in range(3)
+            ])
+        forecast = client.get(url, headers=auth).json()[0]["forecast"]
+        assert forecast["days_left"] == 10
+        assert forecast["days_to_minimum"] == 7
+        assert forecast["next_week_g"] == 105
+        assert not alerts(other)
+        warning, = alerts(auth)
+        assert warning["type"] == "stock_forecast"
+        adjust(120)
+        assert alerts(auth)[0]["id"] == warning["id"]
+        adjust(50)
+        assert [a["type"] for a in alerts(auth)] == ["stock_low"]
+        adjust(10)
+        assert [a["type"] for a in alerts(auth)] == ["stock_critical"]
+        adjust(10, 0)
+        assert not alerts(auth)
+        adjust(120)
+        assert alerts(auth)[0]["id"] != warning["id"]
+        client.post(f"{url}/{stock}/refill?quantity_added=250", headers=auth)
+        assert not alerts(auth)

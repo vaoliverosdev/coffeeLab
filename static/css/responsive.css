@@ -965,3 +965,30 @@ html:not([data-theme="dark"]) #view-stock .badge-warning { color: #7c4608; }
 html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
   touch-action: pan-y pinch-zoom;
 }
+
+#stock-outlook {
+  padding: 18px;
+  border-inline-start: 4px solid var(--action);
+  overflow-wrap: anywhere;
+}
+#stock-outlook h2 { margin: 5px 0; font-size: 1.6rem; }
+#stock-outlook small, .stock-duration {
+  display: block;
+  color: var(--text-secondary);
+  white-space: normal;
+  line-height: 1.45;
+}
+.stock-duration { margin-top: 6px; font-size: .8rem; }
+#stock-outlook details { font-size: .875rem; line-height: 1.55; }
+#stock-outlook summary { cursor: pointer; color: var(--action); padding: 12px 0 2px; }
+.restock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  margin-top: 14px;
+  padding-top: 14px;
+  font-size: .875rem;
+}
+.restock-row .btn { width: auto; flex: none; min-height: 44px; white-space: nowrap; }

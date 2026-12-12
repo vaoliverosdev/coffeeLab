@@ -164,6 +164,18 @@ class StockUpdate(BaseModel):
         return value
 
 
+class StockForecast(BaseModel):
+    as_of: date
+    observed_days: int
+    active_days: int
+    consumed_g: float
+    daily_g: float | None
+    next_week_g: float | None
+    days_left: int | None
+    days_to_minimum: int | None
+    restock_soon: bool
+
+
 class StockResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -174,6 +186,10 @@ class StockResponse(BaseModel):
     is_opened: bool
     updated_at: datetime
     coffee: CoffeeResponse
+
+
+class StockOverview(StockResponse):
+    forecast: StockForecast
 
 
 class RecipeCreate(BaseModel):

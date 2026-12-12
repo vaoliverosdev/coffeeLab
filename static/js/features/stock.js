@@ -1,3 +1,4 @@
+import { refreshNotifications } from './notifications.js';
 import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML, safeNumber, safeId, isQueuedResponse } from '../shared/ui.js';
@@ -8,7 +9,10 @@ const stockTableBody = document.getElementById('stock-table-body');
 async function fetchAndRenderStock() {
   if (!state.token || location.hash !== '#/stock') return;
   try {
-    state.stockItems = await apiFetch('/api/stock');
+    const token = state.token;
+    const items = await apiFetch('/api/stock');
+    if (token !== state.token) return;
+    state.stockItems = items;
     renderStockTable();
   } catch (err) {
     if (err.message === 'OFFLINE_NO_CACHE') {
@@ -21,7 +25,52 @@ async function fetchAndRenderStock() {
   }
 }
 
+const outlook = document.getElementById('stock-outlook');
+window.addEventListener('coffee:logout', () => {
+  outlook?.replaceChildren();
+  if (outlook) outlook.hidden = true;
+  stockTableBody?.replaceChildren();
+});
+const grams = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+const days = n => n === 1 ? '1 dia' : `${Number(n)} dias`;
+
+function prediction(item) {
+  const f = item.forecast;
+  if (item.current_quantity <= 0) return 'Sem estoque';
+  if (!f) return 'Sincronize para ver a previsão';
+  if (f.daily_g == null) return `${Number(f.active_days)}/3 dias com preparo`;
+  return `${grams.format(f.daily_g)} g/dia · dura cerca de ${days(f.days_left)}`;
+}
+
+function renderOutlook(items) {
+  if (!outlook) return;
+  outlook.hidden = !items.length;
+  const ready = items.filter(i => i.forecast?.next_week_g != null);
+  const total = ready.reduce((sum, i) => sum + i.forecast.next_week_g, 0);
+  const urgent = items.filter(i => i.min_quantity > 0 &&
+    (i.current_quantity <= i.min_quantity || i.forecast?.restock_soon))
+    .sort((a, b) => (a.forecast?.days_to_minimum ?? 0) - (b.forecast?.days_to_minimum ?? 0));
+  const date = items[0]?.forecast?.as_of;
+  outlook.innerHTML = `
+    <small>Consumo previsto · próximos 7 dias</small>
+    <h2>${ready.length ? '≈ ' + grams.format(total) + ' g' : 'Ainda sem estimativa'}</h2>
+    <small>${ready.length} de ${items.length} ${items.length === 1 ? 'café' : 'cafés'} na previsão${date ? ' · ' + escapeHTML(date.split('-').reverse().join('/')) : ''}</small>
+    ${urgent.map(i => `<div class="restock-row">
+      <div><b>${escapeHTML(i.coffee?.name || 'Café')}</b><br>
+        ${i.current_quantity <= i.min_quantity ? 'No mínimo ou abaixo' : 'Mínimo em ≈ ' + days(i.forecast.days_to_minimum)}
+      </div>
+      <button class="btn btn-secondary" onclick="window.stockActions.openRefill(${safeId(i.id)})">+ Compra</button>
+    </div>`).join('')}
+    <details><summary>Como calculamos?</summary>
+      Cada café precisa de preparos em 3 dias diferentes nos últimos 30 dias.
+      A média inclui dias sem uso desde o primeiro preparo, até 30 dias.
+      Compras e ajustes não contam como consumo. Avisamos quando faltam até 7 dias
+      para atingir o mínimo definido em Ajustar.
+    </details>`;
+}
+
 function renderStockTable() {
+  renderOutlook(state.stockItems);
   if (!stockTableBody) return;
   if (state.stockItems.length === 0) {
     stockTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;
@@ -46,7 +95,7 @@ function renderStockTable() {
                 <td data-label="Grão"><b>${escapeHTML(item.coffee?.name || 'Café sem nome')}</b></td>
                 <td data-label="Torrefação">${escapeHTML(item.coffee?.roastery || 'N/A')}</td>
                 <td data-label="Status">${statusBadge}</td>
-                <td data-label="Quantidade">${quantityBadge}</td>
+                <td data-label="Quantidade"><div>${quantityBadge}<small class="stock-duration">${prediction(item)}</small></div></td>
                 <td data-label="Limite">${escapeHTML(minQty)}g</td>
                 <td data-label="Ações" class="stock-actions-cell">
                     <button class="btn btn-sm btn-secondary"
@@ -149,6 +198,7 @@ document.getElementById('stock-refill-form')?.addEventListener('submit', withSub
     if (!isQueuedResponse(result)) showToast('Estoque reabastecido!');
     document.getElementById('stock-refill-modal').classList.add('hidden');
     fetchAndRenderStock();
+    if (!isQueuedResponse(result)) refreshNotifications();
   } catch (err) {
     if (err.message === 'OFFLINE_NO_CACHE') {
       showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
@@ -179,6 +229,7 @@ document.getElementById('stock-adjust-form')?.addEventListener('submit', withSub
     if (!isQueuedResponse(result)) showToast('Níveis atualizados!');
     document.getElementById('stock-adjust-modal').classList.add('hidden');
     fetchAndRenderStock();
+    if (!isQueuedResponse(result)) refreshNotifications();
   } catch (err) {
     if (err.message === 'OFFLINE_NO_CACHE') {
       showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
