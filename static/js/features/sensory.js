@@ -227,6 +227,7 @@ document.getElementById('sensory-form')?.addEventListener('submit', withSubmissi
           (delta > 0 ? '+' : '') + delta.toFixed(1);
       }
       panel.scrollIntoView({ block: 'center' });
+      window.dispatchEvent(new Event('coffee:rated'));
     }
     // Fechamento padronizado da modal
     const modal = document.getElementById('sensory-modal');

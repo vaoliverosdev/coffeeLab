@@ -437,4 +437,12 @@ Em Extrações, use **Repetir preparo** quando o café e a receita ainda existir
 
 Abrir ou cancelar a prévia não altera o estoque. A confirmação revalida a origem, a dose e o saldo no servidor. Cada novo preparo tem uma chave própria para permitir reenvios sem baixa duplicada.
 
-Use **Avaliar** no histórico para vincular uma degustação à extração. Após uma repetição confirmada, a comparação na mesma sessão usa a última avaliação vinculada à origem e a média dos cinco atributos de 1 a 10. O Diário guarda as avaliações. Recarregar a página encerra a comparação temporária.
+Use **Avaliar** no histórico para vincular uma degustação à extração. Após uma repetição confirmada, a comparação na mesma sessão usa a última avaliação vinculada à origem e a média dos cinco atributos de 1 a 10. O Diário guarda as avaliações. As novas repetições ficam vinculadas em **Extrações → Comparações**, mesmo depois de recarregar a página.
+
+## Favoritos inteligentes e histórico
+
+Em **Extrações**, marque preparos como favoritos ou salve a receita de destaque no livro de receitas. Os destaques não alteram seus favoritos. O melhor preparo é o de maior média sensorial, com preferência pelo mais recente em caso de empate. A melhor receita usa a média das últimas degustações vinculadas a cada preparo avaliado. Em caso de empate, a receita com mais preparos avaliados tem prioridade.
+
+Busque por café, receita, método, observações ou notas percebidas. Combine datas inclusivas em UTC, método, nota mínima e ordenação. A busca e os favoritos precisam de conexão. A linha do tempo sem filtros e as comparações já consultadas usam o cache offline por conta.
+
+Marque dois preparos em **Comparar** e escolha **Salvar comparação**. Os pares ficam na conta e mostram as avaliações mais recentes, o tempo medido e a dose registrada quando disponível. Nome e método acompanham a receita atual. Remover uma comparação mantém os preparos. A migração 009 cria as tabelas de favoritos e comparações. Repetições anteriores à migração podem ser vinculadas manualmente.

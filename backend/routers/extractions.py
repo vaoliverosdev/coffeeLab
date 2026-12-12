@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from backend.database import get_db
 from backend.models import (
+    BrewComparison,
     Coffee,
     Extraction,
     ExtractionReceipt,
@@ -170,6 +171,8 @@ async def record_extraction(
                 )
             )
             db.flush()
+        if ext_in.repeat_of is not None:
+            db.add(BrewComparison(user_id=user_id, first_id=ext_in.repeat_of, second_id=extraction.id))
         if dose:
             stock = db.query(Stock).filter_by(coffee_id=coffee_id)
             changed = stock.filter(Stock.current_quantity >= dose).update(

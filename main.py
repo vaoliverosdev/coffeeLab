@@ -22,6 +22,7 @@ from backend.routers import (
     coffees,
     dashboard,
     extractions,
+    history,
     images,
     notifications,
     recipes,
@@ -93,6 +94,7 @@ for api in (
     beverages,
     barista,
     extractions,
+    history,
     notifications,
     sensory,
 ):

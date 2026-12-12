@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.23">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.23">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.23">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.23">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.23">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.23">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.24">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.24">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.24">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.24">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.24">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.24">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -536,8 +536,32 @@
                 <div class="view-header">
                     <div>
                         <h1>Extrações</h1>
-                        <p>Reveja o tempo de fluxo e os parâmetros dos seus cafés passados.</p>
+                        <p>Encontre sua melhor xícara e compare os preparos.</p>
                     </div>
+                </div>
+                <div id="history-tools">
+                    <div id="brew-picks" aria-label="Destaques de todas as avaliações"></div>
+                    <div class="history-tabs" role="group" aria-label="Exibir">
+                        <button type="button" data-mode="all" aria-pressed="true">Histórico</button>
+                        <button type="button" data-mode="favorites" aria-pressed="false">Favoritos</button>
+                        <button type="button" data-mode="pairs" aria-pressed="false">Comparações</button>
+                    </div>
+                    <form id="brew-filters">
+                        <input name="q" type="search" maxlength="100" placeholder="Café, receita, método ou nota…" aria-label="Buscar preparos">
+                        <button class="btn btn-secondary" type="reset">Limpar</button>
+                        <details>
+                            <summary>Filtros e ordenação</summary>
+                            <div class="brew-fields">
+                                <label>De<input type="date" name="start"></label>
+                                <label>Até<input type="date" name="end"></label>
+                                <label>Método<select name="method"><option value="">Todos</option></select></label>
+                                <label>Nota mínima<select name="minimum"><option value="">Todas</option><option value="1">Avaliados</option><option value="6">6/10</option><option value="7">7/10</option><option value="8">8/10</option><option value="9">9/10</option><option value="10">10/10</option></select></label>
+                                <label>Ordenação<select name="order"><option value="">Mais recentes</option><option value="best">Maior nota</option><option value="oldest">Mais antigos</option></select></label>
+                            </div>
+                        </details>
+                    </form>
+                    <div id="brew-selection" role="status" hidden></div>
+                    <div id="brew-status" role="status"></div>
                 </div>
                 <p id="tasting-comparison" role="status" hidden></p>
                 <div id="extractions-timeline" style="margin-top: 20px; max-width: 800px;">
@@ -1224,6 +1248,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script type="module" src="/static/js/app.js?v=18.23"></script>
+    <script type="module" src="/static/js/app.js?v=18.24"></script>
 </body>
 </html>

@@ -219,7 +219,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.23" in sw
+    assert "coffee-lab-v18.24" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -541,3 +541,48 @@ def test_repeat_uses_original_dose_and_isolation():
         body.update(operation_id=str(uuid4()))
         assert client.post(url, headers=auth, json=body).status_code == 409
         assert len(client.get(url, headers=auth).json()) == 2
+        assert len(client.get("/api/history/comparisons", headers=auth).json()["items"]) == 1
+
+
+def test_history_filters_highlights_and_saved_pairs():
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        auth, _ = register_verify_login(client, "history")
+        other, _ = register_verify_login(client, "private")
+        coffee = client.post("/api/coffees", headers=auth, json=coffee_payload()).json()["id"]
+        stock = client.get("/api/stock", headers=auth).json()[0]["id"]
+        client.put(f"/api/stock/{stock}", headers=auth, json={"current_quantity": 90})
+        recipe = client.post("/api/recipes", headers=auth, json=recipe_payload(coffee)).json()["id"]
+        root = "/api/history"
+        def get(path=""):
+            return client.get(root + path, headers=auth).json()
+        assert get("/highlights")["best"] is None
+        ids = [client.post("/api/extractions", headers=auth, json=dict(recipe_id=recipe, total_time=t)).json()["id"] for t in (110, 190, 210)]
+        for idx, score in [(0, 3), (0, 9), (1, 5)]:
+            body = {k + "_score": score for k in ("aroma", "acidity", "body", "sweetness", "aftertaste")}
+            body.update(coffee_id=coffee, extraction_id=ids[idx], perceived_notes="cacau")
+            assert client.post("/api/sensory-logs", headers=auth, json=body).is_success
+        highlights = get("/highlights")
+        assert highlights["best"]["id"] == ids[0]
+        assert highlights["recipe"]["score"] == 7 and highlights["recipe"]["count"] == 2
+        assert [i["id"] for i in get("?order=best")["items"]] == ids
+        assert len(get("?method=V60&q=cacau&minimum=8")["items"]) == 1
+        assert len(get("?q=bourbon&start=2000-01-01")["items"]) == 3
+        assert get("?end=2000-01-01")["items"] == []
+        assert get("?q=%25")["items"] == []
+        assert client.get(root+"?start=2025-01-01&end=2024-01-01",headers=auth).status_code == 422
+        fav = root + f"/favorites/{ids[0]}"
+        pair = root + f"/comparisons/{ids[0]}/{ids[1]}"
+        for path in (fav, pair):
+            assert client.put(path+"?enabled=true", headers=other).status_code == 404
+            for _ in range(2):
+                assert client.put(path+"?enabled=true", headers=auth).is_success
+        assert len(get("?favorites=true")["items"]) == 1
+        pairs = get("/comparisons")["items"]
+        assert len(pairs) == 1 and pairs[0][0]["attributes"] == [9] * 5
+        assert pairs[0][1]["attributes"] == [5] * 5
+        assert client.get(root+"/comparisons", headers=other).json()["items"] == []
+        for path in (fav, pair):
+            assert client.put(path+"?enabled=false", headers=auth).is_success
+        assert not get("/comparisons")["items"] and not get("?favorites=true")["items"]

@@ -172,6 +172,30 @@ class Extraction(Base):
     recipe: Mapped[Optional["Recipe"]] = relationship("Recipe")
 
 
+class BrewFavorite(Base):
+    __tablename__ = "brew_favorites"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    extraction_id: Mapped[int] = mapped_column(
+        ForeignKey("extractions.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class BrewComparison(Base):
+    __tablename__ = "brew_comparisons"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    first_id: Mapped[int] = mapped_column(
+        ForeignKey("extractions.id", ondelete="CASCADE"), primary_key=True
+    )
+    second_id: Mapped[int] = mapped_column(
+        ForeignKey("extractions.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+
 class ExtractionReceipt(Base):
     __tablename__ = "extraction_receipts"
 
