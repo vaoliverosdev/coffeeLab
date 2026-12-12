@@ -1,6 +1,6 @@
 import { labelTable } from './label-table.js';
 import { apiFetch } from '../shared/api.js';
-import { parseLabel, labelFields, brandCandidate, confirmBrand } from './label.js';
+import { parseLabel, readBlocks, labelFields, brandCandidate, confirmBrand } from './label.js';
 import { loadVendor } from '../shared/vendor.js';
 
 const el = (id) => document.getElementById(id);
@@ -97,6 +97,9 @@ window.addEventListener('pagehide', stopCamera);
 menu.onclose = stopCamera;
 el('scan-open').onclick = () => {
   el('scan-error').textContent = '';
+  const hasScan = !!el('coffee-form').querySelector('[data-scanned]');
+  el('scan-merge-option').hidden = !hasScan;
+  el('scan-merge').checked = hasScan;
   menu.showModal();
 };
 el('scan-close').onclick = () => menu.close();
@@ -164,6 +167,12 @@ async function startPhoto(file) {
       image.close();
       return;
     }
+    if (Math.max(image.width, image.height) < 350 || Math.min(image.width, image.height) < 160) {
+      image.close();
+      message.textContent =
+        'Foto pequena demais. Fotografe uma embalagem de perto, com o texto em foco. Você pode ler frente e verso separadamente.';
+      return;
+    }
     const ratio = Math.min(1, 3000 / Math.max(image.width, image.height));
     source = document.createElement('canvas');
     preview.width = source.width = image.width * ratio;
@@ -211,7 +220,8 @@ async function analyze(img, ticket) {
   }
   if (ticket !== generation) return;
   const fields = labelFields({ ...local, ...remote });
-  if (img === source && Object.keys(fields).length) {
+  const merge = el('scan-merge').checked;
+  if (!merge && img === source && Object.keys(fields).length) {
     for (const input of el('coffee-form').querySelectorAll('[data-scanned]')) {
       if (input.dataset.scanned === input.value) input.value = '';
       delete input.dataset.scanned;
@@ -220,7 +230,7 @@ async function analyze(img, ticket) {
   let count = 0;
   for (const [key, value] of Object.entries(fields)) {
     const input = el('coffee-' + key + '-input');
-    if (!input || (input.value.trim() && input.dataset.scanned !== input.value)) continue;
+    if (!input || (input.value.trim() && (merge || input.dataset.scanned !== input.value))) continue;
     input.value = value;
     if (input.value) {
       input.dataset.scanned = input.value;
@@ -241,7 +251,7 @@ async function analyze(img, ticket) {
       ? 'Nome sugerido pela origem. '
       : '') +
     ((fields.countrySuggested || remote.countrySuggested) && el('coffee-origin-input').dataset.scanned
-      ? 'País sugerido pela UF. '
+      ? 'País sugerido pela localização. '
       : '') +
     (local.brandSuggested && !remote.roastery && el('coffee-roastery-input').dataset.scanned
       ? 'Confirme a marca sugerida. '
@@ -302,56 +312,69 @@ async function recognize(img, ticket) {
     }
 
     const canvas = document.createElement('canvas');
-    const factor = Math.min(2.5, 2400 / Math.max(img.width, img.height));
+    const factor = Math.min(
+      2,
+      3200 / Math.max(img.width, img.height),
+      Math.sqrt(6000000 / (img.width * img.height)),
+    );
     canvas.width = img.width * factor;
     canvas.height = img.height * factor;
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-
-    if (ticket !== generation) return;
-    message.textContent = 'Lendo embalagem…';
     const ctx = canvas.getContext('2d');
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const a = pixels.data,
-      hist = new Uint32Array(256);
-    let sum = 0;
-    for (let i = 0; i < a.length; i += 4) {
-      const y = Math.round(0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]);
-      a[i] = y;
-      hist[y]++;
-      sum += y;
-    }
-    const cutoff = (a.length / 4) * 0.025;
-    let lo = 0,
-      hi = 255,
-      n = 0;
-    while (lo < 254 && (n += hist[lo]) < cutoff) lo++;
-    n = 0;
-    while (hi > lo && (n += hist[hi]) < cutoff) hi--;
-    const invert = sum / (a.length / 4) < 115;
-    for (let i = 0; i < a.length; i += 4) {
-      const v = ((a[i] - lo) * 255) / Math.max(1, hi - lo);
-      a[i] = a[i + 1] = a[i + 2] = invert ? 255 - v : v;
-    }
-    ctx.putImageData(pixels, 0, 0);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     const read = async (mode) => {
       await worker.setParameters({ tessedit_pageseg_mode: mode });
       const { data } = await worker.recognize(canvas);
-      const value = data.text.trim();
-      const fields = Object.keys(parseLabel(value)).length;
-      return { text: value, score: fields * 100 + data.confidence, fields, confidence: data.confidence };
+      return data.confidence >= 35 ? readBlocks(data.text) : {};
     };
-    let data = await read('6');
+    const sparse = await read('11');
     if (ticket !== generation) return;
-    if (data.fields < 4 || data.confidence < 70) {
-      message.textContent = 'Conferindo blocos e colunas do rótulo…';
-      const alternative = await read('11');
-      if (alternative.confidence >= 35 && (data.confidence < 35 || alternative.score > data.score))
-        data = alternative;
+    if (Object.keys(sparse).length >= 4) return sparse;
+    message.textContent = 'Conferindo blocos e colunas do rótulo…';
+    if (sparse.roastery && sparse.sensory) {
+      contrast(canvas);
+      const extra = await read('11');
+      return { ...extra, ...sparse };
     }
+    // Red separates dark text from warm backgrounds on illustrated bags.
+    if (img.height > img.width * 1.3) {
+      canvas.height = Math.floor(canvas.height / 2);
+      ctx.drawImage(img, 0, -canvas.height, canvas.width, canvas.height * 2);
+      useRedChannel(canvas);
+    }
+    const dense = await read('6');
     if (ticket !== generation) return;
-    return data.confidence >= 35 ? parseLabel(data.text) : {};
+    if (img.height > img.width * 1.3 && !dense.sensory && !sparse.sensory) {
+      const lower = await read('11');
+      return { ...lower, ...dense, ...sparse };
+    }
+    return { ...dense, ...sparse };
   } finally {
     worker?.terminate();
     if (current === worker) current = null;
   }
+}
+
+// Subtract a blurred local background to reveal pale text on gradients.
+function contrast(canvas) {
+  const { width, height } = canvas;
+  const ctx = canvas.getContext('2d');
+  const src = ctx.getImageData(0, 0, width, height);
+  ctx.filter = 'blur(10px)';
+  ctx.drawImage(canvas, 0, 0);
+  ctx.filter = 'none';
+  const bg = ctx.getImageData(0, 0, width, height).data;
+  const a = src.data;
+  for (let i = 0; i < a.length; i += 4) {
+    const y = (a[i] + 2 * a[i + 1] + a[i + 2]) / 4;
+    const mean = (bg[i] + 2 * bg[i + 1] + bg[i + 2]) / 4;
+    a[i] = a[i + 1] = a[i + 2] = 230 + (y - mean) * (mean < 145 ? -6 : 6);
+  }
+  ctx.putImageData(src, 0, 0);
+}
+function useRedChannel(canvas) {
+  const ctx = canvas.getContext('2d'),
+    pixels = ctx.getImageData(0, 0, canvas.width, canvas.height),
+    a = pixels.data;
+  for (let i = 0; i < a.length; i += 4) a[i + 1] = a[i + 2] = a[i];
+  ctx.putImageData(pixels, 0, 0);
 }

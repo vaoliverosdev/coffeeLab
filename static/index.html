@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.33">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.33">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.33">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.33">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.33">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.33">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.34">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.34">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.34">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.34">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.34">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.34">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -956,6 +956,7 @@
         <div id="scan-options">
             <button type="button" id="scan-camera" class="btn btn-primary"><svg class="inline-icon" aria-hidden="true"><use href="#lab-camera"></use></svg>Tirar foto</button>
             <button type="button" id="scan-upload" class="btn btn-secondary">Escolher foto</button>
+            <label id="scan-merge-option" hidden><input type="checkbox" id="scan-merge"> Completar só os campos vazios com outra foto</label>
             <label><input type="checkbox" id="scan-ai"> Usar IA para ler a embalagem</label>
             <small>Por padrão, a foto fica no aparelho. Com IA, a imagem é enviada ao OpenRouter e usa uma consulta do Barista.</small>
         </div>
@@ -1370,6 +1371,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.33"></script>
+    <script type="module" src="/static/js/app.js?v=18.34"></script>
 </body>
 </html>

@@ -74,3 +74,38 @@ test('Brazilian locality, producer and corroboration of the vertical brand', asy
   assert.equal(confirmBrand(brand, 'OUTRA'), '');
   assert.equal(brandCandidate('meuperfil'), '');
 });
+
+test('multicolumn labels, low contrast and incomplete dates', async () => {
+  const mod = new vm.SourceTextModule(fs.readFileSync('static/js/features/label.js', 'utf8'));
+  await mod.link(() => {});
+  await mod.evaluate();
+  const { readBlocks, labelFields } = mod.namespace;
+  const scan = (text) => labelFields(readBlocks(text));
+  const prism = scan(
+    'coffee &joy\nFazenda AtoS"\nvariedade\nLL. =\nMatas de Minas\nprisma\nexótico com notas de frutas\ncristalizadas, laranja, tâmara\nmelado, avelã e lima',
+  );
+  assert.equal(prism.name, 'Prisma');
+  assert.equal(prism.sensory, 'frutas cristalizadas, laranja, tâmara, melado, avelã e lima');
+  assert.equal(prism.variety, undefined);
+  assert.equal(prism.region, 'Matas de Minas');
+  const gesha = scan(
+    'GESHA\nCAFÉ ESPECIAL\nVariedade: Bourbon.\nTorrefação: Gesha Cafés de Origem.\nProcesso: 72h de fermentação.\nSCA: 87 pts\nData da torra\n09/03',
+  );
+  assert.equal(gesha.variety, 'Bourbon');
+  assert.equal(gesha.sca, '87');
+  assert.equal(gesha.roastdate, undefined);
+  const blue = scan('CAFÉ DO IRMÃO\nORIGEM\niR\nCERRADO MINEIRO\nTORRA MÉDIA\nSCA +85');
+  assert.equal(blue.origin, 'Brasil');
+  assert.equal(blue.region, 'Cerrado Mineiro');
+  assert.equal(blue.sca, undefined);
+  const sticker = scan('bela época\norgânico\nOBATÃ VERMELHO\nAVELA, TOFFEE\nE BAUNILHA\n250g');
+  assert.equal(sticker.variety, 'Obatã Vermelho');
+  assert.equal(sticker.sensory, 'AVELÃ, TOFFEE E BAUNILHA');
+  assert.equal(sticker.altitude, undefined);
+  const other = scan(
+    'Café do Vale\nOrigem\nSul de Minas\nNotas de\nbanana,\nmel e cacau\nData da torra\nVAL 10/11/26',
+  );
+  assert.equal(other.name, 'Café do Vale');
+  assert.equal(other.sensory, 'banana, mel e cacau');
+  assert.equal(other.roastdate, undefined);
+});

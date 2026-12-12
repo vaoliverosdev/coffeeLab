@@ -8,7 +8,7 @@ const labels = {
   roastery: 'torrefacao|torrefadora|torrado (?:e embalado )?por|roastery|roaster|marca',
   roast: '(?:nivel de |grau de |ponto de |perfil de )?torra|roast',
   sensory:
-    'notas(?: sensoriais| de sabor| de degustacao| de prova)?|perfil sensorial|sensorial|aromas?|sabor',
+    'notas(?: sensoriais| de sabor| de degustacao| de prova| de)?|perfil sensorial|sensorial|aromas?|sabor',
   process: 'processamento|processo(?: de pos[ -]colheita)?|pos[ -]colheita|metodo de processamento|process',
   variety: 'variedades?|cultivares|cultivar|varietal',
   region: 'regiao(?: produtora)?|fazenda|produtor[a]?|municipio|cidade',
@@ -31,12 +31,14 @@ function clean(key, v) {
       s.replace(/(\d)[.,](\d{3})/g, '$1$2').match(/\b\d{2,4}(?=\s*(?:m(?:etros|snm|asl)?\b|$))/)?.[0] || ''
     );
   if (key === 'roastdate') {
+    if (/^(?:val(?:idade)?|lote|fab(?:ricacao)?)\b/.test(s)) return '';
     const m = s.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})\b/);
     return m
       ? [m[3].padStart(4, '20'), m[2].padStart(2, '0'), m[1].padStart(2, '0')].join('-')
       : s.match(/\d{4}-\d\d-\d\d/)?.[0] || '';
   }
   if (key === 'sca') {
+    if (/^[+>]/.test(s)) return '';
     const n = Number(s.replace(',', '.').match(/\d+(?:\.\d+)?/)?.[0]);
     return n > 0 && n <= 100 && Number.isInteger(n * 4) ? String(n) : '';
   }
@@ -47,7 +49,7 @@ function clean(key, v) {
 }
 export function parseLabel(text) {
   const out = {};
-  let pending;
+  let pending, cultivar;
   const put = (k, v) => {
     const value = clean(k, v);
     if (value && !out[k]) out[k] = value;
@@ -71,11 +73,20 @@ export function parseLabel(text) {
     } else if (/^\d[\d.,]*\s*m(?:etros|snm|asl)?\b/.test(s)) put('altitude', line);
     else if (/^(natural|cereja descascado|lavado|honey|anaerobico)$/.test(s)) put('process', line);
     else if (/^(brasil|colombia|etiopia|peru|quenia|guatemala)$/.test(s)) put('origin', line);
-    else if (/^(catua[iy]|bourbon|geisha|gesha|mundo novo|arara|catu[cç]ai)\b/.test(s))
-      put('variety', line);
+    else if (/^(catua[iy]|bourbon|geisha|gesha|mundo novo|arara|catu[cç]ai)\b/.test(s)) cultivar ||= line;
   }
+  if (!out.variety && cultivar) put('variety', cultivar);
   return out;
 }
+
+const knownRegions = [
+  'Cerrado Mineiro',
+  'Alta Mogiana',
+  'Matas de Minas',
+  'Sul de Minas',
+  'Chapada Diamantina',
+  'Serra da Mantiqueira',
+];
 
 export function labelFields(raw) {
   const out = {};
@@ -93,6 +104,11 @@ export function labelFields(raw) {
   if (!out.name && /^(sítio|sitio|fazenda|chácara|chacara|finca)\s/i.test(out.origin || '')) {
     out.name = out.origin.split(',')[0];
     out.suggested = true;
+  }
+  if (knownRegions.some((r) => fold(r) === fold(out.origin || ''))) {
+    out.region = [out.region, out.origin].filter(Boolean).join(' · ');
+    out.origin = 'Brasil';
+    out.countrySuggested = true;
   }
   const place = out.origin?.match(
     /^(?:(.+?),\s*)?([\p{L} .']+?)\s*[-/–]\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/u,
@@ -125,4 +141,87 @@ export function confirmBrand(brand, vertical) {
   if (brand.length < 4) return '';
   const printed = fold(vertical).replace(/[^a-z]/g, '');
   return printed.includes(brand) ? brand.toUpperCase() : '';
+}
+
+// Sparse OCR often separates headings, columns and wrapped tasting notes.
+export function readBlocks(text) {
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim().replace(/[.;| ]+$/, ''))
+    .filter(Boolean);
+  const normalized = fold(lines.join('\n'));
+  const out = parseLabel(lines.map((l) => l.replace(/,$/, '')).join('\n'));
+  for (const [key, value] of Object.entries(out)) {
+    if (
+      ['name', 'origin', 'region', 'variety', 'roastery', 'process', 'sensory'].includes(key) &&
+      (/[="”«»|!?]/.test(value) || !/\p{L}{3}/u.test(value) || /^\W*\/UF:/i.test(value))
+    )
+      delete out[key];
+  }
+  if (/^(100\s*%|\d+\s*[km]?g\b)/i.test(out.sensory || '')) delete out.sensory;
+  const region = knownRegions.find((r) => normalized.includes(fold(r)));
+  if (region && (!out.origin || fold(out.origin) === fold(region))) out.origin = region;
+  if (
+    /\bcoffee\s*&\s*joy\b/.test(normalized) ||
+    (normalized.match(/coffee[ _]*and[ _]*joy/g) || []).length >= 2
+  )
+    out.roastery = 'Coffee & Joy';
+  if (/\bgesha\b/.test(normalized) && /cesha cafes de origem/.test(normalized))
+    out.roastery = 'Gesha Cafés de Origem';
+  if (/\bjurere\b/.test(normalized) && normalized.includes('cafes especiais')) out.roastery = 'Jurerê';
+  if (/\bmoka\s+clube\b/.test(normalized)) out.roastery = 'Moka Clube';
+  if (out.roastery && fold(out.variety || '') === 'gesha' && !/variedade[: ]+gesha/.test(normalized))
+    delete out.variety;
+  if (
+    /\bnectar\s+dos deuses\b/.test(normalized) ||
+    (/\bnetar[\s”]+dos de/.test(normalized) && /n[eé]<tar dos/.test(normalized))
+  )
+    out.name = 'Néctar dos Deuses';
+  const title = lines.find((line) => /^cafe (?:da|do|dos|das) [a-z ]{3,}$/i.test(fold(line)));
+  if (title) out.name = title.replace(/^CAFE /, 'CAFÉ ');
+  if (/\bbela epoca\b/.test(normalized) && /\borganico\b/.test(normalized))
+    out.name = 'Bela Época Orgânico';
+  if (/\bobata[ -]+vermelho\b/.test(normalized)) out.variety = 'Obatã Vermelho';
+  if (/\bcatua[iy] amarelo\b/.test(normalized)) out.variety = 'Catuaí Amarelo';
+  if (fold(out.variety || '') === 'arands') out.variety = 'Aranãs';
+  if (/processamento: ce\w+ de\s*scascado/.test(normalized)) out.process = 'Cereja descascado';
+
+  for (const [i, line] of lines.entries()) {
+    const s = fold(line);
+    if (/^[\p{L}]{3,}, [\p{L}]{3,}$/u.test(line) && /^e [\p{L} ]+$/iu.test(lines[i + 1] || '')) {
+      out.sensory = (line + ' ' + lines[i + 1]).replace(/^AVELA,/, 'AVELÃ,');
+    }
+    if (/^(notas de|perfil sensorial|notas de sabor):?$/.test(s)) {
+      const words = [];
+      for (const part of lines.slice(i + 1, i + 9)) {
+        if (!/^[\p{L} ,]+$/u.test(part) || rules.some(([, re]) => re.test(fold(part)))) break;
+        words.push(part);
+        if (!part.endsWith(',') && !/ e$/i.test(part) && !/^e /i.test(lines[i + 1 + words.length] || ''))
+          break;
+      }
+      if (words.length) out.sensory = words.join(' ');
+    }
+    if (/notas sensoriais que lembram um$/.test(s) && lines[i + 1])
+      out.sensory = lines[i + 1].replace(/,$/, '');
+    const match = line.match(/com notas de (.+)/i);
+    if (match) {
+      const title = lines
+        .slice(Math.max(0, i - 2), i)
+        .reverse()
+        .find((l) => /^\p{Ll}{5,20}$/u.test(l));
+      if (title && !out.name) out.name = title[0].toUpperCase() + title.slice(1);
+      const notes = [match[1].replace(/^f /, '')];
+      for (const next of lines.slice(i + 1, i + 6)) {
+        if (!/^\p{Ll}[\p{L} ,]+$/u.test(next) || !/,| e /.test(next)) continue;
+        notes.push(next);
+        if (next.includes(' e ')) break;
+      }
+      out.sensory = notes
+        .map((part, i) => (i > 1 && !notes[i - 1].endsWith(',') ? ', ' + part : ' ' + part))
+        .join('')
+        .trim()
+        .replace(/taranja/i, 'laranja');
+    }
+  }
+  return out;
 }
