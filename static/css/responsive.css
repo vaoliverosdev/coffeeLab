@@ -992,3 +992,32 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
   font-size: .875rem;
 }
 .restock-row .btn { width: auto; flex: none; min-height: 44px; white-space: nowrap; }
+
+#view-explorer .card { min-width: 0; overflow-wrap: anywhere; }
+.taste-meter {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr) 2em;
+  align-items: center;
+  gap: 10px;
+}
+.taste-meter progress { width: 100%; height: 14px; accent-color: var(--action); }
+.taste-meter strong { text-align: right; }
+.taste-notes { display: flex; flex-wrap: wrap; gap: 6px; }
+.taste-notes span {
+  border: 1px solid var(--border);
+  padding: 5px 10px;
+  border-radius: 16px;
+  color: var(--action);
+}
+#explorer-summary-metrics small { line-height: 1.5; color: var(--text-secondary); }
+#explorer-suggestions-list { line-height: 1.6; }
+#ask-profile, #ask-profile + a { margin-top: 12px; }
+.ai-personalize {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  font-size: .8rem;
+  cursor: pointer;
+}
+.ai-personalize input { width: 18px; height: 18px; flex: none; accent-color: var(--action); }

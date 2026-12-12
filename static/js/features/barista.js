@@ -10,6 +10,17 @@ const chatForm = document.getElementById('ai-chat-form');
 
 const chatInput = document.getElementById('ai-chat-input');
 
+const useProfile = document.getElementById('ai-use-profile');
+document.getElementById('ask-profile').addEventListener('click', () => {
+  if (aiSending || chatInput.value.trim()) return;
+  chatInput.value = 'Qual receita combina com meu perfil?';
+  useProfile.checked = true;
+});
+
+window.addEventListener('hashchange', () => {
+  if (location.hash !== '#/ai') useProfile.checked = false;
+});
+
 const sessionsListContainer = document.getElementById('ai-sessions-list');
 
 const newChatBtn = document.getElementById('ai-new-chat-btn');
@@ -43,6 +54,7 @@ if (newChatBtn) {
     currentAiSessionId = null;
     if (chatMessagesContainer) chatMessagesContainer.innerHTML = '';
     if (chatInput) chatInput.value = '';
+    useProfile.checked = false;
     loadAiSessions(false); // 'false' impede que o chat antigo seja aberto automaticamente
   });
 }
@@ -120,7 +132,7 @@ chatForm?.addEventListener('submit', async (e) => {
     const response = await fetch('/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ session_id: session, message: text }),
+      body: JSON.stringify({ session_id: session, message: text, use_profile: useProfile.checked }),
     });
     if (state.token !== token) return;
     if (response.status === 401) {
@@ -135,6 +147,7 @@ chatForm?.addEventListener('submit', async (e) => {
     }
     if (currentAiSessionId === session && token === state.token) {
       currentAiSessionId = data.session_id;
+      useProfile.checked = false;
       appendChatMessage('user', text);
       appendChatMessage('assistant', data.response);
       chatInput.value = '';
@@ -374,6 +387,7 @@ function resetChat() {
   chatMessagesContainer?.replaceChildren();
   sessionsListContainer?.replaceChildren();
   if (chatInput) chatInput.value = '';
+  useProfile.checked = false;
   if (aiFeedback) aiFeedback.textContent = '';
   document.getElementById('ai-usage-summary').textContent = 'Consumo de hoje';
   document.getElementById('ai-usage-detail').textContent = '';

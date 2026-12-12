@@ -254,7 +254,9 @@ async function fetchAndRenderSensoryExplorer() {
   if (!state.token || currentView !== 'explorer') return;
 
   try {
+    const token = state.token;
     const data = await apiFetch('/api/sensory-explorer/profile');
+    if (token !== state.token) return;
     renderSensoryExplorer(data);
   } catch (err) {
     if (err.message === 'OFFLINE_NO_CACHE') {
@@ -270,20 +272,37 @@ function renderSensoryExplorer(data) {
   const suggestionsContainer = document.getElementById('explorer-suggestions-list');
 
   if (summaryContainer) {
-    summaryContainer.innerHTML = `
-            <div><b>Degustações Registradas:</b> ${escapeHTML(data.total_evaluations)}</div>
-            <div><b>Aroma Médio:</b> ${escapeHTML(data.avg_aroma)} / 10</div>
-            <div><b>Acidez Média:</b> ${escapeHTML(data.avg_acidity)} / 10</div>
-            <div><b>Corpo Médio:</b> ${escapeHTML(data.avg_body)} / 10</div>
-            <div><b>Doçura Média:</b> ${escapeHTML(data.avg_sweetness)} / 10</div>
-            <div><b>Finalização Média:</b> ${escapeHTML(data.avg_aftertaste)} / 10</div>
-            <div><b>Notas mais Frequentes:</b> ${data.top_notes && data.top_notes.length > 0 ? escapeHTML(data.top_notes.join(', ')) : 'Nenhuma ainda'}</div> `;
+    const count = data.total_evaluations;
+    const dimensions = [
+      ['Aroma', data.avg_aroma], ['Acidez', data.avg_acidity], ['Corpo', data.avg_body],
+      ['Doçura', data.avg_sweetness], ['Finalização', data.avg_aftertaste],
+    ];
+    const notes = (data.top_notes || []).map(note => {
+      const n = data.note_counts?.[note];
+      return `<span>${escapeHTML(note)}${n ? ' · ' + Number(n) + '×' : ''}</span>`;
+    }).join('');
+    summaryContainer.innerHTML = count ? `
+      <b>${Number(count)} ${count === 1 ? 'degustação' : 'degustações'} · médias de 1 a 10</b>
+      ${dimensions.map(([label, value]) => `
+        <div class="taste-meter"><span>${label}</span>
+          <progress aria-label="${label}" max="10" value="${Number(value)}"></progress>
+          <strong>${Number(value).toLocaleString('pt-BR')}</strong>
+        </div>`).join('')}
+      ${notes ? `<b>Notas percebidas</b><div class="taste-notes">${notes}</div>` : ''}
+      <small>As médias descrevem a percepção. As estrelas dos preparos indicam do que você gostou.</small>
+    ` : 'Registre sua primeira degustação para ver as médias e notas mais frequentes.';
   }
 
   if (suggestionsContainer && data.suggestions) {
     suggestionsContainer.innerHTML = data.suggestions.map((s) => `<li>${escapeHTML(s)}</li>`).join('');
   }
 }
+
+window.addEventListener('coffee:logout', () => {
+  for (const id of ['explorer-summary-metrics', 'explorer-suggestions-list', 'sensory-logs-list']) {
+    document.getElementById(id)?.replaceChildren();
+  }
+});
 
 window.explorerActions = {
   showFlavorDetail: (title, desc) => {

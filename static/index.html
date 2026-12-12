@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.25">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.25">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.25">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.25">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.25">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.25">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.26">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.26">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.26">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.26">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.26">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.26">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -592,23 +592,25 @@
     <div class="view-header">
         <div>
             <h1>Explorador sensorial</h1>
-            <p>Mapeie seu paladar de barista, descubra frequências de notas e receba recomendações automáticas.</p>
+            <p>Veja o que se repete na xícara e escolha seu próximo preparo.</p>
         </div>
     </div>
     
     <div class="cards" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom: 24px;">
         <div class="card">
-            <h3>Resumo do Perfil</h3>
+            <h3>Seu perfil sensorial</h3>
             <div id="explorer-summary-metrics" style="margin-top: 12px; font-size: 14px; display: flex; flex-direction: column; gap: 8px;">
                 Carregando dados do seu paladar...
             </div>
         </div>
         
         <div class="card">
-            <h3>Sugestões do Especialista</h3>
+            <h3>Para sua próxima xícara</h3>
             <ul id="explorer-suggestions-list" style="margin-top: 12px; padding-left: 20px; font-size: 13px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 8px;">
                 <li>Carregando recomendações...</li>
             </ul>
+            <a id="ask-profile" class="btn btn-secondary" href="#/ai">Consultar o Barista IA</a>
+            <a class="btn btn-secondary" href="#/sensory">Abrir diário</a>
         </div>
     </div>
 
@@ -764,6 +766,9 @@
         <button type="button">Meu espresso ficou amargo. E agora?</button>
         <button type="button">Qual moagem usar na prensa francesa?</button>
       </div>
+      <label class="ai-personalize"><input type="checkbox" id="ai-use-profile" autocomplete="off">
+        Enviar meu resumo sensorial à IA nesta pergunta
+      </label>
       <div id="ai-feedback" role="status" aria-live="polite"></div>
       <form id="ai-chat-form" class="ai-chat-form">
         <input 
@@ -1249,6 +1254,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script type="module" src="/static/js/app.js?v=18.25"></script>
+    <script type="module" src="/static/js/app.js?v=18.26"></script>
 </body>
 </html>

@@ -12,6 +12,7 @@ from backend.schemas import (
     SensoryUserProfileResponse,
 )
 from backend.security import get_current_user, get_token_from_header
+from backend.sensory_profile import profile_for
 
 router = APIRouter()
 
@@ -78,70 +79,4 @@ async def get_sensory_profile(
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
-    logs = db.query(SensoryLog).filter(SensoryLog.user_id == u.id).all()
-
-    if not logs:
-        return SensoryUserProfileResponse(
-            total_evaluations=0,
-            avg_aroma=0.0,
-            avg_acidity=0.0,
-            avg_body=0.0,
-            avg_sweetness=0.0,
-            avg_aftertaste=0.0,
-            top_notes=[],
-            preferred_roast=None,
-            suggestions=[
-                "Registre pelo menos uma degustação no Diário Sensorial para gerar seu perfil."
-            ],
-        )
-
-    count = len(logs)
-    avg_aroma = round(sum(l.aroma_score for l in logs) / count, 1)
-    avg_acidity = round(sum(l.acidity_score for l in logs) / count, 1)
-    avg_body = round(sum(l.body_score for l in logs) / count, 1)
-    avg_sweetness = round(sum(l.sweetness_score for l in logs) / count, 1)
-    avg_aftertaste = round(sum(l.aftertaste_score for l in logs) / count, 1)
-
-    # Extração de notas mais percebidas
-    all_notes = []
-    for log in logs:
-        perceived_notes = log.perceived_notes or ""
-        notes_split = [
-            note.strip().capitalize()
-            for note in perceived_notes.replace(",", ";").split(";")
-            if note.strip()
-        ]
-        all_notes.extend(notes_split)
-
-    from collections import Counter
-
-    top_notes = [item[0] for item in Counter(all_notes).most_common(5)]
-
-    # Gera sugestões automáticas baseadas nas preferências
-    suggestions = []
-    if avg_acidity > 7.0:
-        suggestions.append(
-            "Você aprecia alta acidez! Experimente métodos como Hario V60 com grãos lavados de altitude (ex: Quênia ou Colômbia)."
-        )
-    if avg_body > 7.0:
-        suggestions.append(
-            "Seu perfil indica preferência por corpo denso. Experimente Prensa Francesa ou Aeropress com filtros de metal."
-        )
-    if avg_sweetness < 5.0:
-        suggestions.append(
-            "Dica de extração: Tente ajustar a moagem um pouco mais fina ou elevar ligeiramente a temperatura para maximizar a extração de doçura."
-        )
-    if not suggestions:
-        suggestions.append("Seu paladar está bem equilibrado entre acidez, corpo e doçura!")
-
-    return SensoryUserProfileResponse(
-        total_evaluations=count,
-        avg_aroma=avg_aroma,
-        avg_acidity=avg_acidity,
-        avg_body=avg_body,
-        avg_sweetness=avg_sweetness,
-        avg_aftertaste=avg_aftertaste,
-        top_notes=top_notes,
-        preferred_roast="Média",
-        suggestions=suggestions,
-    )
+    return profile_for(db, u.id)

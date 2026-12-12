@@ -340,6 +340,11 @@ class SensoryUserProfileResponse(BaseModel):
     avg_aftertaste: float
     top_notes: List[str]
     preferred_roast: Optional[str] = None
+    note_counts: dict[str, int]
+    rated_brews: int
+    roast_samples: int
+    recommended_coffee: str | None
+    matched_notes: list[str]
     suggestions: List[str]
 
 

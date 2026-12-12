@@ -452,3 +452,11 @@ Marque dois preparos em **Comparar** e escolha **Salvar comparação**. Os pares
 O app soma as baixas de consumo confirmadas de cada café nos últimos 30 dias (datas UTC, incluindo hoje). Divide pelo número de dias desde o primeiro consumo, limitado a 30, incluindo dias sem preparo. Compras e ajustes alteram o saldo, sem entrar na média. Após três dias distintos com consumo na janela, o app projeta a demanda semanal e arredonda para cima os dias de duração e de chegada ao mínimo. A demanda pode superar o saldo disponível.
 
 Em Estoque → Ajustar, defina o mínimo em gramas. Com até sete dias para atingir esse valor, aparece o aviso de reposição. Ao atingir o limite, o alerta de estoque baixo ou crítico tem prioridade mesmo sem histórico. Zero desativa os alertas daquele café. O sino respeita as preferências de estoque. Notificações do sistema dependem de permissão e do app em execução. Offline, a previsão corresponde à última consulta salva.
+
+## Perfil sensorial e Barista
+
+No Explorador sensorial, cada nota conta uma vez por degustação (separe com vírgula, ponto e vírgula ou quebra de linha). As cinco mais frequentes aparecem junto das médias de percepção. As estrelas de preparos vinculados a cafés indicam quais torras tiveram boa avaliação. Uma torra precisa de pelo menos dois preparos, média mínima de 4/5 e liderança sem empate entre as elegíveis para aparecer em destaque.
+
+O app compara notas percebidas em pelo menos duas degustações com os rótulos de cafés com saldo positivo. Soma as frequências das notas coincidentes e usa a torra destacada e os favoritos para desempatar. Sem coincidências, pode sugerir a torra destacada. As sugestões locais não gastam créditos.
+
+Consultar o Barista IA prepara uma pergunta editável com a opção de resumo marcada. Revise antes do envio. Com a opção ativa, a pergunta inclui médias, notas recorrentes, destaque de torra e indicação de estoque quando disponíveis. Comentários do diário e notas não percebidas ficam fora desse resumo. O chat mantém o contexto habitual de cafés, receitas e mensagens anteriores. A resposta pode mencionar o perfil e fica no histórico da conversa.

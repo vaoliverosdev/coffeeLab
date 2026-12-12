@@ -218,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.25" in sw
+    assert "coffee-lab-v18.26" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -651,3 +651,55 @@ def test_stock_forecast():
         assert alerts(auth)[0]["id"] != warning["id"]
         client.post(f"{url}/{stock}/refill?quantity_added=250", headers=auth)
         assert not alerts(auth)
+
+
+def test_sensory_recommendations(monkeypatch):
+    import httpx
+
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    sent = []
+
+    async def fake_post(self, url, json, headers):
+        sent.append(json["messages"][-1]["content"])
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Teste"}}]})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(get_settings(), "openrouter_api_key", "test")
+    with TestClient(app) as client:
+        auth, _ = register_verify_login(client, "palate")
+        other, _ = register_verify_login(client, "unrelated")
+
+        def profile(headers):
+            return client.get("/api/sensory-explorer/profile", headers=headers).json()
+
+        data = dict(coffee_payload(), sensory_notes="Mel, cacau", roast_level="Clara")
+        coffee = client.post("/api/coffees", headers=auth, json=data).json()["id"]
+        stock = client.get("/api/stock", headers=auth).json()[0]["id"]
+        client.post(f"/api/stock/{stock}/refill?quantity_added=250", headers=auth)
+        for i in range(2):
+            body = dict(coffee_id=coffee, perceived_notes="mel; MEL, Cacau",
+                        comments="privado", unperceived_notes="abacaxi", aroma_score=7+i)
+            assert client.post("/api/sensory-logs", headers=auth, json=body).is_success
+            if i == 0:
+                assert not profile(auth)["recommended_coffee"]
+            brew = dict(coffee_id=coffee, total_time=120, rating=4+i)
+            assert client.post("/api/extractions", headers=auth, json=brew).is_success
+            if i == 0:
+                assert not profile(auth)["preferred_roast"]
+        result = profile(auth)
+        assert result["avg_aroma"] == 7.5
+        assert result["note_counts"] == {"Mel": 2, "Cacau": 2}
+        assert result["preferred_roast"] == "Clara"
+        assert result["recommended_coffee"] == data["name"]
+        assert not profile(other)["total_evaluations"]
+        for enabled in (False, True):
+            response = client.post("/api/ai/chat", headers=auth,
+                                   json={"message": "Sugestão?", "use_profile": enabled})
+            assert response.is_success
+        assert sent[0] == "Sugestão?"
+        assert "Clara" in sent[1] and "Cacau" in sent[1]
+        assert "privado" not in sent[1] and "abacaxi" not in sent[1]
+        client.put(f"/api/stock/{stock}", headers=auth,
+                   json={"current_quantity": 0, "min_quantity": 0})
+        assert profile(auth)["recommended_coffee"] is None
