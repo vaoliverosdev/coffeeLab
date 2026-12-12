@@ -93,7 +93,7 @@ function renderExtractionsTimeline() {
                     ? `<div style="font-size: 13px; background: rgba(0,0,0,0.2); padding: 8px;
     border-radius: 6px; font-style: italic; margin-top: 4px; border-left: 3px solid var(--accent);
     color: var(--text-secondary);">
-    <span class="recipe-card-icon">&#9997;</span>
+    <span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-note"></use></svg></span>
     ${escapeHTML(ext.notes)}</div>`
                     : ''
                 }

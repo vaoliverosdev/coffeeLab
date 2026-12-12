@@ -80,7 +80,7 @@ const photoObserver = new IntersectionObserver(
       displayPhoto(target, target.dataset.photo, () => {
         const icon = document.createElement('span');
         icon.className = 'placeholder-icon';
-        icon.textContent = '☕';
+        icon.innerHTML = '<svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg>';
         target.replaceWith(icon);
       });
     }

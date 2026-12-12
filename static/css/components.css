@@ -288,3 +288,18 @@ body:has(.modal-overlay:not(.hidden)), body:has(#app.mobile-sidebar-open) { over
     scroll-behavior: auto !important;
   }
 }
+
+.inline-icon {
+  width: 1.2em; height: 1.2em; flex: none; vertical-align: middle;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.inline-icon.filled, [aria-pressed="true"] .inline-icon { fill: currentColor; }
+.icon-btn .inline-icon, .btn-hamburger .inline-icon { width: 21px; height: 21px; }
+#app .coffee-card-fav, #app .recipe-card-icon, #app .empty-state-icon,
+#app .placeholder-icon { color: var(--text); }
+#app { --icon-ink: #191919; --icon-selected: #fff; }
+[data-theme="dark"] #app { --icon-ink: #fafafa; --icon-selected: #161616; }
+#app .lab-icon, #app .icon-btn .inline-icon { color: var(--icon-ink); }
+#app .active .lab-icon, #app .icon-btn[aria-pressed="true"] .inline-icon { color: var(--icon-selected); }
+.inline-icon use { filter: grayscale(1); }

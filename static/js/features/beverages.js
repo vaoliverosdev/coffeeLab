@@ -34,7 +34,7 @@ async function fetchAndRenderBeverages() {
         return `
             <div class="card" style="border-top: 4px solid ${b.is_cold ? '#3b82f6' : '#ef4444'};">
                 <div style="display: flex; justify-content: space-between; align-items: start;">
-                    <h3 style="margin-bottom: 4px;">${b.is_cold ? '&#129482;' : '&#9749;'} ${escapeHTML(b.name)}</h3>
+                    <h3 style="margin-bottom: 4px;">${b.is_cold ? '<svg class="inline-icon" aria-hidden="true"><use href="#lab-beverages"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg>'} ${escapeHTML(b.name)}</h3>
                     <div style="display:flex; gap: 6px;">
                         <button onclick="shareCoffeeLabItem('beverage', ${id})" class="btn btn-sm btn-share" style="width:auto;">Compartilhar</button>
                         <button onclick="editBeverage(${id})" class="btn btn-sm btn-secondary" style="width:auto;">Editar</button>

@@ -88,25 +88,25 @@ function renderRecipeGrid() {
           ? `<ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(s)}</li>`).join('')}</ol>`
           : '';
       const coffeeBind = r.coffee
-        ? `<span class="recipe-card-icon">&#127793;</span> <b>Gr&#227;o:</b> ${escapeHTML(r.coffee.name)}`
-        : `<span class="recipe-card-icon">&#10024;</span> <b>Gr&#227;o:</b> Qualquer gr&#227;o livre`;
+        ? `<span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-coffees"></use></svg></span> <b>Gr&#227;o:</b> ${escapeHTML(r.coffee.name)}`
+        : `<span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-ai"></use></svg></span> <b>Gr&#227;o:</b> Qualquer gr&#227;o livre`;
       return `
                 <div class="coffee-card recipe-card">
-                    <button class="coffee-card-fav" aria-label="${r.is_favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" onclick="window.recipeActions.toggleFav(${id}, ${r.is_favorite})">${r.is_favorite ? '&#9733;' : '&#9734;'}</button>
+                    <button class="coffee-card-fav" aria-label="${r.is_favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" onclick="window.recipeActions.toggleFav(${id}, ${r.is_favorite})">${r.is_favorite ? '<svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg>'}</button>
                     <div class="coffee-card-content recipe-card-content">
                         <div class="recipe-method-badge">${escapeHTML(r.method)}</div>
                         <h3 class="coffee-card-title">${escapeHTML(r.name)}</h3>
                         <div class="recipe-coffee-bind">${coffeeBind}</div>
                         <div class="coffee-meta-grid recipe-meta-grid">
-                            <div><span class="recipe-card-icon">&#9878;</span> <b>Caf&#233;:</b> ${escapeHTML(coffeeWeight)}g</div>
-                            <div><span class="recipe-card-icon">&#128167;</span> <b>&#193;gua:</b> ${escapeHTML(waterWeight)}g <span class="recipe-ratio-tag">1:${escapeHTML(ratio)}</span></div>
-                            <div><span class="recipe-card-icon">&#9749;</span> <b>Moagem:</b> ${escapeHTML(r.grind_size || 'N/A')}</div>
-                            <div><span class="recipe-card-icon">&#127777;</span> <b>Temp:</b> ${r.water_temp ? `${escapeHTML(safeNumber(r.water_temp))}&deg;C` : 'N/A'}</div>
+                            <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-scale"></use></svg></span> <b>Caf&#233;:</b> ${escapeHTML(coffeeWeight)}g</div>
+                            <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-water"></use></svg></span> <b>&#193;gua:</b> ${escapeHTML(waterWeight)}g <span class="recipe-ratio-tag">1:${escapeHTML(ratio)}</span></div>
+                            <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span> <b>Moagem:</b> ${escapeHTML(r.grind_size || 'N/A')}</div>
+                            <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-temp"></use></svg></span> <b>Temp:</b> ${r.water_temp ? `${escapeHTML(safeNumber(r.water_temp))}&deg;C` : 'N/A'}</div>
                         </div>
-                        ${r.description ? `<p class="recipe-card-description"><span class="recipe-card-icon">&#9997;</span> ${escapeHTML(r.description)}</p>` : ''}
+                        ${r.description ? `<p class="recipe-card-description"><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-note"></use></svg></span> ${escapeHTML(r.description)}</p>` : ''}
                         ${stepsList}
                         <div class="coffee-card-actions recipe-card-actions">
-                            <button class="btn btn-sm btn-prepare" onclick="window.recipeActions.startExtraction(${id})"><span>&#9749;</span> Preparar</button>
+                            <button class="btn btn-sm btn-prepare" onclick="window.recipeActions.startExtraction(${id})"><span><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span> Preparar</button>
                             <button class="btn btn-sm btn-secondary" onclick="window.recipeActions.openEdit(${id})">Editar</button>
                             <button class="btn btn-sm btn-secondary" onclick="window.recipeActions.duplicate(${id})">Duplicar</button>
                             <button class="btn btn-sm btn-share" onclick="window.shareCoffeeLabItem('recipe', ${id})">Compartilhar</button>

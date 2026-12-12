@@ -90,11 +90,11 @@ function renderCoffeeGrid() {
       const photoUrl = c.photo_url ? escapeHTML(c.photo_url) : '';
       return `
             <div class="coffee-card">
-                <button class="coffee-card-fav" onclick="window.coffeeActions.toggleFav(${id},
-    ${c.is_favorite})">${c.is_favorite ? '&#9733;' : '&#9734;'}</button>
+                <button class="coffee-card-fav" aria-label="Favorito" aria-pressed="${c.is_favorite}" onclick="window.coffeeActions.toggleFav(${id},
+    ${c.is_favorite})">${c.is_favorite ? '<svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg>'}</button>
                 <button type="button" class="coffee-card-img-wrapper" aria-label="Alterar foto de ${escapeHTML(c.name)}"
     onclick="window.coffeeActions.triggerPhotoUpload(${id})">
-                ${photoUrl ? `<img data-photo="${photoUrl}" alt="${escapeHTML(c.name)}" loading="lazy" decoding="async">` : '<span class="placeholder-icon">&#9749;</span>'}
+                ${photoUrl ? `<img data-photo="${photoUrl}" alt="${escapeHTML(c.name)}" loading="lazy" decoding="async">` : '<span class="placeholder-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span>'}
                 ${Number.isFinite(scaScore) ? `<span class="coffee-card-sca">SCA ${escapeHTML(scaScore.toFixed(1))}</span>` : ''}
                 <span class="photo-action">${photoUrl ? 'Trocar foto' : 'Adicionar foto'}</span>
                 </button>

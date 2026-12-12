@@ -58,3 +58,16 @@ test('installed icons match the manifest and are available offline', () => {
     assert.equal(png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), sizes);
   }
 });
+
+test('all navigation and inline icons have a single monochrome symbol', () => {
+  const html = fs.readFileSync('static/index.html', 'utf8');
+  const symbols = [...html.matchAll(/<symbol id="lab-([^"]+)"[^>]*>(.*?)<\/symbol>/g)];
+  const names = new Set(symbols.map(match => match[1]));
+  assert.equal(names.size, symbols.length);
+  for (const [, , shape] of symbols) assert.doesNotMatch(shape, /fill=|stroke=|style=/);
+  for (const [, view] of html.matchAll(/data-view="([^"]+)"/g)) assert.ok(names.has(view), view);
+  const scripts = fs.readdirSync('static/js', {recursive: true}).filter(file => file.endsWith('.js'));
+  for (const source of [html, ...scripts.map(file => fs.readFileSync('static/js/' + file, 'utf8'))]) {
+    for (const [, name] of source.matchAll(/<use href="#lab-([^"]+)"/g)) assert.ok(names.has(name), name);
+  }
+});

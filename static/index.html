@@ -8,8 +8,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Coffee Lab">
-    <link rel="apple-touch-icon" href="/static/icons/icon-180.png?v=18.19">
-    <link rel="icon" sizes="32x32" href="/static/icons/icon-32.png?v=18.19">
+    <link rel="apple-touch-icon" href="/static/icons/icon-180.png?v=18.20">
+    <link rel="icon" sizes="32x32" href="/static/icons/icon-32.png?v=18.20">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script>
@@ -19,15 +19,37 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.19">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.19">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.19">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.19">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.19">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.19">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.20">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.20">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.20">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.20">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.20">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.20">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="lab-dashboard" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H15v-6H9v6H3Z"/></symbol>
+    <symbol id="lab-coffees" viewBox="0 0 24 24"><path d="M5 19C-3 10 12 -2 19 5S12 27 5 19ZM5 19C15 18 8 6 19 5"/></symbol>
+    <symbol id="lab-recipes" viewBox="0 0 24 24"><path d="M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 5V3m5 2V3"/></symbol>
+    <symbol id="lab-stock" viewBox="0 0 24 24"><path d="M6 2h12v4l2 16H4L6 6ZM6 6h12M7 6Q10 13 8 22M12 16c-3-2 0-8 3-6s0 8-3 6ZM12 16c3-1 0-5 3-6"/></symbol>
+    <symbol id="lab-extractions" viewBox="0 0 24 24"><path d="M4 6v5h5M4 11a8.5 8.5 0 1 1 1 6M12 8v5l3 2"/></symbol>
+    <symbol id="lab-sensory" viewBox="0 0 24 24"><path d="M4 4h12a3 3 0 0 1 3 3v13H4ZM8 4v16m3-11h5m-5 4h3"/></symbol>
+    <symbol id="lab-explorer" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM16 8l-2 6-6 2 2-6Z"/></symbol>
+    <symbol id="lab-beverages" viewBox="0 0 24 24"><path d="M5 8h14l-2 13H7ZM12 8l2-5h4M6 13h12"/></symbol>
+    <symbol id="lab-ai" viewBox="0 0 24 24"><path d="M10 4Q11 12 18 13Q11 14 10 22Q9 14 2 13Q9 12 10 4ZM19 2v6m-3-3h6"/></symbol>
+    <symbol id="lab-stats" viewBox="0 0 24 24"><path d="M4 20v-8m8 8V4m8 16V9"/></symbol>
+    <symbol id="lab-profile" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0"/></symbol>
+    <symbol id="lab-logout" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="lab-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="lab-bell" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v3l2 4H3l2-4ZM10 20q2 3 4 0"/></symbol>
+    <symbol id="lab-theme" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 3v18"/></symbol>
+    <symbol id="lab-scale" viewBox="0 0 24 24"><path d="M4 9h16l2 11H2ZM8 9V7a4 4 0 0 1 8 0v2M12 7l2-2M9 14h6"/></symbol>
+    <symbol id="lab-water" viewBox="0 0 24 24"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM9 15q0 2 2 3"/></symbol>
+    <symbol id="lab-temp" viewBox="0 0 24 24"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 10v8"/></symbol>
+    <symbol id="lab-note" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4-13 13-5 1ZM14 6l4 4"/></symbol>
+    <symbol id="lab-star" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></symbol>
+</svg>
     
     <!-- CONTAINER DE NOTIFICAÇÕES TOAST (FASE 2) -->
     <div id="toast-container"></div>
@@ -49,7 +71,7 @@
     <div id="auth-screen" class="auth-wrapper hidden">
         <div class="auth-card">
             <div class="auth-header">
-                <img class="brand-bean" src="/static/icons/icon-192.png?v=18.19" alt="" width="28" height="28">
+                <img class="brand-bean" src="/static/icons/icon-192.png?v=18.20" alt="" width="28" height="28">
                 <h2>Coffee Lab</h2>
                 <p id="auth-subtitle">Entre na sua conta para acessar seus cafés e receitas</p>
             </div>
@@ -138,15 +160,15 @@
     <div id="app" class="hidden">
         <header class="topbar">
             <div class="brand">
-                <button id="app-menu-toggle" class="icon-btn app-menu-toggle" type="button" aria-label="Menu principal" aria-controls="app-sidebar" aria-expanded="false">&#9776;</button>
-                <img class="brand-bean" src="/static/icons/icon-192.png?v=18.19" alt="" width="28" height="28">
+                <button id="app-menu-toggle" class="icon-btn app-menu-toggle" type="button" aria-label="Menu principal" aria-controls="app-sidebar" aria-expanded="false"><svg class="inline-icon" aria-hidden="true"><use href="#lab-menu"></use></svg></button>
+                <img class="brand-bean" src="/static/icons/icon-192.png?v=18.20" alt="" width="28" height="28">
                 <span class="logo-text">Coffee Lab</span>
             </div>
             <div class="topbar-actions">
                 <button id="install-pwa-btn" class="install-pwa-btn hidden" type="button">Instalar Coffee Lab </button>
                 <div class="notification-wrapper">
                     <button id="notifications-toggle" class="icon-btn notification-btn" type="button" aria-label="Notificações" aria-expanded="false">
-                        <span aria-hidden="true">&#128276;</span>
+                        <span aria-hidden="true"><svg class="inline-icon" aria-hidden="true"><use href="#lab-bell"></use></svg></span>
                         <span id="notification-badge" class="notification-badge hidden">0</span>
                     </button>
                     <div id="notifications-panel" class="notifications-panel hidden">
@@ -162,7 +184,7 @@
                         </div>
                     </div>
                 </div>
-                <button id="theme-toggle" class="icon-btn theme-toggle-btn" onclick="toggleTheme()" type="button" aria-label="Alternar tema">&#9681;</button>
+                <button id="theme-toggle" class="icon-btn theme-toggle-btn" onclick="toggleTheme()" type="button" aria-label="Alternar tema"><svg class="inline-icon" aria-hidden="true"><use href="#lab-theme"></use></svg></button>
                 <a href="#/profile" class="user-profile-btn" id="topbar-avatar-btn">
                     <img id="user-avatar-mini" src="https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y" alt="Avatar">
                 </a>
@@ -418,7 +440,7 @@
                         <option value="roast_date">Mais recente</option>
                     </select>
 
-                    <button class="icon-btn" id="btn-filter-fav" aria-pressed="false" aria-label="Apenas Favoritos" title="Apenas Favoritos">&#9733;</button>
+                    <button class="icon-btn" id="btn-filter-fav" aria-pressed="false" aria-label="Apenas Favoritos" title="Apenas Favoritos"><svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg></button>
                 </div>
 
                 <div id="coffee-grid" class="coffee-grid-layout">
@@ -467,7 +489,7 @@
                 <!-- PANEL DO MOTOR INTELIGENTE (FASE 6) -->
                 <div class="card motor-card" style="margin-bottom: 24px; background: color-mix(in srgb, var(--accent) 5%, var(--surface-raised)); border-color: var(--accent);">
                     <h3 style="margin-top: 0; display: flex; align-items: center; gap: 8px; font-size: 15px;">
-                        <span>&#9878;</span> Calculadora de preparo
+                        <span><svg class="inline-icon" aria-hidden="true"><use href="#lab-scale"></use></svg></span> Calculadora de preparo
                     </h3>
                     <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
                         Altere um valor para recalcular a receita.
@@ -501,7 +523,7 @@
                         <option value="Prensa Francesa">Prensa Francesa</option>
                         <option value="Espresso">Espresso</option>
                     </select>
-                    <button class="icon-btn" aria-pressed="false" aria-label="Apenas favoritas" id="btn-filter-recipe-fav" title="Apenas Favoritas">&#9733;</button>
+                    <button class="icon-btn" aria-pressed="false" aria-label="Apenas favoritas" id="btn-filter-recipe-fav" title="Apenas Favoritas"><svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg></button>
                 </div>
 
                 <div id="recipe-grid" class="coffee-grid-layout">
@@ -690,7 +712,7 @@
       <!-- 1. TOPO / HEADER (Com botão Hambúrguer ÚNICO + Título) -->
       <div class="ai-chat-header">
         <button id="ai-toggle-sidebar" class="btn-hamburger" title="Alternar Histórico">
-          &#9776;
+          <svg class="inline-icon" aria-hidden="true"><use href="#lab-menu"></use></svg>
         </button>
         <div>
           <h1 style="margin: 0; font-size: 16px; font-weight: 600;">Barista de IA</h1>
@@ -1200,6 +1222,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script type="module" src="/static/js/app.js?v=18.19"></script>
+    <script type="module" src="/static/js/app.js?v=18.20"></script>
 </body>
 </html>

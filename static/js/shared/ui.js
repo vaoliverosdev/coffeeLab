@@ -51,7 +51,7 @@ function safeId(value) {
   return Number.parseInt(value, 10) || 0;
 }
 
-function emptyStateHTML({ icon = '&#9749;', title, copy, href, action, label }) {
+function emptyStateHTML({ icon = '<svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg>', title, copy, href, action, label }) {
   return `
                 <div class="card empty-state-card">
                     <span class="empty-state-icon" aria-hidden="true">${icon}</span>

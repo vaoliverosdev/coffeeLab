@@ -24,7 +24,7 @@ function renderSensoryLogsList() {
 
   if (!state.sensoryLogs || !Array.isArray(state.sensoryLogs) || state.sensoryLogs.length === 0) {
     container.innerHTML = emptyStateHTML({
-      icon: '&#9997;',
+      icon: '<svg class="inline-icon" aria-hidden="true"><use href="#lab-note"></use></svg>',
       title: 'Como foi a primeira xícara?',
       copy: 'Avalie o aroma, a acidez, o corpo, a doçura e a finalização para descobrir seu perfil.',
       action: 'btn-open-sensory-modal',
@@ -63,7 +63,7 @@ function renderSensoryLogsList() {
                         <h3 style="margin: 4px 0 0 0; font-size: 18px; color: var(--text-primary);">${escapeHTML(coffeeName)}${escapeHTML(roastery)}</h3>
                     </div>
                     <span style="background: var(--accent-light, rgba(230, 81, 0, 0.1)); color: var(--accent); font-weight: bold; font-size: 14px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--accent);">
-                        &#9733; ${escapeHTML(avgScore)} / 5
+                        <svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg> ${escapeHTML(avgScore)} / 5
                     </span>
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; background: var(--surface-raised); padding: 10px; border-radius: 6px; font-size: 13px; text-align: center;">

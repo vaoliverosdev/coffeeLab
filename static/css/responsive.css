@@ -965,12 +965,3 @@ html:not([data-theme="dark"]) #view-stock .badge-warning { color: #7c4608; }
 html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
   touch-action: pan-y pinch-zoom;
 }
-
-.lab-icon.coffee-bag {
-  fill: #d29162;
-  stroke: #402219;
-  stroke-width: 1.35;
-  filter: drop-shadow(0 0 .5px #fff0da);
-}
-.quick-nav .coffee-bag { padding: 4px; }
-[data-theme="dark"] .coffee-bag { fill: #eead78; }
