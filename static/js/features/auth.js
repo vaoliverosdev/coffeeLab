@@ -1,3 +1,4 @@
+import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, isQueuedResponse } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -239,7 +240,7 @@ document
   .getElementById('profile-new-password')
   ?.addEventListener('input', () => updatePasswordHint('profile-new-password', 'profile-password-hint'));
 
-document.getElementById('login-form')?.addEventListener('submit', async (e) => {
+document.getElementById('login-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   try {
     const r = await apiFetch('/api/auth/login', {
@@ -253,9 +254,9 @@ document.getElementById('login-form')?.addEventListener('submit', async (e) => {
   } catch (err) {
     showToast(err.message, 'error');
   }
-});
+}));
 
-document.getElementById('register-form')?.addEventListener('submit', async (e) => {
+document.getElementById('register-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const name = document.getElementById('reg-name').value.trim();
   const email = document.getElementById('reg-email').value.trim();
@@ -281,9 +282,9 @@ document.getElementById('register-form')?.addEventListener('submit', async (e) =
   } catch (err) {
     showToast(err.message, 'error');
   }
-});
+}));
 
-document.getElementById('recover-form')?.addEventListener('submit', async (e) => {
+document.getElementById('recover-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const email = document.getElementById('rec-email').value.trim();
   if (!email) {
@@ -307,9 +308,9 @@ document.getElementById('recover-form')?.addEventListener('submit', async (e) =>
   } catch (err) {
     showToast(err.message, 'error');
   }
-});
+}));
 
-document.getElementById('resend-verification-form')?.addEventListener('submit', async (e) => {
+document.getElementById('resend-verification-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const email = document.getElementById('verify-email').value.trim();
   if (!email) {
@@ -330,9 +331,9 @@ document.getElementById('resend-verification-form')?.addEventListener('submit', 
   } catch (err) {
     showToast(err.message, 'error');
   }
-});
+}));
 
-document.getElementById('reset-password-form')?.addEventListener('submit', async (e) => {
+document.getElementById('reset-password-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const token = document.getElementById('reset-token').value;
   const password = document.getElementById('reset-password').value;
@@ -362,9 +363,9 @@ document.getElementById('reset-password-form')?.addEventListener('submit', async
   } catch (err) {
     showToast(err.message, 'error');
   }
-});
+}));
 
-document.getElementById('profile-form')?.addEventListener('submit', async (e) => {
+document.getElementById('profile-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   try {
     const result = await apiFetch('/api/auth/me', {
@@ -385,9 +386,9 @@ document.getElementById('profile-form')?.addEventListener('submit', async (e) =>
   } catch (err) {
     showToast(err.message, 'error');
   }
-});
+}));
 
-document.getElementById('profile-password-form')?.addEventListener('submit', async (e) => {
+document.getElementById('profile-password-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const currentPassword = document.getElementById('profile-current-password').value;
   const newPassword = document.getElementById('profile-new-password').value;
@@ -427,7 +428,7 @@ document.getElementById('profile-password-form')?.addEventListener('submit', asy
   } catch (err) {
     showToast(err.message, 'error');
   }
-});
+}));
 
 document.getElementById('logout-all')?.addEventListener('click', async (event) => {
   if (!navigator.onLine) return showToast('Conecte-se para encerrar as sessões.', 'error');

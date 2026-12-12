@@ -799,3 +799,34 @@ button.avatar-edit-label { opacity: 1; border: 0; width: 100%; }
 .ai-usage summary { cursor: pointer; color: var(--text); font-weight: 600; }
 #ai-usage-detail { margin: 6px 0; }
 #ai-feedback:not(:empty) { color: var(--text); }
+
+html.coffee-lab-mobile #app.mobile-sidebar-open #menu-shade {
+  display: block !important;
+  position: fixed;
+  inset: 0;
+  z-index: 1700;
+  background: rgb(14 9 6 / 62%);
+}
+html.coffee-lab-mobile #app #menu-close {
+  display: flex !important;
+  width: 100%;
+  margin-bottom: 12px;
+}
+html.coffee-lab-mobile :is(.btn, .nav-link, .modal-close, .app-menu-toggle) { min-height: 44px; }
+html.coffee-lab-mobile :is(.modal-close, .app-menu-toggle) { min-width: 44px; }
+html.coffee-lab-mobile :is(input,select,textarea) { font-size: 16px; }
+html.coffee-lab-mobile #view-dashboard .dashboard-grid {
+  grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  gap: 10px;
+}
+html.coffee-lab-mobile #view-dashboard .dashboard-grid .card { padding: 16px; }
+html.coffee-lab-mobile .dashboard-mini-card strong { font-size: 20px; }
+@media (max-width: 600px) {
+  #view-dashboard .dashboard-hero { padding: 20px; gap: 14px; }
+  #view-dashboard .dashboard-spotlight, #view-dashboard .dashboard-mini-card:first-of-type { grid-column: 1 / -1; }
+  html.coffee-lab-mobile #view-dashboard .dashboard-mini-card { min-height: 92px !important; }
+  #view-dashboard .dashboard-spotlight strong { margin: 8px 0; }
+  #view-dashboard .onboarding-panel { padding: 14px; }
+  #view-dashboard .onboarding-step { grid-template-columns: 30px minmax(0,1fr); }
+  #view-dashboard .onboarding-step-action { grid-column: 2; }
+}

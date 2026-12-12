@@ -33,53 +33,41 @@ document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.classList.toggle('coffee-lab-mobile', detectsMobileLayout());
   }
 
-  syncMobileLayoutClass();
-
-  function closeAppSidebarOnMobile() {
-    if (!appShell || !isMobileLayout()) return;
-    appShell.classList.remove('mobile-sidebar-open');
-    appMenuToggle?.setAttribute('aria-expanded', 'false');
+  const sidebar = document.getElementById('app-sidebar');
+  const close = document.getElementById('menu-close');
+  const shade = document.getElementById('menu-shade');
+  function syncMenu() {
+    syncMobileLayoutClass();
+    const mobile = isMobileLayout();
+    appShell.classList.remove(mobile ? 'app-sidebar-hidden' : 'mobile-sidebar-open');
+    const open = mobile && appShell.classList.contains('mobile-sidebar-open');
+    sidebar.inert = mobile ? !open : appShell.classList.contains('app-sidebar-hidden');
+    appMenuToggle.setAttribute('aria-expanded', String(!sidebar.inert));
+    document.querySelector('#main').inert = open;
+    document.querySelector('.topbar').inert = open;
   }
 
-  appMenuToggle?.addEventListener('click', () => {
-    if (!appShell) return;
-
-    if (isMobileLayout()) {
-      const isOpen = appShell.classList.toggle('mobile-sidebar-open');
-      appShell.classList.remove('app-sidebar-hidden');
-      appMenuToggle.setAttribute('aria-expanded', String(isOpen));
-      return;
-    }
-
-    const isHidden = appShell.classList.toggle('app-sidebar-hidden');
+  function dismiss() {
+    if (!appShell.classList.contains('mobile-sidebar-open')) return;
     appShell.classList.remove('mobile-sidebar-open');
-    appMenuToggle.setAttribute('aria-expanded', String(!isHidden));
-  });
+    syncMenu();
+    appMenuToggle.focus();
+  }
 
+  syncMenu();
+  close.addEventListener('click', dismiss);
+  shade.addEventListener('click', dismiss);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') dismiss();
+  });
+  appMenuToggle.addEventListener('click', () => {
+    appShell.classList.toggle(isMobileLayout() ? 'mobile-sidebar-open' : 'app-sidebar-hidden');
+    syncMenu();
+    if (isMobileLayout()) close.focus();
+  });
   window.addEventListener('hashchange', handleAuthLinksFromUrl);
-
-  window.addEventListener('resize', () => {
-    if (!appShell) return;
-    syncMobileLayoutClass();
-    if (!isMobileLayout()) {
-      appShell.classList.remove('mobile-sidebar-open');
-      appMenuToggle?.setAttribute(
-        'aria-expanded',
-        String(!appShell.classList.contains('app-sidebar-hidden')),
-      );
-    } else {
-      appShell.classList.remove('app-sidebar-hidden');
-      appMenuToggle?.setAttribute(
-        'aria-expanded',
-        String(appShell.classList.contains('mobile-sidebar-open')),
-      );
-    }
-  });
-
-  document.querySelectorAll('.nav-link').forEach((link) => {
-    link.addEventListener('click', () => {
-      closeAppSidebarOnMobile();
-    });
-  });
+  window.addEventListener('hashchange', dismiss);
+  window.addEventListener('resize', syncMenu);
+  sidebar.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', dismiss));
   route();
 });

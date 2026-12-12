@@ -18,12 +18,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.15">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.15">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.15">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.15">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.15">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.15">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.16">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.16">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.16">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.16">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.16">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.16">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -137,7 +137,7 @@
     <div id="app" class="hidden">
         <header class="topbar">
             <div class="brand">
-                <button id="app-menu-toggle" class="icon-btn app-menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false">&#9776;</button>
+                <button id="app-menu-toggle" class="icon-btn app-menu-toggle" type="button" aria-label="Menu principal" aria-controls="app-sidebar" aria-expanded="false">&#9776;</button>
                 <span class="logo-icon">&#9749;</span>
                 <span class="logo-text">Coffee Lab</span>
             </div>
@@ -168,8 +168,10 @@
             </div>
         </header>
 
-        <aside class="sidebar">
-            <nav class="nav">
+        <div id="menu-shade" aria-hidden="true"></div>
+        <aside class="sidebar" id="app-sidebar">
+            <button type="button" id="menu-close" class="btn btn-secondary">Fechar menu ×</button>
+            <nav class="nav" aria-label="Principal">
                 <a href="#/dashboard" class="nav-link" data-view="dashboard">Dashboard</a>
                 <a href="#/coffees" class="nav-link" data-view="coffees">Cafés</a>
                 <a href="#/stock" class="nav-link" data-view="stock">Estoque</a>
@@ -182,7 +184,7 @@
                 <a href="#/explorer" class="nav-link" data-view="explorer">Explorador Sensorial</a>
                 <hr style="border: 0; border-top: 1px solid var(--border); margin: 12px 0; width: 100%;">
                 <a href="#/profile" class="nav-link" data-view="profile">Meu Perfil</a>
-                <a href="#" id="logout-btn" class="nav-link" style="color: #ff4d4d;">Sair</a>
+                <a href="#" id="logout-btn" class="nav-link">Sair</a>
             </nav>
         </aside>
 
@@ -197,28 +199,32 @@
                     </div>
                     <a href="#/recipes" class="btn btn-primary btn-auto">Preparar agora</a>
                 </div>
+                <div id="summary-error" class="card" hidden>
+                    <p role="alert"></p>
+                    <button class="btn btn-secondary" type="button">Tentar novamente</button>
+                </div>
                 <div class="dashboard-grid">
                     <div class="card dashboard-spotlight">
-                        <span class="dashboard-label">Ritual de hoje</span>
+                        <span class="dashboard-label">Preparos de hoje</span>
                         <strong id="dashboard-main-metric">0</strong>
                         <p id="dashboard-main-note">Registre seu primeiro preparo para acender o painel.</p>
                     </div>
-                    <div class="card dashboard-mini-card">
+                    <a href="#/coffees" class="card dashboard-mini-card">
                         <span>Café favorito</span>
                         <strong id="dashboard-fav-coffee">Nenhum ainda</strong>
-                    </div>
-                    <div class="card dashboard-mini-card">
-                        <span>Estoque em atenção</span>
+                    </a>
+                    <a href="#/stock" class="card dashboard-mini-card">
+                        <span>Estoque baixo</span>
                         <strong id="dashboard-low-stock">0 itens</strong>
-                    </div>
-                    <div class="card dashboard-mini-card">
+                    </a>
+                    <a href="#/recipes" class="card dashboard-mini-card">
                         <span>Receitas salvas</span>
                         <strong id="dashboard-recipes-count">0</strong>
-                    </div>
+                    </a>
                 </div>
                 <div class="card dashboard-next-card">
                     <div>
-                        <span class="dashboard-label">Próximo melhor passo</span>
+                        <span class="dashboard-label">Próximo passo</span>
                         <h3 id="dashboard-next-title">Monte sua bancada</h3>
                         <p id="dashboard-next-copy">Cadastre um café, crie uma receita e registre a extração para o Coffee Lab começar a gerar histórico útil.</p>
                     </div>
@@ -226,9 +232,9 @@
                 </div>
                 <div id="dashboard-onboarding" class="onboarding-panel">
                     <div class="onboarding-copy">
-                        <span class="dashboard-label">Primeiros 10 minutos</span>
+                        <span class="dashboard-label">Primeiros passos</span>
                         <h3>Monte seu laboratório de sabores</h3>
-                        <p>Complete estes passos para transformar uma conta vazia em um diário útil de cafés, receitas e descobertas sensoriais.</p>
+                        <p id="setup-count"></p><progress id="setup-progress" aria-label="Progresso da configuração" max="4" value="0"></progress>
                     </div>
                     <div id="dashboard-onboarding-steps" class="onboarding-steps"></div>
                 </div>
@@ -368,9 +374,9 @@
                 </div>
 
                 <div class="toolbar">
-                    <input type="text" id="coffee-search" placeholder="Buscar por nome, torrefação, notas...">
+                    <input type="text" id="coffee-search" aria-label="Buscar cafés" placeholder="Buscar por nome, torrefação, notas...">
                     
-                    <select id="filter-process">
+                    <select id="filter-process" aria-label="Processo">
                         <option value="">Todos os Processos</option>
                         <option value="Natural">Natural</option>
                         <option value="Lavado">Lavado (Washed)</option>
@@ -378,20 +384,20 @@
                         <option value="Anaeróbico">Maceración Anaeróbica</option>
                     </select>
 
-                    <select id="filter-roast">
+                    <select id="filter-roast" aria-label="Torra">
                         <option value="">Todas as Torras</option>
                         <option value="Clara">Torra Clara</option>
                         <option value="Média">Torra Média</option>
                         <option value="Escura">Torra Escura</option>
                     </select>
 
-                    <select id="sort-coffees">
+                    <select id="sort-coffees" aria-label="Ordenar cafés">
                         <option value="name">Ordenar por Nome</option>
                         <option value="sca_score">Maior Pontuação SCA</option>
                         <option value="roast_date">Torra mais Recente</option>
                     </select>
 
-                    <button class="icon-btn" id="btn-filter-fav" aria-label="Apenas Favoritos" title="Apenas Favoritos">&#9733;</button>
+                    <button class="icon-btn" id="btn-filter-fav" aria-pressed="false" aria-label="Apenas Favoritos" title="Apenas Favoritos">&#9733;</button>
                 </div>
 
                 <div id="coffee-grid" class="coffee-grid-layout">
@@ -1159,6 +1165,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script type="module" src="/static/js/app.js?v=18.15"></script>
+    <script type="module" src="/static/js/app.js?v=18.16"></script>
 </body>
 </html>

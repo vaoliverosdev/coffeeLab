@@ -1,3 +1,4 @@
+import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML, safeNumber, safeId, isQueuedResponse } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -24,8 +25,7 @@ function renderStockTable() {
   if (!stockTableBody) return;
   if (state.stockItems.length === 0) {
     stockTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;
-    color:var(--text-secondary);">Cadastre um café primeiro para gerenciar seu
-    estoque.</td></tr>`;
+    color:var(--text-secondary);">O estoque começa com o primeiro café. <a class="btn btn-secondary" href="#/coffees">Abrir cafés</a></td></tr>`;
     return;
   }
   stockTableBody.innerHTML = state.stockItems
@@ -136,7 +136,7 @@ window.stockActions = {
   },
 };
 
-document.getElementById('stock-refill-form')?.addEventListener('submit', async (e) => {
+document.getElementById('stock-refill-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const id = document.getElementById('refill-stock-id').value;
   const qty = document.getElementById('refill-qty-input').value;
@@ -158,9 +158,9 @@ document.getElementById('stock-refill-form')?.addEventListener('submit', async (
 
     showToast(err.message, 'error');
   }
-});
+}));
 
-document.getElementById('stock-adjust-form')?.addEventListener('submit', async (e) => {
+document.getElementById('stock-adjust-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const id = document.getElementById('adjust-stock-id').value;
   const qty = document.getElementById('adjust-qty-input').value;
@@ -188,7 +188,7 @@ document.getElementById('stock-adjust-form')?.addEventListener('submit', async (
 
     showToast(err.message, 'error');
   }
-});
+}));
 
 document
   .getElementById('modal-refill-close')

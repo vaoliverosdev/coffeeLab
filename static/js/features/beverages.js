@@ -1,3 +1,4 @@
+import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import {
   showToast,
@@ -68,7 +69,7 @@ document.getElementById('btn-open-beverage-modal')?.addEventListener('click', ()
 const formBeverage = document.getElementById('beverage-form');
 
 if (formBeverage) {
-  formBeverage.addEventListener('submit', async (e) => {
+  formBeverage.addEventListener('submit', withSubmission(async (e) => {
     e.preventDefault();
     const id = document.getElementById('bev-id').value;
     const payload = {
@@ -103,7 +104,7 @@ if (formBeverage) {
     } catch (err) {
       showToast(err.message || 'Erro ao salvar bebida', 'error');
     }
-  });
+  }));
 }
 
 window.deleteBeverage = async (id) => {

@@ -36,7 +36,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; padding: 0; font-family: var(--font); background: radial-gradient(circle at 12% 8%, var(--glow), transparent 28%), radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--accent-3) 12%, transparent), transparent 24%), var(--bg); color: var(--text); transition: background .25s, color .25s; }
+html, body { height: 100%; margin: 0; padding: 0; font-family: var(--font); background: radial-gradient(circle at 12% 8%, var(--glow), transparent 28%), radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--accent-3) 12%, transparent), transparent 24%), var(--bg); color: var(--text); }
 .hidden { display: none !important; }
 
 #app {

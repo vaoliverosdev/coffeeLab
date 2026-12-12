@@ -1,3 +1,4 @@
+import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import {
   showToast,
@@ -14,8 +15,12 @@ const coffeeModal = document.getElementById('coffee-modal');
 
 const coffeeGrid = document.getElementById('coffee-grid');
 
+let searchVersion = 0;
 async function fetchAndRenderCoffees() {
   if (!state.token || location.hash !== '#/coffees') return;
+  const version = ++searchVersion;
+  const token = state.token;
+  coffeeGrid.setAttribute('aria-busy', 'true');
   try {
     let url = `/api/coffees?search=${encodeURIComponent(
       document.getElementById('coffee-search')?.value || '',
@@ -23,27 +28,58 @@ async function fetchAndRenderCoffees() {
       document.getElementById('filter-roast')?.value || ''
     }&sort_by=${document.getElementById('sort-coffees')?.value || 'name'}`;
     if (state.filterFav) url += '&favorites_only=true';
-    state.coffees = await apiFetch(url);
+    const coffees = await apiFetch(url);
+    if (version !== searchVersion || token !== state.token) return;
+    state.coffees = coffees;
     renderCoffeeGrid();
   } catch (err) {
-    if (err.message === 'OFFLINE_NO_CACHE') {
-      showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
-
-      return;
-    }
-
-    showToast(err.message, 'error');
+    if (version !== searchVersion || token !== state.token) return;
+    photoObserver.disconnect();
+    coffeeGrid.innerHTML = emptyStateHTML({
+      title: 'Não foi possível carregar os cafés',
+      copy: err.message === 'OFFLINE_NO_CACHE'
+        ? 'Esta busca ainda não está salva no aparelho. Conecte-se para tentar de novo.'
+        : 'Confira sua conexão e tente novamente.',
+      action: 'retry-coffees',
+      label: 'Tentar novamente',
+    });
+    const retry = coffeeGrid.querySelector('button');
+    retry.removeAttribute('data-empty-action');
+    retry.onclick = fetchAndRenderCoffees;
+  } finally {
+    if (version === searchVersion) coffeeGrid.setAttribute('aria-busy', 'false');
   }
 }
 
 function renderCoffeeGrid() {
   if (!coffeeGrid) return;
   if (state.coffees.length === 0) {
+    const filters = ['coffee-search', 'filter-process', 'filter-roast'].map(id => document.getElementById(id));
+    if (state.filterFav || filters.some(input => input.value)) {
+      coffeeGrid.innerHTML = emptyStateHTML({
+        title: 'Nenhum café encontrado',
+        copy: 'Tente outro nome ou remova os filtros.',
+        action: 'clear-coffee-filters',
+        label: 'Limpar filtros',
+      });
+      const clear = coffeeGrid.querySelector('button');
+      clear.removeAttribute('data-empty-action');
+      clear.onclick = () => {
+        filters.forEach(input => { input.value = ''; });
+        state.filterFav = false;
+        const fav = document.getElementById('btn-filter-fav');
+        fav.classList.remove('active');
+        fav.setAttribute('aria-pressed', 'false');
+        filters[0].focus();
+        fetchAndRenderCoffees();
+      };
+      return;
+    }
     coffeeGrid.innerHTML = emptyStateHTML({
-      title: 'Sua prateleira ainda esta vazia',
-      copy: 'Cadastre o primeiro grao com origem, torrefacao e notas. A partir dele o Coffee Lab libera estoque, receitas e historico de sabor.',
+      title: 'Sua prateleira ainda está vazia',
+      copy: 'Cadastre um café com origem, torrefação e notas de sabor para começar.',
       action: 'btn-add-coffee',
-      label: 'Adicionar cafe',
+      label: 'Adicionar café',
     });
     return;
   }
@@ -155,7 +191,7 @@ window.coffeeActions = {
   },
 };
 
-document.getElementById('coffee-form')?.addEventListener('submit', async (e) => {
+document.getElementById('coffee-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const id = document.getElementById('form-coffee-id').value;
   const body = {
@@ -199,7 +235,7 @@ document.getElementById('coffee-form')?.addEventListener('submit', async (e) => 
 
     showToast(err.message, 'error');
   }
-});
+}));
 
 document.getElementById('btn-add-coffee')?.addEventListener('click', () => {
   document.getElementById('coffee-form').reset();
@@ -218,6 +254,7 @@ document
 document.getElementById('btn-filter-fav')?.addEventListener('click', function () {
   state.filterFav = !state.filterFav;
   this.classList.toggle('active', state.filterFav);
+  this.setAttribute('aria-pressed', String(state.filterFav));
   fetchAndRenderCoffees();
 });
 

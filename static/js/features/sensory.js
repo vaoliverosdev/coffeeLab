@@ -1,3 +1,4 @@
+import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML, emptyStateHTML, showMutationResult } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -157,7 +158,7 @@ function openSensoryModal() {
 
 document.getElementById('btn-open-sensory-modal')?.addEventListener('click', openSensoryModal);
 
-document.getElementById('sensory-form')?.addEventListener('submit', async (e) => {
+document.getElementById('sensory-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   try {
     const coffeeIdVal = document.getElementById('sensory-coffee-id').value;
@@ -207,7 +208,7 @@ document.getElementById('sensory-form')?.addEventListener('submit', async (e) =>
     }
     showToast(err.message || 'Erro ao salvar registro', 'error');
   }
-});
+}));
 
 async function fetchAndRenderSensoryExplorer() {
   const currentView = location.hash.replace('#', '').replace('/', '') || 'dashboard';

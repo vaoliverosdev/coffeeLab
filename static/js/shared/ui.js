@@ -9,13 +9,14 @@ function showToast(message, type = 'success') {
   if (!container) return;
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
   toast.innerText = message;
   container.appendChild(toast);
   setTimeout(() => {
     toast.style.opacity = '0';
     toast.style.transition = 'opacity 0.3s';
     setTimeout(() => toast.remove(), 300);
-  }, 3500);
+  }, type === 'error' ? 7000 : 3500);
 }
 
 function formatApiDetail(detail) {
@@ -105,7 +106,79 @@ function retryHint(response) {
   return ` Tente novamente em ${Math.ceil(seconds / 60)} min.`;
 }
 
+// Keep the form locked through validation, requests and offline queue writes.
+function withSubmission(handler) {
+  return async function (event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (form.getAttribute('aria-busy') === 'true') return;
+    const button = event.submitter || form.querySelector('button[type="submit"]');
+    const label = button?.textContent;
+    const disabled = button?.disabled;
+    form.setAttribute('aria-busy', 'true');
+    if (button) {
+      button.disabled = true;
+      button.textContent = form.id === 'login-form' ? 'Entrando…' :
+        form.classList.contains('auth-form') ? 'Enviando…' : 'Salvando…';
+    }
+    try {
+      await handler(event);
+    } finally {
+      form.removeAttribute('aria-busy');
+      if (button) {
+        button.disabled = disabled;
+        button.textContent = label;
+      }
+    }
+  };
+}
+
+const dialogs = [];
+document.querySelectorAll('.modal-overlay').forEach((modal) => {
+  const close = modal.querySelector('.modal-close');
+  if (!close) return;
+  close.setAttribute('aria-label', 'Fechar');
+  const title = modal.querySelector('h1,h2,h3,h4');
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  if (title) {
+    title.id ||= modal.id + '-heading';
+    modal.setAttribute('aria-labelledby', title.id);
+  }
+  let trigger;
+  new MutationObserver(() => {
+    const open = !modal.classList.contains('hidden') && modal.style.display !== 'none';
+    const index = dialogs.indexOf(modal);
+    if (open && index === -1) {
+      trigger = document.activeElement;
+      dialogs.push(modal);
+      close.focus({ preventScroll: true });
+    } else if (!open && index !== -1) {
+      dialogs.splice(index, 1);
+      if (index === dialogs.length) trigger?.focus();
+    }
+  }).observe(modal, { attributes: true, attributeFilter: ['class', 'style'] });
+});
+
+document.addEventListener('keydown', (event) => {
+  const modal = dialogs.at(-1);
+  if (!modal || event.defaultPrevented) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    modal.querySelector('.modal-close').click();
+  }
+  if (event.key !== 'Tab') return;
+  const items = [...modal.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
+    .filter(el => el.tabIndex >= 0 && !el.disabled && el.getClientRects().length);
+  if (!modal.contains(document.activeElement) ||
+      document.activeElement === (event.shiftKey ? items[0] : items.at(-1))) {
+    event.preventDefault();
+    (event.shiftKey ? items.at(-1) : items[0])?.focus();
+  }
+});
+
 export {
+  withSubmission,
   showToast,
   formatApiDetail,
   escapeHTML,

@@ -2,13 +2,23 @@ import { state } from '../shared/state.js';
 import { escapeHTML } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
 
+let loadId = 0;
+const errorPanel = document.getElementById('summary-error');
+errorPanel.querySelector('button').addEventListener('click', fetchAndRenderDashboard);
+
 async function fetchAndRenderDashboard() {
   const currentView = location.hash.replace('#', '').replace('/', '') || 'dashboard';
   if (!state.token || currentView !== 'dashboard') return;
   const token = state.token;
+  const id = ++loadId;
+  const view = document.getElementById('view-dashboard');
+  view.setAttribute('aria-busy', 'true');
+  view.querySelector('.dashboard-grid').inert = true;
+  view.classList.remove('summary-failed');
+  errorPanel.hidden = true;
   try {
     const summary = await apiFetch('/api/dashboard');
-    if (state.token !== token) return;
+    if (state.token !== token || id !== loadId) return;
 
     const setText = (id, value) => {
       const el = document.getElementById(id);
@@ -23,39 +33,39 @@ async function fetchAndRenderDashboard() {
     setText(
       'dashboard-main-note',
       summary.today > 0
-        ? 'Seu ritual ja entrou no historico. Avalie a xicara no Diario Sensorial.'
-        : 'Comece por uma receita guiada e registre a extracao para acompanhar sua evolucao.',
+        ? 'Avalie sua última xícara no Diário Sensorial.'
+        : 'Escolha uma receita para começar o preparo guiado.',
     );
-    setText('dashboard-fav-coffee', summary.favorite ? summary.favorite : 'Cadastre seu primeiro grao');
-    setText('dashboard-low-stock', `${summary.low_stock} item${summary.low_stock === 1 ? '' : 's'}`);
+    setText('dashboard-fav-coffee', summary.favorite ? summary.favorite : 'Cadastre seu primeiro grão');
+    setText('dashboard-low-stock', summary.low_stock === 1 ? '1 item' : summary.low_stock + ' itens');
     setText('dashboard-recipes-count', String(summary.recipes));
 
     if (summary.low_stock > 0) {
-      setText('dashboard-next-title', 'Revise o estoque antes do proximo preparo');
+      setText('dashboard-next-title', 'Revise o estoque antes do próximo preparo');
       setText(
         'dashboard-next-copy',
-        `${summary.low_name || 'Um cafe'} esta perto do limite. Ajuste a quantidade ou registre uma compra.`,
+        `${summary.low_name || 'Um café'} está no limite ou abaixo dele. Ajuste a quantidade ou registre uma compra.`,
       );
       setHref('dashboard-next-link', '#/stock');
     } else if (summary.recipes > 0) {
-      setText('dashboard-next-title', 'Prepare sua melhor receita salva');
+      setText('dashboard-next-title', 'Escolha uma receita salva');
       setText(
         'dashboard-next-copy',
         'Escolha uma receita, use o modo guiado e deixe o Coffee Lab registrar o resultado.',
       );
       setHref('dashboard-next-link', '#/recipes');
     } else if (summary.coffees > 0) {
-      setText('dashboard-next-title', 'Transforme seu grao em receita');
+      setText('dashboard-next-title', 'Transforme seu grão em receita');
       setText(
         'dashboard-next-copy',
-        'Voce ja tem cafe cadastrado. Agora crie uma receita para padronizar o preparo.',
+        'Defina as quantidades de café e água para repetir o preparo.',
       );
       setHref('dashboard-next-link', '#/recipes');
     } else {
-      setText('dashboard-next-title', 'Comece pela biblioteca de cafes');
+      setText('dashboard-next-title', 'Comece pela biblioteca de cafés');
       setText(
         'dashboard-next-copy',
-        'Cadastre seu primeiro grao para liberar estoque, receitas e estatisticas mais interessantes.',
+        'Cadastre seu primeiro grão para liberar estoque, receitas e estatísticas mais interessantes.',
       );
       setHref('dashboard-next-link', '#/coffees');
     }
@@ -67,9 +77,17 @@ async function fetchAndRenderDashboard() {
       extractionsCount: Number(summary.has_extractions),
     });
   } catch (err) {
-    if (token !== state.token) return;
-    document.getElementById('dashboard-main-note').textContent = 'Resumo indisponivel. Tente novamente ao reconectar.';
-    console.warn('Dashboard indisponivel:', err);
+    if (token !== state.token || id !== loadId) return;
+    view.classList.add('summary-failed');
+    errorPanel.hidden = false;
+    errorPanel.querySelector('p').textContent = err.message === 'OFFLINE_NO_CACHE'
+      ? 'Conecte-se uma vez para salvar o resumo neste aparelho.'
+      : 'Não foi possível atualizar o painel. Confira sua conexão.';
+  } finally {
+    if (id === loadId) {
+      view.setAttribute('aria-busy', 'false');
+      view.querySelector('.dashboard-grid').inert = false;
+    }
   }
 }
 
@@ -81,34 +99,37 @@ function renderOnboardingSteps({ coffeesCount, stockCount, recipesCount, extract
   const steps = [
     {
       done: coffeesCount > 0,
-      title: 'Cadastre um grao especial',
-      copy: 'Nome, torrefacao, origem, processo e notas para montar sua prateleira.',
+      title: 'Cadastre um grão especial',
+      copy: 'Nome, torrefação, origem, processo e notas para montar sua prateleira.',
       href: '#/coffees',
       action: coffeesCount > 0 ? 'Feito' : 'Adicionar',
     },
     {
       done: stockCount > 0,
       title: 'Ajuste o estoque',
-      copy: 'Informe gramas disponiveis e limite minimo para receber alertas uteis.',
+      copy: 'Informe gramas disponíveis e limite mínimo para receber alertas úteis.',
       href: '#/stock',
       action: stockCount > 0 ? 'Feito' : 'Revisar',
     },
     {
       done: recipesCount > 0,
       title: 'Crie uma receita base',
-      copy: 'Transforme um cafe em preparo repetivel com ratio, moagem e etapas.',
+      copy: 'Defina a proporção de água e café, a moagem e as etapas.',
       href: '#/recipes',
       action: recipesCount > 0 ? 'Feito' : 'Criar',
     },
     {
       done: extractionsCount > 0,
-      title: 'Registre a primeira xicara',
-      copy: 'Use o modo guiado para gerar historico, estatisticas e memoria sensorial.',
+      title: 'Registre a primeira xícara',
+      copy: 'Use o modo guiado para gerar histórico, estatísticas e memória sensorial.',
       href: '#/recipes',
       action: extractionsCount > 0 ? 'Feito' : 'Preparar',
     },
   ];
-  const complete = steps.every((step) => step.done);
+  const count = steps.filter(step => step.done).length;
+  const complete = count === steps.length;
+  document.getElementById('setup-count').textContent = count + ' de 4 passos concluídos';
+  document.getElementById('setup-progress').value = count;
 
   panel.classList.toggle('hidden', complete);
   list.innerHTML = steps

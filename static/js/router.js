@@ -15,7 +15,12 @@ const navLinks = document.querySelectorAll('.nav-link');
 function route() {
   const hash = location.hash.replace('#', '') || '/dashboard';
   const name = hash.replace('/', '') || 'dashboard';
-  navLinks.forEach((n) => n.classList.toggle('active', n.dataset.view === name));
+  navLinks.forEach((link) => {
+    const active = link.dataset.view === name;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
   views.forEach((v) => v.classList.remove('active'));
   const activeView = document.getElementById('view-' + name);
   if (activeView) activeView.classList.add('active');

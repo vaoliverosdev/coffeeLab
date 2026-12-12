@@ -1,3 +1,4 @@
+import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import {
   showToast,
@@ -230,7 +231,7 @@ document
   .getElementById('modal-recipe-cancel')
   ?.addEventListener('click', () => recipeModal.classList.add('hidden'));
 
-document.getElementById('recipe-form')?.addEventListener('submit', async (e) => {
+document.getElementById('recipe-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const id = document.getElementById('form-recipe-id').value;
   const stepInputs = document.querySelectorAll('.recipe-step-input-field');
@@ -278,7 +279,7 @@ document.getElementById('recipe-form')?.addEventListener('submit', async (e) => 
 
     showToast(err.message, 'error');
   }
-});
+}));
 
 ['recipe-search', 'filter-recipe-method'].forEach((id) =>
   document.getElementById(id)?.addEventListener('input', fetchAndRenderRecipes),
