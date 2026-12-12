@@ -301,5 +301,5 @@ body:has(.modal-overlay:not(.hidden)), body:has(#app.mobile-sidebar-open) { over
 #app { --icon-ink: #191919; --icon-selected: #fff; }
 [data-theme="dark"] #app { --icon-ink: #fafafa; --icon-selected: #161616; }
 #app .lab-icon, #app .icon-btn .inline-icon { color: var(--icon-ink); }
-#app .active .lab-icon, #app .icon-btn[aria-pressed="true"] .inline-icon { color: var(--icon-selected); }
+#app a.active .lab-icon, #app .icon-btn[aria-pressed="true"] .inline-icon { color: var(--icon-selected); }
 .inline-icon use { filter: grayscale(1); }
