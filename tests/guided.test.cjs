@@ -2,17 +2,17 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const code = fs.readFileSync('static/js/app.js', 'utf8');
+const code = fs.readFileSync('static/js/features/guided.js', 'utf8');
 
 test('guided timer, cancel, pause, double click and offline feedback', async () => {
     let now = 0, calls = 0, confirmed = false;
     const messages = [];
     const controls = {};
     const context = vm.createContext({
-        Date: {now: () => now},
+        window: {}, Date: {now: () => now},
         document: {
             addEventListener() {},
-            getElementById: id => controls[id] ??= {classList: {add() {}}, addEventListener() {}}
+            getElementById: id => controls[id] ??= {classList: {add() {this.hidden = true}, remove() {this.hidden = false}}, addEventListener(name, fn) {this[name] = fn}}
         },
         setInterval() {}, clearInterval() {},
         crypto: {randomUUID: () => 'test-id'},
@@ -26,22 +26,32 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
             return {offlineQueued: true};
         }
     });
-    const run = source => vm.runInContext(source, context);
-    const part = (start, end) => code.slice(code.indexOf(start), code.indexOf(end, code.indexOf(start)));
-    run(part('let timerInterval = null;', 'window.recipeActions = window.recipeActions') +
-        part('function renderGuidedTime()', "document.getElementById('btn-close-guided')"));
-    run('activeRecipeForExtraction = {id: 1, coffee_id: 1, coffee_weight: 15}; toggleGuidedTimer()');
+    const guided = new vm.SourceTextModule(code, {context});
+    const mocks = {
+        '../shared/state.js': {state: {recipes: [{id: 1, coffee_id: 1, coffee_weight: 15}]}},
+        '../shared/ui.js': {showToast: context.showToast, isQueuedResponse: context.isQueuedResponse},
+        '../shared/api.js': {apiFetch: context.apiFetch},
+        './stock.js': {fetchAndRenderStock: () => assert.fail('offline queue is pending')},
+    };
+    await guided.link(name => new vm.SyntheticModule(Object.keys(mocks[name]), function () {
+        for (const [key, value] of Object.entries(mocks[name])) this.setExport(key, value);
+    }, {context}));
+    await guided.evaluate();
+    context.window.recipeActions.startExtraction(1);
+    const click = id => controls['btn-guided-' + id].click();
+    click('playpause');
     now = 60100;
-    await run('finalizeExtractionProcess()');
-    assert.equal(run('isTimerRunning'), true);
+    click('next');
+    assert.equal(controls['btn-guided-playpause'].innerText, 'Pausar');
     assert.equal(controls['guided-timer'].innerText, '01:00');
-    run('toggleGuidedTimer()');
+    click('playpause');
     now += 10000;
-    run('toggleGuidedTimer()');
+    click('playpause');
     now += 5000;
     confirmed = true;
-    await run('Promise.all([finalizeExtractionProcess(), finalizeExtractionProcess()])');
+    click('next'); click('next');
+    await new Promise(resolve => setImmediate(resolve));
     assert.equal(calls, 1);
     assert.deepEqual(messages, []);
-    assert.equal(run('activeRecipeForExtraction'), null);
+    assert.equal(controls['guided-mode-modal'].classList.hidden, true);
 });

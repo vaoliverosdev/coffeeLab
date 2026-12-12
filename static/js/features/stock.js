@@ -1,0 +1,205 @@
+import { state } from '../shared/state.js';
+import { showToast, escapeHTML, safeNumber, safeId, isQueuedResponse } from '../shared/ui.js';
+import { apiFetch } from '../shared/api.js';
+
+const stockTableBody = document.getElementById('stock-table-body');
+
+async function fetchAndRenderStock() {
+  if (!state.token || location.hash !== '#/stock') return;
+  try {
+    state.stockItems = await apiFetch('/api/stock');
+    renderStockTable();
+  } catch (err) {
+    if (err.message === 'OFFLINE_NO_CACHE') {
+      showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
+
+      return;
+    }
+
+    showToast(err.message, 'error');
+  }
+}
+
+function renderStockTable() {
+  if (!stockTableBody) return;
+  if (state.stockItems.length === 0) {
+    stockTableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;
+    color:var(--text-secondary);">Cadastre um café primeiro para gerenciar seu
+    estoque.</td></tr>`;
+    return;
+  }
+  stockTableBody.innerHTML = state.stockItems
+    .map((item) => {
+      const id = safeId(item.id);
+      const currentQty = safeNumber(item.current_quantity, 0);
+      const minQty = safeNumber(item.min_quantity, 0);
+      const isLowStock = item.current_quantity <= item.min_quantity;
+      const quantityBadge = isLowStock
+        ? `<span class="badge badge-danger">${escapeHTML(currentQty)}g (Baixo)</span>`
+        : `<span class="badge badge-success">${escapeHTML(currentQty)}g</span>`;
+      const statusBadge = item.is_opened
+        ? `<span class="badge badge-warning">Aberto</span>`
+        : `<span class="badge badge-success">Lacrado</span>`;
+
+      return `
+                <tr>
+                <td data-label="Grão"><b>${escapeHTML(item.coffee?.name || 'Café sem nome')}</b></td>
+                <td data-label="Torrefação">${escapeHTML(item.coffee?.roastery || 'N/A')}</td>
+                <td data-label="Status">${statusBadge}</td>
+                <td data-label="Quantidade">${quantityBadge}</td>
+                <td data-label="Limite">${escapeHTML(minQty)}g</td>
+                <td data-label="Ações" class="stock-actions-cell">
+                    <button class="btn btn-sm btn-secondary"
+    onclick="window.stockActions.openRefill(${id})">+ Compra</button>
+                    ${
+                      !item.is_opened
+                        ? `<button class="btn btn-sm btn-secondary"
+    style="color:#eab308; border-color:#eab308;"
+    onclick="window.stockActions.openPackage(${id})">Abrir</button>`
+                        : ''
+                    }
+                    <button class="btn btn-sm btn-secondary"
+    onclick="window.stockActions.openAdjust(${id}, ${currentQty},
+    ${minQty})">Ajustar</button>
+                    <button class="btn btn-sm btn-secondary"
+    onclick="window.stockActions.viewHistory(${id})">Histórico</button>
+                </td>
+                </tr>
+            `;
+    })
+    .join('');
+}
+
+window.stockActions = {
+  openRefill: (id) => {
+    document.getElementById('stock-refill-form').reset();
+    document.getElementById('refill-stock-id').value = id;
+    document.getElementById('stock-refill-modal').classList.remove('hidden');
+  },
+  openAdjust: (id, curr, min) => {
+    const item = state.stockItems.find((row) => String(row.id) === String(id));
+    document.getElementById('stock-adjust-form').dataset.version = item?.updated_at || '';
+    document.getElementById('adjust-stock-id').value = id;
+    document.getElementById('adjust-qty-input').value = curr;
+    document.getElementById('adjust-min-input').value = min;
+    document.getElementById('stock-adjust-modal').classList.remove('hidden');
+  },
+  openPackage: async (id) => {
+    if (!confirm('Confirmar abertura do pacote?')) return;
+    try {
+      const result = await apiFetch(`/api/stock/${id}`, { method: 'PUT', body: { is_opened: true } });
+      if (!isQueuedResponse(result)) showToast('Pacote aberto para consumo.');
+      fetchAndRenderStock();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+  viewHistory: async (id) => {
+    try {
+      const history = await apiFetch(`/api/stock/${id}/movements`);
+      const listContainer = document.getElementById('stock-history-list');
+      if (!listContainer) return;
+
+      if (history.length === 0) {
+        listContainer.innerHTML =
+          '<li style="color:var(--text-secondary); text-align:center; padding: 10px;">Nenhuma movimentação registrada.</li>';
+      } else {
+        listContainer.innerHTML = history
+          .map((h) => {
+            let qtyClass =
+              h.quantity_changed > 0
+                ? 'qty-positive'
+                : h.quantity_changed < 0
+                  ? 'qty-negative'
+                  : 'qty-neutral';
+            let prefix = h.quantity_changed > 0 ? '+' : '';
+            const qty = safeNumber(h.quantity_changed, 0);
+            return `
+                    <li class="history-log-item">
+                        <div class="history-log-meta">
+                        <b>${escapeHTML(String(h.action_type || 'movimento').toUpperCase())}</b>
+                        <span>${escapeHTML(h.notes || '')}</span>
+                        <span class="history-log-date">${new Date(h.created_at).toLocaleString(
+                          'pt-BR',
+                        )}</span>
+                        </div>
+                        <div class="qty-change-tag ${qtyClass}">${prefix}${escapeHTML(qty)}g</div>
+                    </li>
+                    `;
+          })
+          .join('');
+      }
+      document.getElementById('stock-history-modal').classList.remove('hidden');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  },
+};
+
+document.getElementById('stock-refill-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('refill-stock-id').value;
+  const qty = document.getElementById('refill-qty-input').value;
+  const notes = document.getElementById('refill-notes-input').value;
+  try {
+    const result = await apiFetch(
+      `/api/stock/${id}/refill?quantity_added=${qty}&notes=${encodeURIComponent(notes)}`,
+      { method: 'POST' },
+    );
+    if (!isQueuedResponse(result)) showToast('Estoque reabastecido!');
+    document.getElementById('stock-refill-modal').classList.add('hidden');
+    fetchAndRenderStock();
+  } catch (err) {
+    if (err.message === 'OFFLINE_NO_CACHE') {
+      showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
+
+      return;
+    }
+
+    showToast(err.message, 'error');
+  }
+});
+
+document.getElementById('stock-adjust-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('adjust-stock-id').value;
+  const qty = document.getElementById('adjust-qty-input').value;
+  const min = document.getElementById('adjust-min-input').value;
+  try {
+    const version = e.currentTarget.dataset.version;
+    if (!version) throw new Error('Atualize o estoque antes de ajustar o saldo.');
+    const result = await apiFetch(`/api/stock/${id}`, {
+      method: 'PUT',
+      body: {
+        expected_updated_at: version,
+        current_quantity: parseFloat(qty),
+        min_quantity: parseFloat(min),
+      },
+    });
+    if (!isQueuedResponse(result)) showToast('Níveis atualizados!');
+    document.getElementById('stock-adjust-modal').classList.add('hidden');
+    fetchAndRenderStock();
+  } catch (err) {
+    if (err.message === 'OFFLINE_NO_CACHE') {
+      showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
+
+      return;
+    }
+
+    showToast(err.message, 'error');
+  }
+});
+
+document
+  .getElementById('modal-refill-close')
+  ?.addEventListener('click', () => document.getElementById('stock-refill-modal').classList.add('hidden'));
+
+document
+  .getElementById('modal-adjust-close')
+  ?.addEventListener('click', () => document.getElementById('stock-adjust-modal').classList.add('hidden'));
+
+document
+  .getElementById('modal-history-close')
+  ?.addEventListener('click', () => document.getElementById('stock-history-modal').classList.add('hidden'));
+
+export { fetchAndRenderStock };

@@ -1,0 +1,90 @@
+import { fetchAndRenderDashboard } from './features/dashboard.js';
+import { fetchAndRenderCoffees } from './features/coffees.js';
+import { fetchAndRenderStock } from './features/stock.js';
+import { fetchAndRenderRecipes } from './features/recipes.js';
+import { fetchAndRenderExtractions } from './features/extractions.js';
+import { fetchAndRenderSensoryLogs, fetchAndRenderSensoryExplorer } from './features/sensory.js';
+import { fetchAndRenderBeverages } from './features/beverages.js';
+import { refreshAiUsage, loadAiSessions } from './features/barista.js';
+import { fetchAndRenderStats } from './features/stats.js';
+
+const views = document.querySelectorAll('.view');
+
+const navLinks = document.querySelectorAll('.nav-link');
+
+function route() {
+  const hash = location.hash.replace('#', '') || '/dashboard';
+  const name = hash.replace('/', '') || 'dashboard';
+  navLinks.forEach((n) => n.classList.toggle('active', n.dataset.view === name));
+  views.forEach((v) => v.classList.remove('active'));
+  const activeView = document.getElementById('view-' + name);
+  if (activeView) activeView.classList.add('active');
+
+  if (name === 'dashboard') fetchAndRenderDashboard();
+  if (name === 'coffees') fetchAndRenderCoffees();
+  if (name === 'stock') fetchAndRenderStock();
+  if (name === 'extractions') fetchAndRenderExtractions();
+  if (name === 'recipes') fetchAndRenderRecipes();
+  if (name === 'sensory') fetchAndRenderSensoryLogs();
+  if (name === 'explorer') fetchAndRenderSensoryExplorer();
+  if (name === 'beverages') fetchAndRenderBeverages();
+  if (name === 'ai') {
+    refreshAiUsage();
+    loadAiSessions(true);
+  }
+  if (name === 'stats') fetchAndRenderStats();
+
+  setTimeout(() => {
+    const motorCoffee = document.getElementById('motor-coffee');
+    const motorRatio = document.getElementById('motor-ratio');
+    const motorWater = document.getElementById('motor-water');
+    const motorFeedback = document.getElementById('motor-feedback');
+
+    if (motorCoffee && motorRatio && motorWater) {
+      const newCoffee = motorCoffee.cloneNode(true);
+      const newRatio = motorRatio.cloneNode(true);
+      const newWater = motorWater.cloneNode(true);
+
+      motorCoffee.parentNode.replaceChild(newCoffee, motorCoffee);
+      motorRatio.parentNode.replaceChild(newRatio, motorRatio);
+      motorWater.parentNode.replaceChild(newWater, motorWater);
+
+      function calculate(trigger) {
+        let c = parseFloat(newCoffee.value) || 0;
+        let r = parseFloat(newRatio.value) || 0;
+        let w = parseFloat(newWater.value) || 0;
+
+        if (trigger === 'coffee' || trigger === 'ratio') {
+          if (c > 0 && r > 0) {
+            w = c * r;
+            newWater.value = Math.round(w);
+          }
+        } else if (trigger === 'water') {
+          if (w > 0 && r > 0) {
+            c = w / r;
+            newCoffee.value = c.toFixed(1);
+          } else if (w > 0 && c > 0) {
+            r = w / c;
+            newRatio.value = r.toFixed(1);
+          }
+        }
+
+        if (motorFeedback) {
+          if (w > 500) {
+            motorFeedback.innerText = `Atenção: volume alto (1:${r.toFixed(1)}). Recomendamos engrossar a granulometria para evitar super-extração.`;
+          } else if (w < 150 && w > 0) {
+            motorFeedback.innerText = `Dica: volume baixo (1:${r.toFixed(1)}). Sugere-se moagem levemente mais fina para reter o fluxo.`;
+          } else if (w > 0) {
+            motorFeedback.innerText = `OK: proporção equilibrada 1:${r.toFixed(1)} calculada com sucesso.`;
+          }
+        }
+      }
+
+      newCoffee.addEventListener('input', () => calculate('coffee'));
+      newRatio.addEventListener('input', () => calculate('ratio'));
+      newWater.addEventListener('input', () => calculate('water'));
+    }
+  }, 50);
+}
+
+export { route };

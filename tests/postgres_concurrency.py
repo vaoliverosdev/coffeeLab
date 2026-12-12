@@ -9,9 +9,13 @@ from fastapi import HTTPException
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-import main
-from core import (Base, Coffee, Extraction, ExtractionCreate, Recipe, Stock,
-                  StockMovement, StockUpdate, User, create_access_token, engine)
+from backend.routers import extractions
+from backend.routers import stock as stock_routes
+from backend.database import Base, engine
+from backend.models import Coffee, Extraction, Recipe, Stock, StockMovement, User
+from backend.schemas import ExtractionCreate, StockUpdate
+from backend.credentials import create_access_token
+from usage_limits import check_auth_rate_limit, finish_ai, reserve_ai, usage_summary
 
 
 @pytest.mark.skipif(engine.dialect.name != "postgresql", reason="Requires PostgreSQL")
@@ -37,7 +41,6 @@ def test_parallel_preparations():
             db.flush()
             version = stock.updated_at
 
-        from usage_limits import reserve_ai, finish_ai, usage_summary, check_auth_rate_limit
         from types import SimpleNamespace
 
         def race(operation):
@@ -73,7 +76,7 @@ def test_parallel_preparations():
                     data = ExtractionCreate(recipe_id=1, operation_id=key, total_time=60)
                     barrier.wait()
                     try:
-                        return asyncio.run(main.record_extraction(data, token, db)).id
+                        return asyncio.run(extractions.record_extraction(data, token, db)).id
                     except HTTPException as err:
                         assert err.status_code == 409
                         return None
@@ -86,7 +89,7 @@ def test_parallel_preparations():
         with sessions() as db:
             assert db.get(Stock, 1).current_quantity == 54
             with pytest.raises(HTTPException) as exc:
-                asyncio.run(main.modify_stock_entry(
+                asyncio.run(stock_routes.modify_stock_entry(
                     1, StockUpdate(current_quantity=90, expected_updated_at=version), token, db))
             assert exc.value.status_code == 409
         results = parallel([uuid4() for _ in range(5)])

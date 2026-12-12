@@ -4,7 +4,8 @@ from pathlib import Path
 import re
 
 from fastapi import HTTPException
-from core import Coffee, SessionLocal, User
+from backend.models import Coffee, User
+from backend.database import SessionLocal
 from image_storage import MAX_BYTES, encode_image, replace_image
 
 

@@ -1,0 +1,103 @@
+import { state } from '../shared/state.js';
+import { coffeeGrid } from './coffees.js';
+import { apiFetch } from '../shared/api.js';
+import { photoObserver } from '../shared/photos.js';
+import { updateUserDOM } from './profile.js';
+import { route } from '../router.js';
+import { updateConnectionStatus } from '../offline/queue.js';
+import { resetChat } from './barista.js';
+
+function saveSession(token, user) {
+  state.token = token;
+  state.user = user;
+
+  localStorage.setItem('coffee_lab_user', JSON.stringify(user));
+  localStorage.setItem('coffee_lab_token', token);
+
+  if (typeof updateUserDOM === 'function') {
+    updateUserDOM();
+  }
+  checkAuthUI();
+  if (typeof route === 'function') {
+    route();
+  }
+}
+
+window.addEventListener('storage', (event) => {
+  if (event.key === 'coffee_lab_token' && state.token !== localStorage.getItem(event.key)) {
+    window.location.reload();
+  }
+});
+
+function logout() {
+  state.token = null;
+  state.user = null;
+  resetChat();
+  photoObserver.disconnect();
+  coffeeGrid?.replaceChildren();
+  updateUserDOM(null);
+
+  document.getElementById('profile-password-form')?.reset();
+  document.getElementById('login-form')?.reset();
+  localStorage.removeItem('coffee_lab_user');
+  localStorage.removeItem('coffee_lab_token');
+
+  location.hash = '#/dashboard';
+  checkAuthUI();
+}
+
+async function checkAuthUI() {
+  updateConnectionStatus();
+  const authScreen = document.getElementById('auth-screen');
+  const appScreen = document.getElementById('app');
+
+  if (!state.token || (location.hash.startsWith('#/reset-password?') && getHashParams().get('token'))) {
+    appScreen?.classList.add('hidden');
+    authScreen?.classList.remove('hidden');
+    return;
+  }
+
+  authScreen?.classList.add('hidden');
+  appScreen?.classList.remove('hidden');
+
+  /* Atualiza a interface com dados em cache, se existirem */
+  if (state.user && typeof updateUserDOM === 'function') {
+    updateUserDOM();
+  }
+
+  /* Comportamento Offline */
+  if (!navigator.onLine) {
+    console.log('[Auth] Offline. Usando sessão local.');
+    return;
+  }
+
+  /* Comportamento Online: validar sessão atualizada */
+  try {
+    const checkedToken = state.token;
+    const profile = await apiFetch('/api/auth/me');
+    if (checkedToken !== state.token) return;
+    state.user = profile;
+    localStorage.setItem('coffee_lab_user', JSON.stringify(state.user));
+
+    if (typeof updateUserDOM === 'function') {
+      updateUserDOM();
+    }
+  } catch (error) {
+    // Agora só fazemos logout se a culpa for EXATAMENTE do token
+    if (error.message === 'Sessão expirada.') {
+      console.warn('[Auth] Sessão expirada.');
+    } else {
+      console.warn('[Auth] Servidor inacessível no momento, mantendo sessão local ativa.');
+    }
+  }
+}
+
+window.addEventListener('coffee:session-expired', logout);
+
+function getHashParams() {
+  const hash = window.location.hash || '';
+  const [, queryString = ''] = hash.split('?');
+  return new URLSearchParams(queryString);
+}
+
+export { saveSession, logout, checkAuthUI, getHashParams };

@@ -1,7 +1,9 @@
 from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from alembic import context
-from core import Base, get_settings
+from backend.database import Base
+from backend.config import get_settings
+import backend.models  # register application tables
 import chat_models  # register chat tables
 import usage_limits  # register usage tables
 

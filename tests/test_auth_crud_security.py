@@ -15,7 +15,8 @@ os.environ["GOOGLE_CLIENT_ID"] = ""
 
 from fastapi.testclient import TestClient
 
-from core import Base, engine, get_settings, validate_runtime_settings
+from backend.database import Base, engine
+from backend.config import get_settings, validate_runtime_settings
 from main import app
 from usage_limits import AuthWindow
 
@@ -189,7 +190,7 @@ def test_crud_validation_and_user_isolation():
 
 
 def test_frontend_has_xss_escape_guards():
-    app_js = Path("static/js/app.js").read_text(encoding="utf-8")
+    app_js = "\n".join(path.read_text(encoding="utf-8") for path in Path("static/js").rglob("*.js"))
 
     assert "function escapeHTML" in app_js
     assert "${escapeHTML(c.name)}" in app_js
@@ -207,7 +208,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
 
     assert '"display": "standalone"' in manifest
     assert '"purpose": "any maskable"' in manifest
-    assert "coffee-lab-v18.13" in sw
+    assert "coffee-lab-v18.14" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -269,7 +270,8 @@ def test_extraction_stock_transaction():
 def test_private_images_persist_and_replace():
     from io import BytesIO
     from PIL import Image
-    from core import StoredImage, SessionLocal
+    from backend.models import StoredImage
+    from backend.database import SessionLocal
 
     with engine.begin() as conn:
         conn.execute(AuthWindow.__table__.delete())
@@ -315,7 +317,8 @@ def test_private_images_persist_and_replace():
 
 def test_import_legacy_avatar(tmp_path):
     from PIL import Image
-    from core import User, SessionLocal
+    from backend.models import User
+    from backend.database import SessionLocal
     from import_images import import_images
 
     with SessionLocal.begin() as db:
@@ -334,7 +337,7 @@ def test_import_legacy_avatar(tmp_path):
 
 
 def test_session_revocation():
-    from core import create_access_token
+    from backend.credentials import create_access_token
     with engine.begin() as conn:
         conn.execute(AuthWindow.__table__.delete())
     with TestClient(app) as client:
@@ -380,7 +383,8 @@ def test_shared_auth_limits():
     from types import SimpleNamespace
     import pytest
     from fastapi import HTTPException
-    from core import SessionLocal, utc_now
+    from backend.database import SessionLocal
+    from backend.config import utc_now
     from usage_limits import check_auth_rate_limit
 
     def attempt(ip, account):
@@ -402,7 +406,7 @@ def test_shared_auth_limits():
 def test_barista_quotas_costs_and_outages(monkeypatch):
     import httpx
     from decimal import Decimal
-    from core import SessionLocal
+    from backend.database import SessionLocal
     from usage_limits import AIUsage
 
     cfg = get_settings()

@@ -1,0 +1,209 @@
+/* --- CORREÇÃO DE TEMA DO CHATBOT --- */
+
+/* Container Pai Trava a Altura */
+.ai-chat-wrapper {
+  display: flex;
+  height: calc(100vh - 60px);
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+/* Sidebar Lateral */
+.ai-sidebar {
+  width: 260px;
+  background-color: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+
+.ai-sidebar-header {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.btn-new-chat {
+  width: 100%;
+  padding: 8px 12px;
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn-new-chat:hover {
+  background: var(--bg);
+}
+
+.ai-sessions-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+/* Área Principal do Chat */
+.ai-chat-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 1. Div Superior (Header) */
+.ai-chat-header {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
+  flex-shrink: 0;
+}
+
+.btn-hamburger {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-hamburger:hover {
+  background-color: var(--surface-raised);
+  color: var(--text);
+}
+
+.ai-chat-title {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text);
+}
+
+/* 2. Container de Mensagens (Scrollável) */
+.ai-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg);
+}
+
+/* 3. Rodapé Fixo (Input + Botão) */
+.ai-chat-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background-color: var(--surface);
+  flex-shrink: 0;
+}
+
+.ai-chat-form input {
+  flex: 1;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: var(--text);
+  outline: none;
+  font-size: 14px;
+}
+
+.ai-chat-form input::placeholder {
+  color: var(--text-secondary);
+}
+
+.ai-chat-form input:focus {
+  border-color: var(--accent);
+}
+
+.btn-send {
+  background-color: var(--accent);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-send:hover {
+  background-color: var(--accent-hover);
+}
+
+/* --- FORÇAR TEMA NAS BOLHAS DE MENSAGEM DO CHAT --- */
+
+/* Texto geral dentro da área de mensagens */
+.ai-chat-messages * {
+  color: var(--text);
+}
+
+/* Balões de mensagem genéricos criados dinamicamente */
+.ai-chat-messages div[style*="background"],
+.ai-chat-messages .chat-bubble,
+.ai-chat-messages .message {
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+}
+
+/* Se a mensagem for do usuário, mantém o destaque */
+.ai-chat-messages .user-message,
+.ai-chat-messages .message-user {
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+
+/* --- REGRA DEFINITIVA PARA O TEMA DO CHATBOT --- */
+
+#view-ai,
+#view-ai .ai-chat-wrapper,
+#view-ai .ai-chat-messages {
+  background-color: var(--bg) !important;
+  color: var(--text) !important;
+}
+
+#view-ai .ai-sidebar,
+#view-ai .ai-chat-header,
+#view-ai .ai-chat-form {
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+#view-ai .btn-new-chat,
+#view-ai .btn-hamburger {
+  background-color: var(--surface-raised) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+#view-ai .ai-sessions-list,
+#view-ai .ai-sessions-list * {
+  color: var(--text) !important;
+}
+
+#view-ai .ai-chat-form input {
+  background-color: var(--bg) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+#view-ai .ai-chat-form input::placeholder {
+  color: var(--text-secondary) !important;
+}

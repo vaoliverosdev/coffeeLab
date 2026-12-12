@@ -1,0 +1,372 @@
+import { state } from '../shared/state.js';
+import { showToast, escapeHTML } from '../shared/ui.js';
+import { apiFetch } from '../shared/api.js';
+
+window.consumptionChart = null;
+
+window.methodsChart = null;
+
+async function fetchAndRenderStats() {
+  if (!state.token || location.hash !== '#/stats') return;
+
+  try {
+    const extractionsData = await apiFetch('/api/extractions').catch(() => []);
+    const extractionsRaw = Array.isArray(extractionsData) ? extractionsData : [];
+
+    const coffeesData = await apiFetch('/api/coffees').catch(() => []);
+    const coffees = Array.isArray(coffeesData) ? coffeesData : [];
+
+    const sensoryData = await apiFetch('/api/sensory-logs').catch(() => []);
+    const sensory = Array.isArray(sensoryData) ? sensoryData : [];
+
+    // --- LER OS FILTROS DA TELA ---
+    const timeFilter = document.getElementById('stats-filter-time')?.value || 'all';
+    const methodFilter = document.getElementById('stats-filter-method')?.value || 'all';
+    const profileFilter = document.getElementById('stats-filter-profile')?.value || 'all';
+
+    // --- POPULAR O SELECT DE MÉTODOS DINAMICAMENTE ---
+    const methodSelect = document.getElementById('stats-filter-method');
+    if (methodSelect && methodSelect.options.length <= 1) {
+      const uniqueMethods = [
+        ...new Set(extractionsRaw.map((e) => e.method || (e.recipe ? e.recipe.method : 'Outro'))),
+      ];
+      uniqueMethods.filter(Boolean).forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        methodSelect.appendChild(opt);
+      });
+    }
+
+    const now = new Date();
+
+    // --- APLICAR OS FILTROS ---
+    let extractions = extractionsRaw.filter((ext) => {
+      const extDate = new Date(ext.extraction_date || ext.created_at || Date.now());
+      const method = ext.method || (ext.recipe ? ext.recipe.method : 'Outro');
+      const coffeeId = ext.coffee_id || (ext.recipe ? ext.recipe.coffee_id : null);
+      const coffeeObj = coffees.find((c) => c.id == coffeeId);
+
+      // Filtro de Tempo
+      let passTime = true;
+      if (timeFilter === 'year') {
+        passTime = extDate.getFullYear() === now.getFullYear();
+      } else if (timeFilter !== 'all') {
+        const days = parseInt(timeFilter);
+        const diffTime = Math.abs(now - extDate);
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        passTime = diffDays <= days;
+      }
+
+      // Filtro de Método
+      let passMethod = true;
+      if (methodFilter !== 'all') {
+        passMethod = method === methodFilter;
+      }
+
+      // Filtro de Perfil Sensorial (Procura o termo nas notas sensoriais do café)
+      let passProfile = true;
+      if (profileFilter !== 'all') {
+        if (coffeeObj && coffeeObj.sensory_notes) {
+          passProfile = coffeeObj.sensory_notes.toLowerCase().includes(profileFilter.toLowerCase());
+        } else {
+          passProfile = false; // Se não tem café ou notas, não passa no filtro
+        }
+      }
+
+      return passTime && passMethod && passProfile;
+    });
+
+    // --- CÃLCULO DAS MÃ‰TRICAS COM OS DADOS FILTRADOS ---
+    const totalExtractions = extractions.length;
+    let totalConsumption = 0;
+
+    const methodCounts = {};
+    const coffeeCounts = {};
+
+    // Estrutura para os últimos 6 meses (Gráfico de Consumo)
+    const monthlyData = {};
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      monthlyData[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`] = 0;
+    }
+
+    extractions.forEach((ext) => {
+      const weight = ext.coffee_weight || (ext.recipe ? ext.recipe.coffee_weight : 0) || 15;
+      totalConsumption += weight;
+
+      const extDate = new Date(ext.extraction_date || ext.created_at || Date.now());
+      const monthKey = `${extDate.getFullYear()}-${String(extDate.getMonth() + 1).padStart(2, '0')}`;
+
+      // Só soma no gráfico se o mês estiver na janela dos últimos 6 meses
+      if (monthlyData[monthKey] !== undefined) {
+        monthlyData[monthKey] += weight;
+      }
+
+      const method = ext.method || (ext.recipe ? ext.recipe.method : 'Outro');
+      methodCounts[method] = (methodCounts[method] || 0) + 1;
+
+      const coffeeId = ext.coffee_id || (ext.recipe ? ext.recipe.coffee_id : null);
+      if (coffeeId) coffeeCounts[coffeeId] = (coffeeCounts[coffeeId] || 0) + 1;
+    });
+
+    let favMethod = 'Nenhum';
+    let favCoffeeName = 'Nenhum';
+
+    if (Object.keys(methodCounts).length > 0) {
+      favMethod = Object.keys(methodCounts).reduce((a, b) => (methodCounts[a] > methodCounts[b] ? a : b));
+    }
+    if (Object.keys(coffeeCounts).length > 0) {
+      const favCoffeeId = Object.keys(coffeeCounts).reduce((a, b) =>
+        coffeeCounts[a] > coffeeCounts[b] ? a : b,
+      );
+      const favCoffeeObj = coffees.find((c) => c.id == favCoffeeId);
+      if (favCoffeeObj) favCoffeeName = favCoffeeObj.name;
+    }
+
+    // Calcular Média de Avaliações (apenas dos cafés extraídos neste filtro)
+    let avgRating = 'N/A';
+    const filteredSensory = sensory.filter((log) => extractions.some((e) => e.id === log.extraction_id));
+    if (filteredSensory.length > 0) {
+      const total = filteredSensory.reduce(
+        (acc, log) =>
+          acc +
+          (log.aroma_score +
+            log.acidity_score +
+            log.body_score +
+            log.sweetness_score +
+            log.aftertaste_score) /
+            5,
+        0,
+      );
+      avgRating = (total / filteredSensory.length).toFixed(1) + ' / 10';
+    }
+
+    // --- RENDERIZAÇÃO ---
+    const cardsContainer = document.getElementById('stats-summary-cards');
+    if (cardsContainer) {
+      cardsContainer.innerHTML = `
+                    <div class="card" style="padding: 16px;">
+                        <div style="font-size: 12px; color: var(--text-secondary);">Extrações no
+    Período</div>
+                        <div style="font-size: 26px; font-weight: 700; color:
+    var(--text);">${escapeHTML(totalExtractions)}</div>
+                    </div>
+                    <div class="card" style="padding: 16px;">
+                        <div style="font-size: 12px; color: var(--text-secondary);">Consumo
+    (Filtro)</div>
+                        <div style="font-size: 26px; font-weight: 700; color:
+    var(--accent);">${escapeHTML(totalConsumption.toFixed(0))}g</div>
+                    </div>
+                    <div class="card" style="padding: 16px;">
+                        <div style="font-size: 12px; color: var(--text-secondary);">Método Favorito</div>
+                        <div style="font-size: 18px; font-weight: 700; color: var(--text); margin-top:
+    6px;">${escapeHTML(favMethod)}</div>
+                    </div>
+                    <div class="card" style="padding: 16px;">
+                        <div style="font-size: 12px; color: var(--text-secondary);">Café Favorito</div>
+                        <div style="font-size: 18px; font-weight: 700; color: var(--text); margin-top: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHTML(favCoffeeName)}</div>
+                    </div>
+                `;
+    }
+
+    renderCoffeeActivityCalendar(extractions);
+    renderCharts(monthlyData, methodCounts);
+  } catch (err) {
+    console.error(err);
+    showToast('Erro ao processar estatísticas.', 'error');
+  }
+}
+
+function renderCoffeeActivityCalendar(extractions) {
+  const container = document.getElementById('coffee-activity-calendar');
+  const summary = document.getElementById('coffee-calendar-summary');
+  if (!container) return;
+
+  const countsByDay = {};
+  extractions.forEach((ext) => {
+    const date = new Date(ext.extraction_date || ext.created_at || Date.now());
+    const key = date.toISOString().slice(0, 10);
+    countsByDay[key] = (countsByDay[key] || 0) + 1;
+  });
+
+  const today = new Date();
+  const days = [];
+  for (let i = 41; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const count = countsByDay[key] || 0;
+    const level = count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count === 3 ? 3 : 4;
+    days.push({ key, date: d, count, level });
+  }
+
+  const activeDays = days.filter((day) => day.count > 0).length;
+  const totalCups = days.reduce((sum, day) => sum + day.count, 0);
+  if (summary) summary.innerText = `${activeDays} dias ativos · ${totalCups} cafés`;
+
+  container.innerHTML = days
+    .map((day) => {
+      const label = day.date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+      const title = `${label}: ${day.count} café(s)`;
+      return `<div class="coffee-day-cell ${day.count ? `level-${day.level}` : 'empty'}" data-count="${day.count || ''}" title="${title}">${day.date.getDate()}</div>`;
+    })
+    .join('');
+}
+
+function drawFallbackChart(canvas, labels, values, title) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement?.getBoundingClientRect();
+  const width = Math.max(320, Math.floor(rect?.width || canvas.clientWidth || 420));
+  const height = Math.max(260, Math.floor(rect?.height || canvas.clientHeight || 280));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const textColor = isDark ? '#f4f4f5' : '#1a1a1e';
+  const mutedColor = isDark ? '#a1a1aa' : '#62626a';
+  const gridColor = isDark ? '#27272a' : '#e4e4e7';
+  const accentColor = isDark ? '#a1785e' : '#6f4e37';
+  const safeLabels = labels.length ? labels : ['Sem dados'];
+  const safeValues = values.length ? values : [0];
+  const maxValue = Math.max(...safeValues, 1);
+  const padding = 42;
+  const barAreaWidth = width - padding * 2;
+  const barAreaHeight = height - padding * 2 - 18;
+  const barWidth = Math.max(12, (barAreaWidth / safeValues.length) * 0.58);
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = textColor;
+  ctx.font = '600 13px Inter, system-ui, sans-serif';
+  ctx.fillText(title, padding, 24);
+  ctx.strokeStyle = gridColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padding, height - padding);
+  ctx.lineTo(width - padding / 2, height - padding);
+  ctx.stroke();
+
+  safeValues.forEach((value, index) => {
+    const x =
+      padding +
+      (barAreaWidth / safeValues.length) * index +
+      (barAreaWidth / safeValues.length - barWidth) / 2;
+    const barHeight = Math.max(2, (Number(value) / maxValue) * barAreaHeight);
+    const y = height - padding - barHeight;
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(x, y, barWidth, barHeight);
+    ctx.fillStyle = mutedColor;
+    ctx.font = '11px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(safeLabels[index]).slice(0, 12), x + barWidth / 2, height - 18);
+    ctx.fillText(String(value), x + barWidth / 2, y - 6);
+  });
+  ctx.textAlign = 'left';
+}
+
+function renderCharts(monthlyData, methodCounts) {
+  // Fallback offline quando o Chart.js do CDN ainda nao esta disponivel.
+  if (typeof Chart === 'undefined') {
+    drawFallbackChart(
+      document.getElementById('chart-consumption'),
+      Object.keys(monthlyData).map((k) => {
+        const [y, m] = k.split('-');
+        return new Date(y, m - 1)
+          .toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })
+          .replace('.', '');
+      }),
+      Object.values(monthlyData),
+      'Consumo mensal',
+    );
+    drawFallbackChart(
+      document.getElementById('chart-methods'),
+      Object.keys(methodCounts),
+      Object.values(methodCounts),
+      'Metodos favoritos',
+    );
+    return;
+  }
+  const ctxConsumption = document.getElementById('chart-consumption');
+  const ctxMethods = document.getElementById('chart-methods');
+  if (!ctxConsumption || !ctxMethods) return;
+
+  // Destrói os gráficos antigos antes de recriar
+  if (window.consumptionChart) window.consumptionChart.destroy();
+  if (window.methodsChart) window.methodsChart.destroy();
+
+  // Detecta o tema atual para estilizar os eixos do gráfico (Modo Claro/Escuro)
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const textColor = isDark ? '#c5b8ad' : '#6d625b';
+  const gridColor = isDark ? '#3a2d27' : '#e7d8ca';
+  const accentColor = isDark ? '#c08a63' : '#8a5a3c';
+
+  // Configurações Globais do Chart.js
+  Chart.defaults.color = textColor;
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+
+  // Gráfico de Barras: Consumo
+  window.consumptionChart = new Chart(ctxConsumption, {
+    type: 'bar',
+    data: {
+      labels: Object.keys(monthlyData).map((k) => {
+        const [y, m] = k.split('-');
+        return new Date(y, m - 1)
+          .toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' })
+          .replace('.', '');
+      }),
+      datasets: [
+        {
+          label: 'Gramas Consumidas',
+          data: Object.values(monthlyData),
+          backgroundColor: accentColor,
+          borderRadius: 4,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { grid: { color: gridColor }, beginAtZero: true },
+        x: { grid: { display: false } },
+      },
+      plugins: { legend: { display: false } },
+    },
+  });
+
+  // Gráfico de Rosca: Métodos
+  const methodsLabels = Object.keys(methodCounts);
+  const methodsValues = Object.values(methodCounts);
+
+  window.methodsChart = new Chart(ctxMethods, {
+    type: 'doughnut',
+    data: {
+      labels: methodsLabels.length ? methodsLabels : ['Sem dados'],
+      datasets: [
+        {
+          data: methodsValues.length ? methodsValues : [1],
+          backgroundColor: methodsValues.length
+            ? ['#f38721', '#2563eb', '#10b981', '#ef4444', '#8b5cf6', '#eab308']
+            : [gridColor],
+          borderWidth: 0,
+          cutout: '65%',
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right' },
+      },
+    },
+  });
+}
+
+export { fetchAndRenderStats };

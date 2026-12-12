@@ -1,0 +1,162 @@
+import { state } from '../shared/state.js';
+import { showToast, isQueuedResponse } from '../shared/ui.js';
+import { apiFetch } from '../shared/api.js';
+import { fetchAndRenderStock } from './stock.js';
+
+let timerInterval = null;
+
+let accumulatedMs = 0;
+
+let startedAt = 0;
+
+let savingExtraction = false;
+
+let preparationId = null;
+
+let secondsElapsed = 0;
+
+let currentStepIndex = 0;
+
+let activeRecipeForExtraction = null;
+
+let isTimerRunning = false;
+
+window.recipeActions = window.recipeActions || {};
+
+window.recipeActions.startExtraction = (id) => {
+  const r = state.recipes.find((item) => item.id === id);
+  if (!r) return;
+  if (savingExtraction) return;
+  clearInterval(timerInterval);
+  preparationId = null;
+  accumulatedMs = 0;
+  activeRecipeForExtraction = r;
+  secondsElapsed = 0;
+  currentStepIndex = 0;
+  isTimerRunning = false;
+  document.getElementById('guided-recipe-title').innerText = r.name;
+  document.getElementById('guided-method-badge').innerText = r.method;
+  document.getElementById('guided-timer').innerText = '00:00';
+  updateGuidedStepsDisplay();
+  document.getElementById('guided-mode-modal').classList.remove('hidden');
+};
+
+function updateGuidedStepsDisplay() {
+  const r = activeRecipeForExtraction;
+  if (!r) return;
+  const steps = r.steps || [];
+  if (currentStepIndex < steps.length) {
+    document.getElementById('guided-step-indicator').innerText = steps[currentStepIndex];
+    if (currentStepIndex + 1 < steps.length) {
+      document.getElementById('guided-next-step-text').innerText = steps[currentStepIndex + 1];
+    } else {
+      document.getElementById('guided-next-step-text').innerText = 'Finalizar Extração';
+    }
+  } else {
+    document.getElementById('guided-step-indicator').innerText =
+      'Extração concluída! Despejos finalizados.';
+    document.getElementById('guided-next-step-text').innerText = '-';
+  }
+}
+
+function renderGuidedTime() {
+  const ms = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0);
+  secondsElapsed = Math.max(0, Math.floor(ms / 1000));
+  const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+  const secs = String(secondsElapsed % 60).padStart(2, '0');
+  document.getElementById('guided-timer').innerText = `${mins}:${secs}`;
+}
+
+function toggleGuidedTimer() {
+  if (savingExtraction) return;
+  if (isTimerRunning) {
+    accumulatedMs += Date.now() - startedAt;
+    clearInterval(timerInterval);
+  } else {
+    startedAt = Date.now();
+    timerInterval = setInterval(renderGuidedTime, 250);
+  }
+  isTimerRunning = !isTimerRunning;
+  renderGuidedTime();
+  document.getElementById('btn-guided-playpause').innerText = isTimerRunning ? 'Pausar' : 'Iniciar';
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (isTimerRunning && !document.hidden) renderGuidedTime();
+});
+
+document.getElementById('btn-guided-playpause')?.addEventListener('click', toggleGuidedTimer);
+
+document.getElementById('btn-guided-next')?.addEventListener('click', () => {
+  if (!activeRecipeForExtraction) return;
+  const steps = activeRecipeForExtraction.steps || [];
+  if (currentStepIndex < steps.length - 1) {
+    currentStepIndex++;
+    updateGuidedStepsDisplay();
+  } else {
+    finalizeExtractionProcess();
+  }
+});
+
+document.getElementById('btn-guided-reset')?.addEventListener('click', () => {
+  if (savingExtraction) return;
+  accumulatedMs = 0;
+  clearInterval(timerInterval);
+  secondsElapsed = 0;
+  currentStepIndex = 0;
+  isTimerRunning = false;
+  document.getElementById('guided-timer').innerText = '00:00';
+  const btn = document.getElementById('btn-guided-playpause');
+  if (btn) btn.innerText = 'Iniciar';
+  updateGuidedStepsDisplay();
+});
+
+async function finalizeExtractionProcess() {
+  if (savingExtraction || !activeRecipeForExtraction) return;
+  renderGuidedTime();
+  if (!secondsElapsed) return showToast('Inicie o cronômetro antes de finalizar.', 'info');
+  const recipe = activeRecipeForExtraction;
+  const message = recipe.coffee_id
+    ? `Registrar o preparo e descontar ${recipe.coffee_weight} g do estoque?`
+    : 'Registrar o preparo sem baixa de estoque? Esta receita não tem café vinculado.';
+  if (!confirm(message)) return;
+  if (isTimerRunning) toggleGuidedTimer();
+  savingExtraction = true;
+  const next = document.getElementById('btn-guided-next');
+  next.disabled = true;
+  try {
+    preparationId ??= crypto.randomUUID();
+    const result = await apiFetch('/api/extractions', {
+      method: 'POST',
+      body: {
+        operation_id: preparationId,
+        recipe_id: recipe.id,
+        coffee_id: recipe.coffee_id,
+        total_time: secondsElapsed,
+        notes: `Preparo guiado via método ${recipe.method}`,
+      },
+    });
+    if (!isQueuedResponse(result)) {
+      showToast(
+        result.stock_deducted
+          ? `Preparo registrado. Baixa de ${result.stock_deducted} g confirmada.`
+          : 'Preparo registrado sem baixa de estoque.',
+      );
+      if (typeof fetchAndRenderStock === 'function') fetchAndRenderStock();
+    }
+    activeRecipeForExtraction = null;
+    document.getElementById('guided-mode-modal').classList.add('hidden');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    savingExtraction = false;
+    next.disabled = false;
+  }
+}
+
+document.getElementById('btn-close-guided')?.addEventListener('click', () => {
+  if (savingExtraction) return;
+  clearInterval(timerInterval);
+  isTimerRunning = false;
+  document.getElementById('guided-mode-modal').classList.add('hidden');
+});

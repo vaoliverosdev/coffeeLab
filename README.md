@@ -71,19 +71,23 @@ Coffee Lab
 
 ```text
 .
-├── main.py                 # API, rotas e servidor
-├── core.py                 # Configurações, banco, modelos e schemas
+├── main.py                 # Inicialização da API e registro de rotas
+├── core.py                 # Compatibilidade com importações antigas
+├── backend/                # Configuração, banco, modelos, schemas e serviços
+│   └── routers/            # Rotas FastAPI por domínio
 ├── requirements.txt        # Dependências Python
 ├── alembic.ini             # Configuração Alembic
 ├── alembic/                # Migrações
 ├── static/
 │   ├── index.html          # Interface principal
-│   ├── css/style.css       # Estilos
-│   ├── js/app.js           # Lógica da aplicação
+│   ├── css/                # Estilos na ordem definida em index.html
+│   ├── js/                 # app.js, router.js, features/, shared/ e offline/
 │   ├── manifest.json       # Manifest PWA
 │   └── icons/              # Ícones
 └── sw.js                   # Service Worker
 ```
+
+O navegador carrega os módulos diretamente a partir de `static/js/app.js`. Ao adicionar JS ou CSS, inclua os arquivos em `APP_SHELL` no `sw.js` e atualize a versão do cache e as URLs versionadas no HTML e no Service Worker. Use Node.js 24 para testar as importações e o cache offline.
 
 ## Executando localmente
 
@@ -149,7 +153,7 @@ O projeto possui testes de autenticacao, CRUD principal, isolamento por usuario,
 ```bash
 python -m pip install --require-hashes -r requirements-dev.txt
 python -m pytest -q
-node --test tests/guided.test.cjs
+node --experimental-vm-modules --test tests/*.test.cjs
 ```
 
 Esses testes usam um banco SQLite temporario e nao alteram o banco local de desenvolvimento.
@@ -267,7 +271,7 @@ O app possui:
 - Barista IA bloqueado para novas mensagens offline.
 - Historico da IA cacheavel quando carregado previamente.
 
-O Service Worker nao intercepta `/api/`, evitando cache inseguro de autenticacao ou respostas da IA. Dados de API sao controlados por `apiFetch()` em `static/js/app.js`.
+O Service Worker nao intercepta `/api/`, evitando cache inseguro de autenticacao ou respostas da IA. Dados de API sao controlados por `apiFetch()` em `static/js/shared/api.js`.
 
 Se o app instalado nao atualizar, remova o PWA instalado ou limpe os dados do site no navegador. O Service Worker usa versionamento de cache para facilitar atualizacoes.
 

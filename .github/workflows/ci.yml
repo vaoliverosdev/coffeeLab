@@ -92,4 +92,4 @@ jobs:
           node-version: "24"
       - run: node --check static/js/app.js
       - run: node --check sw.js
-      - run: node --test tests/*.test.cjs
+      - run: node --experimental-vm-modules --test tests/*.test.cjs

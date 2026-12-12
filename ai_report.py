@@ -3,7 +3,8 @@ import argparse
 import json
 from datetime import datetime
 from sqlalchemy import func
-from core import SessionLocal, utc_now
+from backend.database import SessionLocal
+from backend.config import utc_now
 from usage_limits import AIUsage
 
 

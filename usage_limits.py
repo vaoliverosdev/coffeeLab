@@ -10,7 +10,9 @@ from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, Numeric, St
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from core import Base, User, get_settings, utc_now
+from backend.database import Base
+from backend.models import User
+from backend.config import get_settings, utc_now
 
 
 class AuthWindow(Base):

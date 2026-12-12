@@ -1,0 +1,246 @@
+from datetime import date, datetime
+from typing import Any, List, Optional
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.config import utc_now
+from backend.database import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    session_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    bio: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    avatar_url: Mapped[Optional[str]] = mapped_column(String(510), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    email_verification_token_hash: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    email_verification_expires_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime, nullable=True
+    )
+    password_reset_token_hash: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
+    password_reset_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    google_sub: Mapped[Optional[str]] = mapped_column(
+        String(255), unique=True, index=True, nullable=True
+    )
+    password_login_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+    coffees: Mapped[List["Coffee"]] = relationship(
+        "Coffee", back_populates="user", cascade="all, delete-orphan"
+    )
+    recipes: Mapped[List["Recipe"]] = relationship(
+        "Recipe", back_populates="user", cascade="all, delete-orphan"
+    )
+
+    @property
+    def google_connected(self) -> bool:
+        return bool(self.google_sub)
+
+
+class Coffee(Base):
+    __tablename__ = "cafes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    roastery: Mapped[str] = mapped_column(String(255), nullable=False)
+    origin: Mapped[str] = mapped_column(String(255), nullable=False)
+    region: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    variety: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    process: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    altitude: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    roast_level: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    roast_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    sensory_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    sca_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    photo_url: Mapped[Optional[str]] = mapped_column(String(510), nullable=True)
+    is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    user: Mapped["User"] = relationship("User", back_populates="coffees")
+    stock: Mapped[Optional["Stock"]] = relationship(
+        "Stock", back_populates="coffee", cascade="all, delete-orphan", uselist=False
+    )
+    recipes: Mapped[List["Recipe"]] = relationship("Recipe", back_populates="coffee")
+
+
+class Stock(Base):
+    __tablename__ = "stock"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    coffee_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("cafes.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    current_quantity: Mapped[float] = mapped_column(Float, default=0.0)
+    min_quantity: Mapped[float] = mapped_column(Float, default=50.0)
+    is_opened: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)
+
+    coffee: Mapped["Coffee"] = relationship("Coffee", back_populates="stock")
+    movements: Mapped[List["StockMovement"]] = relationship(
+        "StockMovement", back_populates="stock", cascade="all, delete-orphan"
+    )
+
+
+class StockMovement(Base):
+    __tablename__ = "stock_movements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    stock_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("stock.id", ondelete="CASCADE"), nullable=False
+    )
+    quantity_changed: Mapped[float] = mapped_column(Float, nullable=False)
+    action_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    notes: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    stock: Mapped["Stock"] = relationship("Stock", back_populates="movements")
+
+
+class Recipe(Base):
+    __tablename__ = "recipes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    coffee_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("cafes.id", ondelete="SET NULL"), nullable=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    method: Mapped[str] = mapped_column(String(100), nullable=False)  # V60, Aeropress, Chemex, etc
+    coffee_weight: Mapped[float] = mapped_column(Float, nullable=False)  # g
+    water_weight: Mapped[float] = mapped_column(Float, nullable=False)  # g
+    grind_size: Mapped[Optional[str]] = mapped_column(
+        String(100), nullable=True
+    )  # Fina, Média, 24 cliques
+    water_temp: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # °C
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    steps: Mapped[Optional[Any]] = mapped_column(
+        JSON, default=list
+    )  # Lista de instruções estruturadas
+    is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    user: Mapped["User"] = relationship("User", back_populates="recipes")
+    coffee: Mapped[Optional["Coffee"]] = relationship("Coffee", back_populates="recipes")
+
+
+class Extraction(Base):
+    __tablename__ = "extractions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    recipe_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("recipes.id", ondelete="SET NULL"), nullable=True
+    )
+    coffee_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("cafes.id", ondelete="SET NULL"), nullable=True
+    )
+    total_time: Mapped[int] = mapped_column(Integer, nullable=False)  # em segundos
+    extraction_date: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    rating: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    # Adicione estes relacionamentos para permitir carregar o nome do café e receita:
+    coffee: Mapped[Optional["Coffee"]] = relationship("Coffee")
+    recipe: Mapped[Optional["Recipe"]] = relationship("Recipe")
+
+
+class ExtractionReceipt(Base):
+    __tablename__ = "extraction_receipts"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    operation_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    extraction_id: Mapped[int] = mapped_column(ForeignKey("extractions.id", ondelete="CASCADE"))
+    deducted: Mapped[float] = mapped_column(Float)
+
+
+class SensoryLog(Base):
+    __tablename__ = "sensory_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    coffee_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("cafes.id", ondelete="SET NULL"), nullable=True
+    )
+    extraction_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("extractions.id", ondelete="SET NULL"), nullable=True
+    )
+
+    aroma_score: Mapped[int] = mapped_column(Integer, default=5)  # 1 a 10
+    acidity_score: Mapped[int] = mapped_column(Integer, default=5)  # 1 a 10
+    body_score: Mapped[int] = mapped_column(Integer, default=5)  # 1 a 10
+    sweetness_score: Mapped[int] = mapped_column(Integer, default=5)  # 1 a 10
+    aftertaste_score: Mapped[int] = mapped_column(Integer, default=5)  # 1 a 10
+
+    perceived_notes: Mapped[Optional[str]] = mapped_column(
+        Text, nullable=True
+    )  # Ex: "Frutas vermelhas, Caramelo"
+    unperceived_notes: Mapped[Optional[str]] = mapped_column(
+        Text, nullable=True
+    )  # Notas da embalagem não sentidas
+    comments: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+
+    coffee: Mapped[Optional["Coffee"]] = relationship("Coffee")
+    extraction: Mapped[Optional["Extraction"]] = relationship("Extraction")
+
+
+class Beverage(Base):
+    __tablename__ = "beverages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_cold: Mapped[bool] = mapped_column(Boolean, default=False)
+    ingredients: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    espresso_shots: Mapped[int] = mapped_column(Integer, default=1)
+    total_volume_ml: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+
+class StoredImage(Base):
+    __tablename__ = "stored_images"
+    __table_args__ = (
+        CheckConstraint("(avatar_id IS NULL) <> (coffee_id IS NULL)", name="one_image_target"),
+    )
+
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    avatar_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True
+    )
+    coffee_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("cafes.id", ondelete="CASCADE"), unique=True
+    )
+    content: Mapped[bytes] = mapped_column(LargeBinary)

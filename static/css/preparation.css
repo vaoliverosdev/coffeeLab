@@ -1,0 +1,133 @@
+/* FASE 7 - MODO GUIADO E CRONÔMETRO */
+.guided-fullscreen-container {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    padding: 32px;
+}
+.guided-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+}
+.guided-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    max-width: 600px;
+    margin: 0 auto;
+    width: 100%;
+}
+.timer-display-block {
+    text-align: center;
+}
+#guided-timer {
+    font-size: 110px;
+    font-weight: 700;
+    font-family: monospace, monospace;
+    letter-spacing: -2px;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 12px;
+}
+#guided-step-indicator {
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--accent);
+}
+.guided-next-step-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px;
+    border-radius: var(--radius);
+    width: 100%;
+    text-align: center;
+}
+#guided-next-step-text {
+    margin: 6px 0 0 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+.guided-controls {
+    display: flex;
+    gap: 16px;
+    width: 100%;
+    justify-content: center;
+}
+
+/* --- ESTILOS DO DIÁRIO SENSORIAL & GRID CARDS --- */
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+  width: 100%;
+}
+
+/* Garante que views ocultas fiquem totalmente escondidas */
+.view {
+  display: none;
+  width: 100%;
+}
+
+.view.active {
+  display: block;
+}
+
+/* Modal e overlays */
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal.hidden {
+  display: none !important;
+}
+
+.modal-content {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 24px;
+  width: 90%;
+  max-width: 500px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+/* FASE 10 - EXPLORADOR SENSORIAL */
+.flavor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    gap: 10px;
+}
+.flavor-btn {
+    border: none;
+    min-height: 38px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.flavor-btn:hover {
+    transform: translateY(-2px);
+    opacity: 0.9;
+}

@@ -7,7 +7,7 @@ from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps
 from sqlalchemy.orm import Session
 
-from core import Coffee, StoredImage, User
+from backend.models import Coffee, StoredImage, User
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000

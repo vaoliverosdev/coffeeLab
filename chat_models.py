@@ -2,7 +2,8 @@
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
-from core import Base, utc_now
+from backend.database import Base
+from backend.config import utc_now
 
 
 class AIChatSession(Base):

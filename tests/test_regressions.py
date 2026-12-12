@@ -10,7 +10,11 @@ os.environ.pop("OPENROUTER_API_KEY", None)
 from fastapi.testclient import TestClient
 
 import main
-from core import Base, SessionLocal, User, engine, get_settings, hash_password
+from backend import bootstrap, security
+from backend.database import Base, SessionLocal, engine
+from backend.models import User
+from backend.credentials import create_access_token, hash_password
+from backend.config import get_settings
 
 
 class FakeGoogleResponse:
@@ -42,7 +46,7 @@ class FakeGoogleClient:
 def reset_database():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
-    main.ensure_auth_columns()
+    bootstrap.ensure_auth_columns()
 
 
 def create_verified_user(email="barista@example.com", password="StrongPass1", **kwargs):
@@ -81,7 +85,7 @@ def mock_google(monkeypatch, *, email="novo@example.com", sub="google-sub-1", st
         "name": "Novo Barista",
         "picture": "https://example.com/avatar.png",
     }
-    monkeypatch.setattr(main.httpx, "AsyncClient", FakeGoogleClient)
+    monkeypatch.setattr(security.httpx, "AsyncClient", FakeGoogleClient)
 
 
 def test_google_login_rejects_when_client_id_is_missing(monkeypatch):
@@ -154,7 +158,7 @@ def test_google_login_blocks_ambiguous_link(monkeypatch):
         "sub": "google-sub-2",
         "name": "Conta Ambigua",
     }
-    monkeypatch.setattr(main.httpx, "AsyncClient", FakeGoogleClient)
+    monkeypatch.setattr(security.httpx, "AsyncClient", FakeGoogleClient)
 
     with TestClient(main.app) as client:
         response = client.post("/api/auth/google", json={"credential": "token"})
@@ -186,7 +190,7 @@ def test_google_login_rejects_inactive_existing_user(monkeypatch):
         "sub": "inactive-sub",
         "name": "Inativo",
     }
-    monkeypatch.setattr(main.httpx, "AsyncClient", FakeGoogleClient)
+    monkeypatch.setattr(security.httpx, "AsyncClient", FakeGoogleClient)
 
     with TestClient(main.app) as client:
         response = client.post("/api/auth/google", json={"credential": "token"})
@@ -287,7 +291,7 @@ def test_inactive_user_token_is_rejected():
     db = SessionLocal()
     try:
         user = db.get(User, user_id)
-        token = main.create_access_token(data={"sub": user.email})
+        token = create_access_token(data={"sub": user.email})
     finally:
         db.close()
 

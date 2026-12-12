@@ -1,0 +1,227 @@
+/* Estilo para os Selects (Filtros) harmonizarem com os temas */
+select.input {
+  background-color: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+select.input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* Opcional: Estilizar as opções que abrem no select (Dropdown) */
+select.input option {
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+/* ==========================================
+   FASE 14 — PWA
+========================================== */
+
+.offline-indicator {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3000;
+
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 10px 16px;
+
+    background: var(--surface-raised);
+    color: var(--text);
+
+    border: 1px solid var(--border);
+    border-radius: 999px;
+
+    box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.15);
+
+    font-size: 12px;
+    font-weight: 500;
+
+    animation:
+        fadeIn 0.2s ease-out;
+}
+
+.offline-indicator-icon {
+    color: #ef4444;
+    font-size: 10px;
+}
+
+.install-pwa-btn {
+    width: auto;
+
+    padding: 7px 12px;
+
+    border:
+        1px solid var(--border);
+
+    border-radius:
+        var(--radius-sm);
+
+    background:
+        var(--surface);
+
+    color:
+        var(--text);
+
+    font-family:
+        var(--font);
+
+    font-size:
+        12px;
+
+    font-weight:
+        600;
+
+    cursor:
+        pointer;
+
+    transition:
+        background 0.2s,
+        border-color 0.2s;
+}
+
+.install-pwa-btn:hover {
+    background:
+        var(--surface-raised);
+
+    border-color:
+        var(--accent);
+}
+
+@media (max-width: 768px) {
+
+    .offline-indicator {
+        width: calc(100% - 32px);
+
+        justify-content: center;
+
+        text-align: center;
+
+        top: 72px;
+    }
+
+    .install-pwa-btn {
+        padding:
+            6px 10px;
+    }
+}
+
+/* Padronização de Inputs, Textareas e Selects nas Modais */
+.input-field,
+.modal-body select,
+.modal-body input,
+.modal-body textarea {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font);
+  font-size: 14px;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.input-field:focus,
+.modal-body select:focus,
+.modal-body input:focus,
+.modal-body textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* Refinamento de Comportamento e Rolagem das Modais */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 16px;
+  backdrop-filter: blur(4px);
+}
+
+.modal-card {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 580px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  animation: modalFadeUp 0.2s ease-out;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* Mantém as bordas arredondadas intactas */
+}
+
+.modal-header {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0; /* Não encolhe */
+}
+
+.modal-body {
+  padding: 24px;
+  overflow-y: auto; /* Apenas o conteúdo interno rola */
+  flex: 1;
+}
+
+.modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-raised);
+  flex-shrink: 0; /* Fica sempre fixo na base */
+  margin-top: 0;
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 18px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s, color .15s;
+}
+
+.modal-close:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+@media (max-width: 600px) {
+  .modal-card {
+    max-height: 92vh;
+    border-radius: var(--radius-sm);
+  }
+
+  .modal-body {
+    padding: 16px;
+  }
+
+  .modal-header, .modal-footer {
+    padding: 14px 16px;
+  }
+}
