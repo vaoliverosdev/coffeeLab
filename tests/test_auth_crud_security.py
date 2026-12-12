@@ -511,6 +511,9 @@ def test_dashboard_and_history_pages():
 def test_repeat_uses_original_dose_and_isolation():
     from uuid import uuid4
 
+    # This scenario creates two accounts from the same test client.
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
     with TestClient(app) as client:
         auth, _ = register_verify_login(client, "repeat")
         other, _ = register_verify_login(client, "another")
