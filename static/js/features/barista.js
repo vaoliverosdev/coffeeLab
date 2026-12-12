@@ -10,6 +10,64 @@ const chatForm = document.getElementById('ai-chat-form');
 
 const chatInput = document.getElementById('ai-chat-input');
 
+let tastingDraft = false;
+function welcome() {
+  const pose = document.querySelector('.moka-welcome .moka');
+  const title = document.querySelector('.moka-welcome strong');
+  const hint = document.querySelector('.moka-welcome span:last-child');
+  pose.className = 'moka ' + (aiSending ? 'moka-think' : tastingDraft ? 'moka-v60' : 'moka-wave');
+  title.textContent = aiSending
+    ? 'Só um instante…'
+    : tastingDraft
+      ? 'Um ajuste por vez'
+      : 'Bora preparar um café?';
+  hint.textContent = aiSending
+    ? 'Tô pensando na sua pergunta.'
+    : tastingDraft
+      ? 'Vamos usar o que você percebeu na xícara.'
+      : 'Quer começar uma receita ou ajustar a última?';
+}
+function sizeInput() {
+  if (!chatInput.value && tastingDraft) {
+    tastingDraft = false;
+    aiFeedback.textContent = '';
+    welcome();
+  }
+  if (!chatInput.clientWidth) return;
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(148, Math.max(46, chatInput.scrollHeight + 2)) + 'px';
+}
+chatInput.addEventListener('input', sizeInput);
+chatInput.addEventListener('keydown', (event) => {
+  if (
+    event.key === 'Enter' &&
+    !event.shiftKey &&
+    !event.isComposing &&
+    !matchMedia('(pointer: coarse)').matches
+  ) {
+    event.preventDefault();
+    chatForm.requestSubmit();
+  }
+});
+window.addEventListener('coffee:moka-draft', ({ detail }) => {
+  if (aiSending) return showToast('Aguarde a resposta da Moka antes de abrir outra conversa.', 'info');
+  if (chatInput.value.trim() && !confirm('Substituir o rascunho atual pela pergunta da degustação?'))
+    return;
+  currentAiSessionId = null;
+  chatMessagesContainer.replaceChildren();
+  aiChatWrapper.classList.remove('ai-sidebar-open');
+  useProfile.checked = false;
+  tastingDraft = true;
+  welcome();
+  chatInput.value = detail.slice(0, chatInput.maxLength);
+  aiFeedback.textContent = 'Confira o resumo da degustação antes de enviar.';
+  location.hash = '#/ai';
+  requestAnimationFrame(() => {
+    sizeInput();
+    chatInput.scrollTop = 0;
+  });
+});
+
 const useProfile = document.getElementById('ai-use-profile');
 document.getElementById('ask-profile').addEventListener('click', () => {
   if (aiSending || chatInput.value.trim()) return;
@@ -21,6 +79,7 @@ document.getElementById('ask-profile').addEventListener('click', () => {
 
 window.addEventListener('hashchange', () => {
   if (location.hash !== '#/ai') useProfile.checked = false;
+  else requestAnimationFrame(sizeInput);
 });
 
 const sessionsListContainer = document.getElementById('ai-sessions-list');
@@ -57,6 +116,8 @@ if (newChatBtn) {
     if (chatMessagesContainer) chatMessagesContainer.innerHTML = '';
     if (chatInput) chatInput.value = '';
     useProfile.checked = false;
+    sizeInput();
+    aiChatWrapper.classList.remove('ai-sidebar-open');
     loadAiSessions(false); // 'false' impede que o chat antigo seja aberto automaticamente
   });
 }
@@ -74,6 +135,7 @@ document.getElementById('ai-starters').addEventListener('click', (event) => {
   if (!choice || aiSending || chatInput.value.trim()) return;
   chatInput.value = choice.textContent;
   if (choice.textContent.includes('meu perfil')) useProfile.checked = true;
+  sizeInput();
   chatInput.focus();
 });
 
@@ -130,7 +192,13 @@ chatForm?.addEventListener('submit', async (e) => {
   const session = currentAiSessionId;
   const button = chatForm.querySelector('button[type=submit]');
   aiSending = button.disabled = chatInput.readOnly = true;
-  aiFeedback.textContent = 'Consultando o Barista…';
+  const thinking = document.createElement('span');
+  thinking.className = 'moka moka-think';
+  thinking.setAttribute('aria-hidden', 'true');
+  welcome();
+  if (chatMessagesContainer.childElementCount)
+    aiFeedback.replaceChildren(thinking, 'Tô pensando na sua pergunta…');
+  else aiFeedback.textContent = '';
   try {
     const response = await fetch('/api/ai/chat', {
       method: 'POST',
@@ -154,6 +222,7 @@ chatForm?.addEventListener('submit', async (e) => {
       appendChatMessage('user', text);
       appendChatMessage('assistant', data.response);
       chatInput.value = '';
+      sizeInput();
     }
     if (token === state.token) await loadAiSessions(false);
     aiFeedback.textContent = '';
@@ -165,6 +234,7 @@ chatForm?.addEventListener('submit', async (e) => {
           : err.message;
   } finally {
     aiSending = button.disabled = chatInput.readOnly = false;
+    welcome();
     if (token === state.token) refreshAiUsage();
   }
 });
@@ -172,13 +242,16 @@ chatForm?.addEventListener('submit', async (e) => {
 function appendChatMessage(role, text) {
   if (!chatMessagesContainer) return;
   const msgDiv = document.createElement('div');
-  msgDiv.style.cssText = `
-        margin-bottom: 12px; padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.5;
-        max-width: 80%; align-self: ${role === 'user' ? 'flex-end' : 'flex-start'};
-        background: ${role === 'user' ? '#2563eb' : '#27272a'};
-        color: #ffffff;
-    `;
-  msgDiv.innerText = text;
+  msgDiv.className = role === 'user' ? 'moka-message from-me' : 'moka-message from-moka';
+  if (role !== 'user') {
+    const face = document.createElement('span');
+    face.className = 'moka moka-face';
+    face.setAttribute('aria-hidden', 'true');
+    msgDiv.append(face);
+  }
+  const bubble = document.createElement('p');
+  bubble.textContent = text;
+  msgDiv.append(bubble);
   chatMessagesContainer.appendChild(msgDiv);
   chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
 }
@@ -308,6 +381,12 @@ async function selectAiSession(sessionId) {
   if (aiSending) return;
   aiFeedback.textContent = '';
   const token = state.token;
+  if (currentAiSessionId !== sessionId && chatInput.value.trim()) {
+    if (!confirm('Descartar o rascunho e abrir esta conversa?')) return;
+    chatInput.value = '';
+    useProfile.checked = false;
+    sizeInput();
+  }
   currentAiSessionId = sessionId;
   for (const row of sessionsListContainer.querySelectorAll('[data-session]')) {
     const selected = Number(row.dataset.session) === sessionId;
@@ -329,7 +408,6 @@ async function selectAiSession(sessionId) {
     console.error('Erro ao carregar mensagens da sessão:', err);
     appendChatMessage('assistant', 'Barista IA indisponível offline.');
   }
-
 }
 
 async function renameAiSession(sessionId, currentTitle) {
@@ -388,6 +466,9 @@ async function deleteAiSession(sessionId) {
 function resetChat() {
   currentAiSessionId = null;
   chatMessagesContainer?.replaceChildren();
+  chatInput.style.height = '';
+  tastingDraft = false;
+  welcome();
   sessionsListContainer?.replaceChildren();
   if (chatInput) chatInput.value = '';
   useProfile.checked = false;

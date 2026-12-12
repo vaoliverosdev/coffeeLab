@@ -96,7 +96,7 @@
     padding: 10px;
   }
 
-  .ai-chat-form input {
+  .ai-chat-form textarea {
     min-width: 0;
   }
 
@@ -709,7 +709,7 @@ html.coffee-lab-mobile #view-ai .ai-chat-form {
   padding: 10px !important;
 }
 
-html.coffee-lab-mobile #view-ai .ai-chat-form input {
+html.coffee-lab-mobile #view-ai .ai-chat-form textarea {
   min-width: 0 !important;
 }
 
@@ -1219,3 +1219,48 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 #scan-message {border-left:3px solid var(--action);padding:10px 12px;background:var(--surface-raised);line-height:1.45;border-radius:8px}
 #scan-details summary {cursor:pointer;color:var(--action)}
 #coffee-form [data-scanned] {border-color:var(--action);box-shadow:0 0 0 1px var(--action)}
+
+/* Moka: one original illustration sheet, one animated greeting. */
+.moka,.moka-saved::before {
+  display:inline-block;flex:none;vertical-align:middle;width:48px;aspect-ratio:1;
+  border-radius:50%;background:#faf5ee url('/static/icons/moka-poses.png') no-repeat;
+  background-size:208%;background-position:2% 4%;
+}
+.moka.moka-face {width:38px;background-size:470%;background-position:15% 13%}
+.moka.moka-think {background-position:98% 4%;margin-right:10px}
+.moka.moka-v60 {width:60px;background-position:5% 96%}
+.toast.moka-saved {display:flex;align-items:center;gap:12px;font-weight:600}
+.toast.moka-saved::before {content:"";width:58px;background-position:94% 91%}
+#view-ai .ai-chat-header {justify-content:flex-start;gap:10px}
+#view-ai .ai-chat-header h1 svg {display:none}
+#view-ai .ai-chat-header h1 {display:block;margin:0}
+#view-ai .moka-welcome {margin:auto 0 6px;display:grid;justify-items:center;gap:8px;text-align:center;width:100%}
+#view-ai .moka-welcome .moka {
+  width:clamp(80px,15dvh,144px);margin:0 0 6px;
+  box-shadow:0 0 0 5px color-mix(in srgb,var(--action) 15%,transparent);
+}
+@media(prefers-reduced-motion:no-preference){
+ #view-ai.active #ai-chat-messages:not(:has(*)) + #ai-starters .moka-wave {
+   background-image:url('/static/icons/moka-loop.gif');background-size:cover;background-position:center;
+ }
+}
+#view-ai #ai-chat-messages:not(:has(*)) + #ai-starters {align-items:center}
+#view-ai #ai-starters button {width:min(100%,420px);text-align:center}
+#view-ai #ai-starters .moka-welcome strong {font-size:clamp(1.1rem,5vw,1.5rem)}
+#view-ai #ai-chat-input {font-family:inherit;resize:none;line-height:1.4;max-height:min(148px,27dvh);min-width:0}
+#view-ai .ai-chat-form {align-items:end}
+#view-ai:has(#ai-chat-input:not(:placeholder-shown)) .moka-welcome {margin:auto 0}
+#view-ai .ai-chat-form:has(textarea:not(:placeholder-shown)) textarea {border-radius:16px}
+#view-ai .moka-welcome .moka-think {background-position:98% 4%}
+#view-ai .moka-message {display:flex;align-items:flex-start;gap:9px;max-width:min(90%,660px);margin-bottom:16px}
+#view-ai .moka-message p {margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:.95rem;padding:12px 15px;border-radius:4px 18px 18px;background:var(--surface-raised);color:var(--text)}
+#view-ai .from-me {align-self:flex-end}
+#view-ai .from-me p {background:var(--action);color:var(--on-action);border-radius:18px 4px 18px 18px}
+#view-ai .from-moka .moka-face {width:34px}
+#ai-feedback:not(:empty),.moka-delta {display:flex;align-items:center}
+#ai-feedback .moka-think {width:40px}
+.moka-test {margin-top:14px;border:1px solid var(--border);background:var(--surface-raised);color:var(--text);border-radius:18px;padding:10px;width:100%;display:flex;gap:12px;align-items:center;text-align:left;font:inherit;font-weight:600;cursor:pointer}
+.moka-test:hover,.moka-test:focus-visible {border-color:var(--action)}
+.moka-test small {display:block;margin-bottom:3px;color:var(--text-secondary);font-size:.8rem;font-weight:500}
+.moka-test span:last-child {margin-left:auto;color:var(--action);font-size:1.3rem}
+@media(max-height:650px){#view-ai .moka-welcome .moka-wave{width:64px}}

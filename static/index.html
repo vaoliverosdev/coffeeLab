@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.32">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.32">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.32">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.32">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.32">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.32">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.33">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.33">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.33">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.33">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.33">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.33">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -813,9 +813,10 @@
         <button id="ai-toggle-sidebar" class="btn-hamburger" title="Alternar Histórico">
           <svg class="inline-icon" aria-hidden="true"><use href="#lab-menu"></use></svg>
         </button>
+        <span class="moka moka-face" aria-hidden="true"></span>
         <div>
           <h1 style="margin: 0; font-size: 16px; font-weight: 600;">Moka · Barista IA</h1>
-          <p style="margin: 0; font-size: 11px; color: #a1a1aa;">Seu especialista pessoal em cafés especiais</p>
+          <p style="margin: 0; font-size: 11px; color: #a1a1aa;">Sua barista no Coffee Lab</p>
         </div>
       </div>
 
@@ -831,8 +832,11 @@
 
       <!-- 3. RODAPÉ FIXO (Input + Botão de Enviar) -->
       <div id="ai-starters">
-        <strong>O que vamos preparar?</strong>
-        <span>Escolha uma pergunta para editar antes de enviar.</span>
+        <div class="moka-welcome">
+          <span class="moka moka-wave" aria-hidden="true"></span>
+          <strong>Bora preparar um café?</strong>
+          <span>Quer começar uma receita ou ajustar a última?</span>
+        </div>
         <button type="button">Como deixar o coado mais doce?</button>
         <button type="button">Qual receita combina com meu perfil?</button>
         <button type="button">Qual moagem usar na prensa francesa?</button>
@@ -842,12 +846,8 @@
       </label>
       <div id="ai-feedback" role="status" aria-live="polite"></div>
       <form id="ai-chat-form" class="ai-chat-form">
-        <input 
-          type="text" 
-          aria-label="Mensagem para o Barista" id="ai-chat-input" maxlength="1200"
-          placeholder="Pergunte à Moka..."
-          autocomplete="off" 
-        />
+        <textarea rows="1" aria-label="Mensagem para a Moka" id="ai-chat-input" maxlength="1200"
+          placeholder="Pergunte à Moka..." autocomplete="off"></textarea>
         <button type="submit" class="btn-send">Enviar</button>
       </form>
 
@@ -1370,6 +1370,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.32"></script>
+    <script type="module" src="/static/js/app.js?v=18.33"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { withSubmission } from '../shared/ui.js';
+import { withSubmission, safeId } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML, emptyStateHTML, showMutationResult } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -67,20 +67,42 @@ function renderSensoryLogsList() {
                     </span>
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; background: var(--surface-raised); padding: 10px; border-radius: 6px; font-size: 13px; text-align: center;">
-                    <div><b>Aroma:</b> ${escapeHTML(log.aroma_score ?? '-')}/5</div>
-                    <div><b>Acidez:</b> ${escapeHTML(log.acidity_score ?? '-')}/5</div>
-                    <div><b>Corpo:</b> ${escapeHTML(log.body_score ?? '-')}/5</div>
-                    <div><b>Doçura:</b> ${escapeHTML(log.sweetness_score ?? '-')}/5</div>
-                    <div><b>Finalização:</b> ${escapeHTML(log.aftertaste_score ?? '-')}/5</div>
+                    <div><b>Aroma:</b> ${escapeHTML(log.aroma_score ?? '-')}/10</div>
+                    <div><b>Acidez:</b> ${escapeHTML(log.acidity_score ?? '-')}/10</div>
+                    <div><b>Corpo:</b> ${escapeHTML(log.body_score ?? '-')}/10</div>
+                    <div><b>Doçura:</b> ${escapeHTML(log.sweetness_score ?? '-')}/10</div>
+                    <div><b>Finalização:</b> ${escapeHTML(log.aftertaste_score ?? '-')}/10</div>
                 </div>
                 ${log.perceived_notes ? `<div style="font-size: 13px; color: var(--text-primary); margin-bottom: 4px;"><b>Notas Percebidas:</b> ${escapeHTML(log.perceived_notes)}</div>` : ''}
                 ${log.unperceived_notes ? `<div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 4px;"><b>Não Percebidas:</b> ${escapeHTML(log.unperceived_notes)}</div>` : ''}
                 ${log.comments ? `<div style="font-size: 13px; background: rgba(0,0,0,0.15); padding: 8px; border-radius: 6px; font-style: italic; margin-top: 8px; color: var(--text-secondary);">${escapeHTML(log.comments)}</div>` : ''}
+                <button type="button" class="moka-test" data-moka-taste="${safeId(log.id)}">
+                  <span class="moka moka-v60" aria-hidden="true"></span>
+                  <span><small>Perguntar à Moka</small>O que eu testo na próxima?</span>
+                  <span aria-hidden="true">→</span>
+                </button>
             </div>
         `;
     })
     .join('');
 }
+
+document.getElementById('sensory-logs-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-moka-taste]');
+  if (!button) return;
+  const log = state.sensoryLogs.find(item => item.id === Number(button.dataset.mokaTaste));
+  if (!log) return;
+  const coffee = log.coffee?.name || log.coffee_name;
+  const draft = [
+    'Moka, o que eu testo na próxima? Sugira um ajuste por vez.',
+    coffee && 'Café: ' + coffee.slice(0,120),
+    `Notas de 1 a 10: aroma ${log.aroma_score}, acidez ${log.acidity_score}, corpo ${log.body_score}, doçura ${log.sweetness_score}, finalização ${log.aftertaste_score}.`,
+    log.perceived_notes && 'Percebi: ' + log.perceived_notes.slice(0,200),
+    log.unperceived_notes && 'Não percebi: ' + log.unperceived_notes.slice(0,150),
+    log.comments && 'Anotação: ' + log.comments.slice(0,400),
+  ].filter(Boolean).join('\n');
+  window.dispatchEvent(new CustomEvent('coffee:moka-draft', {detail:draft}));
+});
 
 async function populateSensoryCoffeeDropdown() {
   const select = document.getElementById('sensory-coffee-id');

@@ -112,7 +112,7 @@
   flex-shrink: 0;
 }
 
-.ai-chat-form input {
+.ai-chat-form textarea {
   flex: 1;
   background-color: var(--bg);
   border: 1px solid var(--border);
@@ -123,11 +123,11 @@
   font-size: 14px;
 }
 
-.ai-chat-form input::placeholder {
+.ai-chat-form textarea::placeholder {
   color: var(--text-secondary);
 }
 
-.ai-chat-form input:focus {
+.ai-chat-form textarea:focus {
   border-color: var(--accent);
 }
 
@@ -198,12 +198,12 @@
   color: var(--text) !important;
 }
 
-#view-ai .ai-chat-form input {
+#view-ai .ai-chat-form textarea {
   background-color: var(--bg) !important;
   border-color: var(--border) !important;
   color: var(--text) !important;
 }
 
-#view-ai .ai-chat-form input::placeholder {
+#view-ai .ai-chat-form textarea::placeholder {
   color: var(--text-secondary) !important;
 }

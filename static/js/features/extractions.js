@@ -85,7 +85,7 @@ function renderPairs() {
       : 'Nota ' + (b.score > a.score ? '+' : '') + (b.score - a.score).toFixed(1).replace('.', ',');
     const seconds = b.total_time - a.total_time;
     return `<article class="brew-pair"><div class="pair-columns">${column(a)}${column(b)}</div>
-      ${metrics(a,b)}\n      <p>${change} · Tempo ${seconds > 0 ? '+' : ''}${seconds} s</p>
+      ${metrics(a,b)}\n      <p class="moka-delta"><span class="moka moka-think" aria-hidden="true"></span>${change} · Tempo ${seconds > 0 ? '+' : ''}${seconds} s</p>
       <button class="btn btn-secondary" data-unpair="${safeId(a.id)}/${safeId(b.id)}">Remover comparação</button></article>`;
   }).join('') || emptyStateHTML({title:'Compare duas xícaras', copy:'No histórico, toque em Comparar em dois preparos. As repetições também aparecem aqui.'});
 }
@@ -99,7 +99,12 @@ async function fetchAndRenderExtractions(offset = 0, refresh = true) {
   if (!offset && refresh) loadHighlights();
   const previous = document.getElementById('more-extractions');
   if (previous) previous.disabled = true;
-  status.textContent = 'Carregando…';
+  if (mode === 'pairs') {
+    const thinking = document.createElement('span');
+    thinking.className = 'moka moka-think';
+    thinking.setAttribute('aria-hidden', 'true');
+    status.replaceChildren(thinking, 'Tô comparando o que mudou entre os preparos…');
+  } else status.textContent = 'Carregando…';
   if (!offset) timeline.replaceChildren();
   try {
     const url = mode === 'pairs' ? '/api/history/comparisons?offset=' + offset :
@@ -331,7 +336,10 @@ document.getElementById('view-extractions').addEventListener('click', async even
   try {
     if (data.recipe) {
       const result = await apiFetch('/api/recipes/' + data.recipe, {method:'PUT', body:{is_favorite:enabled}});
-      if (!result.offlineQueued && token === state.token) await loadHighlights();
+      if (!result.offlineQueued && token === state.token) {
+        if (enabled) showToast('Essa vale repetir. Receita salva nos favoritos!', 'moka-saved');
+        await loadHighlights();
+      }
     } else if (data.favorite) {
       await apiFetch('/api/history/favorites/' + data.favorite + '?enabled=' + enabled, {method:'PUT'});
       if (token !== state.token) return;

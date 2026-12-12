@@ -2,6 +2,7 @@ import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import {
   showToast,
+  isQueuedResponse,
   escapeHTML,
   safeNumber,
   safeId,
@@ -108,7 +109,12 @@ window.recipeActions = {
         method: 'PUT',
         body: { is_favorite: !status },
       });
-      if (!showMutationResult(result, 'Alteracao salva!')) return;
+      if (isQueuedResponse(result)) {
+        showMutationResult(result);
+        return;
+      }
+      if (status) showToast('Receita removida dos favoritos.');
+      else showToast('Essa vale repetir. Receita salva nos favoritos!', 'moka-saved');
       fetchAndRenderRecipes();
     } catch (e) {
       showToast(e.message, 'error');
