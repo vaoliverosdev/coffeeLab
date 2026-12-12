@@ -165,7 +165,9 @@ async function finalizeExtractionProcess() {
         notes: `Preparo guiado via método ${recipe.method}`,
       },
     });
+    if (recipe !== activeRecipeForExtraction) return;
     if (!isQueuedResponse(result)) {
+      if (result.stock_deducted) window.dispatchEvent(new Event('coffee:consumed'));
       showToast(
         result.stock_deducted
           ? `Preparo registrado. Baixa de ${result.stock_deducted} g confirmada.`
@@ -188,9 +190,15 @@ async function finalizeExtractionProcess() {
   }
 }
 
-document.getElementById('btn-close-guided')?.addEventListener('click', () => {
-  if (savingExtraction) return;
+function closeGuided() {
+  activeRecipeForExtraction = null;
+  preparationId = null;
   clearInterval(timerInterval);
   isTimerRunning = false;
   document.getElementById('guided-mode-modal').classList.add('hidden');
+}
+
+window.addEventListener('coffee:logout', closeGuided);
+document.getElementById('btn-close-guided')?.addEventListener('click', () => {
+  if (!savingExtraction) closeGuided();
 });

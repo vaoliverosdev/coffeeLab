@@ -37,6 +37,7 @@ function logout() {
   clearPhotos();
   window.dispatchEvent(new Event('coffee:logout'));
   state.extractions = [];
+  state.stockItems = [];
   const comparison = document.getElementById('tasting-comparison');
   comparison.hidden = true;
   comparison.textContent = '';

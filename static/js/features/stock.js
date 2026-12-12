@@ -27,6 +27,10 @@ async function fetchAndRenderStock() {
 
 const outlook = document.getElementById('stock-outlook');
 window.addEventListener('coffee:logout', () => {
+  for (const id of ['stock-history-modal', 'stock-refill-modal', 'stock-adjust-modal']) {
+    document.getElementById(id)?.classList.add('hidden');
+  }
+  document.getElementById('stock-history-list')?.replaceChildren();
   outlook?.replaceChildren();
   if (outlook) outlook.hidden = true;
   stockTableBody?.replaceChildren();

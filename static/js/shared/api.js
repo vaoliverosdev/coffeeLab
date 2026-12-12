@@ -14,6 +14,12 @@ async function apiFetch(endpoint, options = {}) {
   // Busca no state OU no localStorage correto.
   const token = state.token || localStorage.getItem('coffee_lab_token');
 
+  const checkSession = () => {
+    if (token !== (state.token || localStorage.getItem('coffee_lab_token'))) {
+      throw new Error('A conta mudou. Abra a tela novamente.');
+    }
+  };
+
   if (token) {
     options.headers.Authorization = `Bearer ${token}`;
   }
@@ -45,6 +51,7 @@ async function apiFetch(endpoint, options = {}) {
     if (cachedData !== null && cachedData !== undefined) {
       console.log('[Offline] Usando cache:', endpoint);
 
+      checkSession();
       return cachedData;
     }
 
@@ -55,6 +62,7 @@ async function apiFetch(endpoint, options = {}) {
 
   try {
     const response = await fetch(endpoint, options);
+    checkSession();
 
     /*
      * A única situação que invalida
@@ -86,6 +94,7 @@ async function apiFetch(endpoint, options = {}) {
     }
 
     const data = await response.json();
+    checkSession();
 
     /*
      * ==================================
@@ -94,10 +103,12 @@ async function apiFetch(endpoint, options = {}) {
      */
     if (isGet && options.cache !== 'no-store') {
       await saveOfflineCache(endpoint, data);
+      checkSession();
     }
 
     return data;
   } catch (error) {
+    checkSession();
     /*
      * Erro de sessão:
      * nunca tratar como offline.
@@ -137,11 +148,13 @@ async function apiFetch(endpoint, options = {}) {
           }
         }
 
+        const baseUpdatedAt = await getStockBaseUpdatedAt(endpoint);
+        checkSession();
         const queuedAction = await addToOfflineQueue({
           endpoint,
           method,
           body,
-          baseUpdatedAt: await getStockBaseUpdatedAt(endpoint),
+          baseUpdatedAt,
         });
 
         showToast(
@@ -167,6 +180,7 @@ async function apiFetch(endpoint, options = {}) {
         if (cachedData !== null && cachedData !== undefined) {
           console.log('[Offline] Usando cache após falha de rede:', endpoint);
 
+          checkSession();
           return cachedData;
         }
 

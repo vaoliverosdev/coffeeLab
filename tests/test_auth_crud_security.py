@@ -218,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.26" in sw
+    assert "coffee-lab-v18.27" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -703,3 +703,33 @@ def test_sensory_recommendations(monkeypatch):
         client.put(f"/api/stock/{stock}", headers=auth,
                    json={"current_quantity": 0, "min_quantity": 0})
         assert profile(auth)["recommended_coffee"] is None
+
+
+def test_diary_brew_rating_history_and_profile():
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        auth, _ = register_verify_login(client, "taster")
+        other, _ = register_verify_login(client, "separate")
+        data = dict(coffee_payload(), roast_level="Clara")
+        coffee = client.post("/api/coffees", headers=auth, json=data).json()["id"]
+        brew = dict(coffee_id=coffee, total_time=130)
+        ids = [client.post("/api/extractions", headers=auth, json=brew).json()["id"]
+               for _ in range(2)]
+        url = "/api/sensory-logs"
+        profile = "/api/sensory-explorer/profile"
+        payload = dict(extraction_id=ids[0], brew_rating=5)
+        assert client.post(url, headers=other, json=payload).status_code == 400
+        assert client.post(url, headers=auth, json={"brew_rating": 5}).status_code == 400
+        invalid = dict(payload, brew_rating=6)
+        assert client.post(url, headers=auth, json=invalid).status_code == 422
+        assert client.post(url, headers=auth, json=payload).json()["coffee_id"] == coffee
+        assert client.post(url, headers=auth, json={"extraction_id": ids[0]}).is_success
+        assert client.get(profile, headers=auth).json()["preferred_roast"] is None
+        assert client.post(url, headers=auth, json=dict(payload, extraction_id=ids[1])).is_success
+        result = client.get(profile, headers=auth).json()
+        assert result["preferred_roast"] == "Clara" and result["roast_samples"] == 2
+        rows = client.get("/api/history", headers=auth).json()["items"]
+        assert all(r["rating"] == 5 and r["score"] == 5 for r in rows)
+        assert client.post(url, headers=auth, json=dict(payload, brew_rating=1)).is_success
+        assert client.get(profile, headers=auth).json()["preferred_roast"] is None

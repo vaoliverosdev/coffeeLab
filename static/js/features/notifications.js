@@ -10,6 +10,12 @@ const NOTIFICATION_SENT_KEY = 'coffee_lab_notifications_sent';
 
 let latestNotifications = [];
 
+window.addEventListener('coffee:consumed', () => refreshNotifications({ notify: true }));
+window.addEventListener('coffee:logout', () => {
+  latestNotifications = [];
+  renderNotifications();
+});
+
 function getNotificationSettings() {
   const defaults = {
     coffeeTimeEnabled: true,
@@ -127,6 +133,7 @@ function renderNotifications() {
 }
 
 async function showNativeNotification(item) {
+  const token = state.token;
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const sent = getStoredIdList(NOTIFICATION_SENT_KEY);
   if (sent.includes(item.id)) return;
@@ -140,6 +147,7 @@ async function showNativeNotification(item) {
   try {
     if ('serviceWorker' in navigator) {
       const registration = await navigator.serviceWorker.ready;
+      if (token !== state.token) return;
       await registration.showNotification(item.title, options);
     } else {
       new Notification(item.title, options);
@@ -174,6 +182,7 @@ async function refreshNotifications({ notify = false } = {}) {
   if (notify) {
     const dismissed = new Set(getStoredIdList(NOTIFICATION_DISMISSED_KEY));
     for (const item of items) {
+      if (token !== state.token) return;
       if (!dismissed.has(item.id) && isNotificationAllowedBySettings(item, settings)) {
         await showNativeNotification(item);
       }

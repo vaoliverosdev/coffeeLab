@@ -14,6 +14,8 @@ const useProfile = document.getElementById('ai-use-profile');
 document.getElementById('ask-profile').addEventListener('click', () => {
   if (aiSending || chatInput.value.trim()) return;
   chatInput.value = 'Qual receita combina com meu perfil?';
+  currentAiSessionId = null;
+  chatMessagesContainer.replaceChildren();
   useProfile.checked = true;
 });
 
@@ -190,7 +192,9 @@ async function loadAiSessions(autoSelect = false) {
   }
 
   try {
+    const token = state.token;
     const sessions = await apiFetch('/api/ai/sessions');
+    if (state.token !== token) return;
     sessionsListContainer.innerHTML = '';
 
     if (sessions.length === 0) return;
@@ -296,7 +300,7 @@ async function loadAiSessions(autoSelect = false) {
       sessionsListContainer.appendChild(item);
     });
 
-    if (autoSelect && !currentAiSessionId && sessions.length > 0) {
+    if (autoSelect && !chatInput.value.trim() && !currentAiSessionId && sessions.length > 0) {
       selectAiSession(sessions[0].id);
     }
   } catch (err) {
@@ -307,6 +311,7 @@ async function loadAiSessions(autoSelect = false) {
 async function selectAiSession(sessionId) {
   if (aiSending) return;
   aiFeedback.textContent = '';
+  const token = state.token;
   currentAiSessionId = sessionId;
   if (chatMessagesContainer) chatMessagesContainer.innerHTML = '';
   if (isAiMobileLayout()) aiChatWrapper?.classList.remove('ai-sidebar-open');
@@ -318,10 +323,12 @@ async function selectAiSession(sessionId) {
 
   try {
     const messages = await apiFetch(`/api/ai/sessions/${sessionId}/messages`);
+    if (token !== state.token || currentAiSessionId !== sessionId) return;
     messages.forEach((msg) => {
       appendChatMessage(msg.role, msg.content);
     });
   } catch (err) {
+    if (token !== state.token || currentAiSessionId !== sessionId) return;
     console.error('Erro ao carregar mensagens da sessão:', err);
     appendChatMessage('assistant', 'Barista IA indisponível offline.');
   }

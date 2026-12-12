@@ -437,7 +437,7 @@ Em Extrações, use **Repetir preparo** quando o café e a receita ainda existir
 
 Abrir ou cancelar a prévia não altera o estoque. A confirmação revalida a origem, a dose e o saldo no servidor. Cada novo preparo tem uma chave própria para permitir reenvios sem baixa duplicada.
 
-Use **Avaliar** no histórico para vincular uma degustação à extração. Após uma repetição confirmada, a comparação na mesma sessão usa a última avaliação vinculada à origem e a média dos cinco atributos de 1 a 10. O Diário guarda as avaliações. As novas repetições ficam vinculadas em **Extrações → Comparações**, mesmo depois de recarregar a página.
+Use **Avaliar** no histórico para vincular uma degustação à extração. As estrelas opcionais (1 a 5) representam quanto você gostou do preparo. Uma nova escolha atualiza as estrelas do mesmo preparo. Deixar a opção inicial preserva a avaliação anterior. As cinco medidas sensoriais (1 a 10) continuam independentes. Após uma repetição confirmada, a comparação na mesma sessão usa a última avaliação vinculada à origem e a média dos cinco atributos de 1 a 10. O Diário guarda as avaliações. As novas repetições ficam vinculadas em **Extrações → Comparações**, mesmo depois de recarregar a página.
 
 ## Favoritos inteligentes e histórico
 

@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.26">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.26">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.26">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.26">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.26">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.26">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.27">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.27">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.27">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.27">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.27">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.27">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -1175,6 +1175,18 @@
                 <option value="">Carregando cafés...</option>
                 </select>
             </label>
+            <div id="brew-rating-field" hidden>
+                <label for="brew-rating">Quanto você gostou deste preparo?</label>
+                <select id="brew-rating" class="input-field">
+                    <option value="">Manter avaliação atual</option>
+                    <option value="1">★ · 1 de 5</option>
+                    <option value="2">★★ · 2 de 5</option>
+                    <option value="3">★★★ · 3 de 5</option>
+                    <option value="4">★★★★ · 4 de 5</option>
+                    <option value="5">★★★★★ · 5 de 5</option>
+                </select>
+                <small>Opcional. As estrelas ajudam a identificar as torras que você prefere.</small>
+            </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <label>Aroma (1-10): <input type="number" id="sensory-aroma" min="1" max="10" value="7" class="input-field" required></label>
                 <label>Acidez (1-10): <input type="number" id="sensory-acidity" min="1" max="10" value="7" class="input-field" required></label>
@@ -1254,6 +1266,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script type="module" src="/static/js/app.js?v=18.26"></script>
+    <script type="module" src="/static/js/app.js?v=18.27"></script>
 </body>
 </html>

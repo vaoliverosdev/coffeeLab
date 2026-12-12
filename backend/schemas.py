@@ -300,6 +300,7 @@ class ExtractionResponse(BaseModel):
 
 
 class SensoryLogCreate(BaseModel):
+    brew_rating: int | None = Field(None, ge=1, le=5, strict=True)
     coffee_id: Optional[int] = None
     extraction_id: Optional[int] = None
     aroma_score: int = Field(5, ge=1, le=10)

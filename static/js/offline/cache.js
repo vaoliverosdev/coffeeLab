@@ -94,7 +94,9 @@ function openOfflineDB() {
 }
 
 async function saveOfflineCache(endpoint, data) {
+  const owner = getCurrentUserCacheKey();
   try {
+    const cacheKey = getOfflineCacheKey(endpoint);
     const db = await openOfflineDB();
 
     return new Promise((resolve, reject) => {
@@ -102,12 +104,11 @@ async function saveOfflineCache(endpoint, data) {
 
       const store = transaction.objectStore(OFFLINE_STORE);
 
-      const cacheKey = getOfflineCacheKey(endpoint);
 
       store.put({
         key: cacheKey,
         endpoint,
-        owner: getCurrentUserCacheKey(),
+        owner,
         data,
         updatedAt: new Date().toISOString(),
       });
@@ -131,6 +132,7 @@ async function saveOfflineCache(endpoint, data) {
 
 async function getOfflineCache(endpoint) {
   try {
+    const cacheKey = getOfflineCacheKey(endpoint);
     const db = await openOfflineDB();
 
     return new Promise((resolve, reject) => {
@@ -138,7 +140,6 @@ async function getOfflineCache(endpoint) {
 
       const store = transaction.objectStore(OFFLINE_STORE);
 
-      const cacheKey = getOfflineCacheKey(endpoint);
       const request = store.get(cacheKey);
 
       request.onsuccess = () => {

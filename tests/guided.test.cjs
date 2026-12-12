@@ -9,7 +9,7 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     const messages = [];
     const controls = {};
     const context = vm.createContext({
-        window: {}, Date: {now: () => now},
+        window: {addEventListener(name, fn) { this[name] = fn; }}, Date: {now: () => now},
         document: {
             addEventListener() {},
             getElementById: id => controls[id] ??= {classList: {add() {this.hidden = true}, remove() {this.hidden = false}}, addEventListener(name, fn) {this[name] = fn}}
@@ -53,5 +53,9 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(calls, 1);
     assert.deepEqual(messages, []);
+    assert.equal(controls['guided-mode-modal'].classList.hidden, true);
+    context.window.recipeActions.startExtraction(1);
+    click('playpause');
+    context.window['coffee:logout']();
     assert.equal(controls['guided-mode-modal'].classList.hidden, true);
 });

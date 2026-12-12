@@ -152,12 +152,22 @@ async function populateSensoryCoffeeDropdown() {
 }
 
 let tasting = null;
-window.addEventListener('coffee:logout', () => { tasting = null; });
+const rating = document.getElementById('brew-rating');
+const ratingField = document.getElementById('brew-rating-field');
+window.addEventListener('coffee:logout', () => {
+  tasting = null;
+  state.sensoryLogs = [];
+  document.getElementById('sensory-form').reset();
+  document.getElementById('sensory-coffee-id').replaceChildren();
+  document.getElementById('sensory-modal').style.display = 'none';
+});
 window.addEventListener('coffee:taste', ({ detail }) => {
   tasting = detail;
   const { row } = detail;
   const select = document.getElementById('sensory-coffee-id');
   document.getElementById('sensory-form').reset();
+  ratingField.hidden = false;
+  rating.options[0].textContent = row.rating ? 'Manter ' + row.rating + '/5' : 'Sem estrelas';
   select.replaceChildren(new Option(row.coffee.name, row.coffee.id, true, true));
   select.disabled = true;
   const modal = document.getElementById('sensory-modal');
@@ -166,6 +176,8 @@ window.addEventListener('coffee:taste', ({ detail }) => {
 });
 
 function openSensoryModal() {
+  if (tasting) document.getElementById('sensory-form').reset();
+  ratingField.hidden = true;
   const modal = document.getElementById('sensory-modal');
   if (modal) {
     modal.classList.remove('hidden');
@@ -192,6 +204,7 @@ document.getElementById('sensory-form')?.addEventListener('submit', withSubmissi
     const linked = tasting;
     const body = {
       extraction_id: linked?.row.id ?? null,
+      brew_rating: linked && rating.value ? Number(rating.value) : null,
       coffee_id: parseInt(coffeeIdVal),
       aroma_score: parseInt(document.getElementById('sensory-aroma').value) || 0,
       acidity_score: parseInt(document.getElementById('sensory-acidity').value) || 0,

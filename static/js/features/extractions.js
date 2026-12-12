@@ -194,7 +194,7 @@ function renderExtractionsTimeline() {
                     : ''
                 }
                 <div class="brew-meta">
-                  <strong>${scoreLabel(ext.score)}</strong>
+                  <strong>${scoreLabel(ext.score)}${ext.rating ? ' · ★ ' + Number(ext.rating) + '/5' : ''}</strong>
                   <span>${escapeHTML(ext.recipe?.method || 'Manual')} · #${id}</span>
                   <button type="button" class="btn btn-secondary" data-favorite="${id}" aria-pressed="${ext.favorite}">
                     <svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg>${ext.favorite ? 'Favorito' : 'Favoritar'}

@@ -44,6 +44,9 @@ async def create_sensory_log(
         )
         if not coffee:
             raise HTTPException(status_code=400, detail="O café selecionado é inválido.")
+    coffee_id = payload.coffee_id
+    if payload.brew_rating is not None and payload.extraction_id is None:
+        raise HTTPException(400, "Selecione um preparo para dar estrelas.")
     if payload.extraction_id is not None:
         extraction = (
             db.query(Extraction)
@@ -54,9 +57,12 @@ async def create_sensory_log(
             raise HTTPException(status_code=400, detail="A extração selecionada é inválida.")
         if payload.coffee_id is not None and payload.coffee_id != extraction.coffee_id:
             raise HTTPException(400, "O café não corresponde à extração.")
+        coffee_id = extraction.coffee_id
+        if payload.brew_rating is not None:
+            extraction.rating = payload.brew_rating
     log = SensoryLog(
         user_id=u.id,
-        coffee_id=payload.coffee_id,
+        coffee_id=coffee_id,
         extraction_id=payload.extraction_id,
         aroma_score=payload.aroma_score,
         acidity_score=payload.acidity_score,
