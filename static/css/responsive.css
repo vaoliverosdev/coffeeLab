@@ -807,7 +807,8 @@ html.coffee-lab-mobile #app.mobile-sidebar-open #menu-shade {
   z-index: 1700;
   background: rgb(14 9 6 / 62%);
 }
-.brand-bean { border-radius: 28%; object-fit: cover; }
+.brand { display: flex; align-items: center; gap: 6px; }
+.brand-bean { vertical-align: middle; border-radius: 28%; object-fit: cover; }
 .auth-card .brand-bean { width: 58px; height: 58px; }
 html.coffee-lab-mobile :is(.btn, .nav-link, .modal-close, .app-menu-toggle) { min-height: 44px; }
 html.coffee-lab-mobile :is(.modal-close, .app-menu-toggle) { min-width: 44px; }
