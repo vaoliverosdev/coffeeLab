@@ -205,7 +205,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
 
     assert '"display": "standalone"' in manifest
     assert '"purpose": "any maskable"' in manifest
-    assert "coffee-lab-v18.9" in sw
+    assert "coffee-lab-v18.10" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -248,6 +248,7 @@ def test_extraction_stock_transaction():
         assert client.get(url).json() == []
         assert client.put(path, json={"current_quantity": None}).status_code == 422
         assert client.put(path, json={"current_quantity": 15}).is_success
+        version = next(s["updated_at"] for s in client.get("/api/stock").json() if s["coffee_id"] == b)
         first = client.post(url, json=data)
         assert first.status_code == 200
         assert first.json()["stock_deducted"] == 15
@@ -255,6 +256,8 @@ def test_extraction_stock_transaction():
         assert client.post(url, json={**data, "total_time": 61}).status_code == 409
         assert len(client.get(url).json()) == 1
         assert all(s["current_quantity"] == 0 for s in client.get("/api/stock").json())
+        stale = client.put(path, json={"expected_updated_at": version, "current_quantity": 99})
+        assert stale.status_code == 409
         history = client.get(path + "/movements").json()
         assert [m["quantity_changed"] for m in history if m["action_type"] == "consumo"] == [-15]
         assert client.post(url, json={"total_time": 30}).json()["stock_deducted"] == 0

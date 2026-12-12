@@ -1359,6 +1359,7 @@ async function apiFetch(
     }
 
     async function checkAuthUI() {
+        updateConnectionStatus();
         const authScreen = document.getElementById("auth-screen");
         const appScreen = document.getElementById("app");
 
@@ -1872,6 +1873,8 @@ async function apiFetch(
             document.getElementById('stock-refill-modal').classList.remove('hidden');
             },
             openAdjust: (id, curr, min) => {
+            const item = state.stockItems.find(row => String(row.id) === String(id));
+            document.getElementById('stock-adjust-form').dataset.version = item?.updated_at || '';
             document.getElementById('adjust-stock-id').value = id;
             document.getElementById('adjust-qty-input').value = curr;
             document.getElementById('adjust-min-input').value = min;
@@ -1880,8 +1883,8 @@ async function apiFetch(
             openPackage: async (id) => {
             if (!confirm("Confirmar abertura do pacote?")) return;
             try {
-                await apiFetch(`/api/stock/${id}`, { method: 'PUT', body: { is_opened: true } });
-                showToast("Pacote aberto para consumo.");
+                const result = await apiFetch(`/api/stock/${id}`, { method: 'PUT', body: { is_opened: true } });
+                if (!isQueuedResponse(result)) showToast("Pacote aberto para consumo.");
                 fetchAndRenderStock();
             } catch (err) {
                 showToast(err.message, 'error');
@@ -1927,9 +1930,8 @@ async function apiFetch(
             const qty = document.getElementById('refill-qty-input').value;
             const notes = document.getElementById('refill-notes-input').value;
             try {
-            await
-    apiFetch(`/api/stock/${id}/refill?quantity_added=${qty}&notes=${encodeURIComponent(notes)}`, { method: 'POST' });
-            showToast('Estoque reabastecido!');
+            const result = await apiFetch(`/api/stock/${id}/refill?quantity_added=${qty}&notes=${encodeURIComponent(notes)}`, { method: 'POST' });
+            if (!isQueuedResponse(result)) showToast('Estoque reabastecido!');
             document.getElementById('stock-refill-modal').classList.add('hidden');
             fetchAndRenderStock();
             } catch (err) {
@@ -1958,9 +1960,12 @@ async function apiFetch(
             const qty = document.getElementById('adjust-qty-input').value;
             const min = document.getElementById('adjust-min-input').value;
             try {
-            await apiFetch(`/api/stock/${id}`, { method: 'PUT', body: { current_quantity:
+            const version = e.currentTarget.dataset.version;
+            if (!version) throw new Error('Atualize o estoque antes de ajustar o saldo.');
+            const result = await apiFetch(`/api/stock/${id}`, { method: 'PUT', body: {
+                expected_updated_at: version, current_quantity:
     parseFloat(qty), min_quantity: parseFloat(min) } });
-            showToast('Níveis atualizados!');
+            if (!isQueuedResponse(result)) showToast('Níveis atualizados!');
             document.getElementById('stock-adjust-modal').classList.add('hidden');
             fetchAndRenderStock();
             } catch (err) {
@@ -4047,6 +4052,7 @@ window.editBeverage = async (id) => {
 
             window.addEventListener("load", async () => {
                 try {
+                    let controlled = Boolean(navigator.serviceWorker.controller);
                     const registration =
                         await navigator.serviceWorker.register(
                             "/sw.js",
@@ -4076,6 +4082,11 @@ window.editBeverage = async (id) => {
 
                     let refreshing = false;
                     navigator.serviceWorker.addEventListener("controllerchange", () => {
+                        // First install claims this page while the user may already be typing.
+                        if (!controlled) {
+                            controlled = true;
+                            return;
+                        }
                         if (refreshing) return;
                         refreshing = true;
                         window.location.reload();
@@ -4162,59 +4173,45 @@ window.editBeverage = async (id) => {
         setupPWAInstall();
 
     function updateConnectionStatus() {
-        const indicator =
-            document.getElementById(
-                "offline-indicator"
-            );
-
-        const text =
-            document.getElementById(
-                "offline-indicator-text"
-            );
-
-        if (!indicator || !text) {
-            return;
-        }
-
-        const queue =
-            getOfflineQueue();
-
-        if (!navigator.onLine) {
-
-            if (queue.length > 0) {
-                text.textContent =
-                    `Você está offline. ${queue.length} ação(ões) aguardando sincronização.`;
-            } else {
-                text.textContent =
-                    "Você está offline. Os dados serão sincronizados quando a conexão voltar.";
-            }
-
-            indicator.classList.remove(
-                "hidden"
-            );
-
-            return;
-        }
-
-        if (queue.length > 0) {
-            text.textContent =
-                `Conexão restaurada. ${queue.length} ação(ões) aguardando sincronização.`;
-
-            indicator.classList.remove(
-                "hidden"
-            );
-
-            return;
-        }
-
-        indicator.classList.add(
-            "hidden"
-        );
+        const queue = getOfflineQueue();
+        const conflict = queue.some(action => action.stockConflict);
+        const failed = queue.filter(action => action.failedPermanently).length;
+        const pending = queue.length - failed;
+        const messages = [];
+        if (!navigator.onLine) messages.push('Sem conexão.');
+        if (conflict) messages.push('O saldo mudou. Revise o ajuste.');
+        if (failed && !conflict) messages.push(`Falhas de sincronização: ${failed}.`);
+        if (pending) messages.push(`Pendentes: ${pending}.`);
+        document.getElementById('offline-indicator-text').textContent = messages.join(' ');
+        document.getElementById('review-adjustment')?.classList.toggle('hidden', !conflict);
+        document.getElementById('offline-indicator').classList.toggle('hidden', !messages.length);
     }
 
+    document.getElementById('review-adjustment')?.addEventListener('click', async () => {
+        if (!navigator.onLine || isSyncingOfflineQueue) {
+            return showToast('Aguarde a conexão e o fim da sincronização.', 'info');
+        }
+        const key = getOfflineQueueKey();
+        const action = getOfflineQueue().find(row => row.stockConflict);
+        if (!action) return;
+        try {
+            const items = await apiFetch('/api/stock');
+            if (key !== getOfflineQueueKey() || isSyncingOfflineQueue) return;
+            const item = items.find(row => `/api/stock/${row.id}` === action.endpoint);
+            const current = item ? `${item.coffee.name}: ${item.current_quantity} g` : 'Registro indisponível';
+            const question = `${current}\nAjuste pendente: ${action.body.current_quantity} g.\n\nDescartar o ajuste pendente e manter o saldo do servidor? Para alterar o saldo, use Ajustar novamente.`;
+            if (!confirm(question)) return;
+            saveOfflineQueue(getOfflineQueue().filter(row => row.id !== action.id));
+            if (location.hash === '#/stock') fetchAndRenderStock();
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    });
+
     window.addEventListener('online', async () => {
+    updateConnectionStatus();
     if (typeof showToast === 'function') {
-        showToast("Conexão reestabelecida! Sincronizando dados...", "info");
+        showToast("Conexão restabelecida! Sincronizando dados...", "info");
     }
 
     // 1. Processa fila de requisições pendentes gravadas offline
@@ -4375,105 +4372,9 @@ window.editBeverage = async (id) => {
     // ==========================================
     // 1. SINCRONIZAÇÃO DA FILA OFFLINE
     // ==========================================
-    async function processOfflineQueueLegacy() {
-    let queue = [];
-    try {
-        queue = JSON.parse(localStorage.getItem('coffee_lab_offline_queue') || '[]');
-    } catch (e) {
-        console.warn("Não foi possível acessar o storage para sincronização offline:", e);
-        return;
-    }
-
-    if (queue.length === 0) return;
-
-    console.log(`[Offline] Sincronizando ${queue.length} ação(ões).`);
-    const remainingActions = [];
-
-    for (const action of queue) {
-        try {
-        console.log("[Offline] Enviando:", action);
-
-        const headers = action.headers || {};
-        if (state.token && !headers.Authorization) {
-            headers.Authorization = `Bearer ${state.token}`;
-        }
-        if (action.body !== null && action.body !== undefined && !headers["Content-Type"]) {
-            headers["Content-Type"] = "application/json";
-        }
-
-        const endpoint = action.endpoint || action.url;
-        const response = await fetch(endpoint, {
-            method: action.method,
-            headers,
-            body: action.body !== null && action.body !== undefined ? JSON.stringify(action.body) : undefined
-        });
-
-        if (response.ok) {
-            console.log("[Offline] Sincronizado com sucesso:", endpoint);
-            continue;
-        }
-
-        // Erros temporários de servidor: mantêm o item na fila para tentar na próxima
-        if (response.status === 408 || response.status === 429 || response.status >= 500) {
-            remainingActions.push(action);
-            continue;
-        }
-
-        // Erros permanentes (ex: 400 Bad Request, 404, 403)
-        console.error("[Offline] Ação rejeitada pelo servidor:", response.status, action);
-        if (typeof showToast === 'function') {
-            showToast("Uma ação offline não pôde ser sincronizada.", "error");
-        }
-
-        } catch (error) {
-        console.error("[Offline] Erro de rede durante a sincronização:", error);
-        remainingActions.push(action);
-        }
-    }
-
-    // Atualiza a fila no localStorage apenas com os itens restantes
-    try {
-        localStorage.setItem('coffee_lab_offline_queue', JSON.stringify(remainingActions));
-        if (remainingActions.length === 0 && typeof showToast === 'function') {
-        showToast("Dados offline sincronizados com sucesso!", "success");
-        }
-    } catch (e) {
-        console.error("Erro ao salvar fila atualizada no localStorage:", e);
-    }
-
-    if (typeof updateConnectionStatus === 'function') {
-        updateConnectionStatus();
-    }
-    }
-
-        // --- EVENTOS DE NAVEGAÇÃO E ENCERRAMENTO ---
-    async function hasStockConflict(action, headers) {
-        if (
-            !action.baseUpdatedAt ||
-            action.method !== "PUT" ||
-            !String(action.endpoint || "").startsWith("/api/stock/")
-        ) {
-            return false;
-        }
-
-        const stockId = String(action.endpoint).match(/^\/api\/stock\/(\d+)/)?.[1];
-        if (!stockId) return false;
-
-        const response = await fetch("/api/stock", { headers });
-        if (!response.ok) return false;
-
-        const stock = await response.json();
-        const current = Array.isArray(stock)
-            ? stock.find(item => String(item.id) === stockId)
-            : null;
-
-        if (!current?.updated_at) return false;
-
-        return new Date(current.updated_at).getTime() > new Date(action.baseUpdatedAt).getTime();
-    }
-
     async function processOfflineQueue() {
-        if (isSyncingOfflineQueue || !navigator.onLine) return;
+        if (isSyncingOfflineQueue || !navigator.onLine || !state.token) return;
+        updateConnectionStatus();
 
         isSyncingOfflineQueue = true;
 
@@ -4508,17 +4409,15 @@ window.editBeverage = async (id) => {
                         headers["Content-Type"] = "application/json";
                     }
 
-                    if (await hasStockConflict(action, headers)) {
-                        remainingActions.push({
-                            ...action,
-                            failedPermanently: true,
-                            lastError: "Conflito de estoque: o registro mudou em outro dispositivo antes da sincronizacao."
-                        });
-                        showToast(
-                            "Conflito de estoque detectado. A acao offline foi mantida na fila para revisao.",
-                            "error"
-                        );
-                        continue;
+                    const adjustment = action.method === 'PUT' &&
+                        /^\/api\/stock\/\d+$/.test(endpoint) && action.body?.current_quantity != null;
+                    if (adjustment) {
+                        const version = action.body.expected_updated_at || action.baseUpdatedAt;
+                        if (!version) {
+                            remainingActions.push({...action, failedPermanently: true, stockConflict: true});
+                            continue;
+                        }
+                        action.body.expected_updated_at = version;
                     }
 
                     const response = await fetch(endpoint, {
@@ -4533,6 +4432,16 @@ window.editBeverage = async (id) => {
                         continue;
                     }
 
+                    if (adjustment && response.status === 409) {
+                        remainingActions.push({...action, failedPermanently: true, stockConflict: true});
+                        continue;
+                    }
+
+                    if (response.status === 401) {
+                        remainingActions.push(...queue.slice(queue.indexOf(action)));
+                        showToast("Entre novamente para concluir a sincronização.", "info");
+                        break;
+                    }
                     if (response.status === 408 || response.status === 429 || response.status >= 500) {
                         remainingActions.push(action);
                         continue;

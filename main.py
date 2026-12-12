@@ -603,12 +603,17 @@ async def list_stock(authorization: Annotated[str | None, Depends(get_token_from
 @app.put("/api/stock/{stock_id}", response_model=StockResponse)
 async def modify_stock_entry(stock_id: int, data_in: StockUpdate, authorization: Annotated[str | None, Depends(get_token_from_header)] = None, db: Session = Depends(get_db)):
     u = await get_current_user(db, token=authorization)
-    stk = db.query(Stock).join(Coffee).filter(Stock.id == stock_id, Coffee.user_id == u.id).first()
-    if not stk: raise HTTPException(status_code=404, detail="Registro de estoque inexistente.")
-    
+    stk = (db.query(Stock).join(Coffee)
+           .filter(Stock.id == stock_id, Coffee.user_id == u.id)
+           .with_for_update(of=Stock).first())
+    if not stk:
+        raise HTTPException(404, "Registro de estoque inexistente.")
+    if data_in.expected_updated_at is not None and data_in.expected_updated_at != stk.updated_at:
+        raise HTTPException(409, "O estoque mudou. Atualize o saldo antes de refazer o ajuste.")
+
     old_qty = stk.current_quantity
-    payload = data_in.model_dump(exclude_unset=True)
-    
+    payload = data_in.model_dump(exclude_unset=True, exclude={"expected_updated_at"})
+
     if "current_quantity" in payload and payload["current_quantity"] != old_qty:
         diff = payload["current_quantity"] - old_qty
         db.add(StockMovement(stock_id=stk.id, quantity_changed=diff, action_type="ajuste", notes="Ajuste manual de inventário"))

@@ -285,6 +285,7 @@ class CoffeeResponse(BaseModel):
     id: int; user_id: int; name: str; roastery: str; origin: str; region: Optional[str]; variety: Optional[str]; process: Optional[str]; altitude: Optional[str]; roast_level: Optional[str]; roast_date: Optional[date]; sensory_notes: Optional[str]; sca_score: Optional[float]; photo_url: Optional[str]; is_favorite: bool
 
 class StockUpdate(BaseModel):
+    expected_updated_at: Optional[datetime] = None
     current_quantity: Optional[float] = Field(None, ge=0, le=100000)
     min_quantity: Optional[float] = Field(None, ge=0, le=100000)
     is_opened: Optional[bool] = None

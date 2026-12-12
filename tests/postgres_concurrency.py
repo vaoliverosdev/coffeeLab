@@ -1,0 +1,73 @@
+"""Run with python -m pytest tests/postgres_concurrency.py against a test PostgreSQL DATABASE_URL."""
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.schema import CreateSchema, DropSchema
+
+import main
+from core import (Base, Coffee, Extraction, ExtractionCreate, Recipe, Stock,
+                  StockMovement, StockUpdate, User, create_access_token, engine)
+
+
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="Requires PostgreSQL")
+def test_parallel_preparations():
+    schema = "test_coffee_" + uuid4().hex
+    with engine.begin() as conn:
+        conn.execute(CreateSchema(schema))
+    try:
+        isolated = engine.execution_options(schema_translate_map={None: schema})
+        Base.metadata.create_all(isolated)
+        sessions = sessionmaker(isolated)
+        email = "lab@example.com"
+        token = create_access_token({"sub": email})
+        with sessions.begin() as db:
+            db.add(User(id=1, email=email, name="Lab", hashed_password="unused", email_verified=True))
+            db.flush()
+            db.add(Coffee(id=1, user_id=1, name="A", origin="BR", roastery="Lab"))
+            db.flush()
+            db.add(Recipe(id=1, user_id=1, coffee_id=1, name="Dose", method="V60",
+                          coffee_weight=18, water_weight=300))
+            stock = Stock(id=1, coffee_id=1, current_quantity=72)
+            db.add(stock)
+            db.flush()
+            version = stock.updated_at
+
+        def parallel(keys):
+            barrier = Barrier(len(keys), timeout=15)
+
+            def prepare(key):
+                with sessions() as db:
+                    data = ExtractionCreate(recipe_id=1, operation_id=key, total_time=60)
+                    barrier.wait()
+                    try:
+                        return asyncio.run(main.record_extraction(data, token, db)).id
+                    except HTTPException as err:
+                        assert err.status_code == 409
+                        return None
+
+            with ThreadPoolExecutor(len(keys)) as pool:
+                return list(pool.map(prepare, keys))
+
+        repeated = parallel([uuid4()] * 3)
+        assert repeated[0] and len(set(repeated)) == 1
+        with sessions() as db:
+            assert db.get(Stock, 1).current_quantity == 54
+            with pytest.raises(HTTPException) as exc:
+                asyncio.run(main.modify_stock_entry(
+                    1, StockUpdate(current_quantity=90, expected_updated_at=version), token, db))
+            assert exc.value.status_code == 409
+        results = parallel([uuid4() for _ in range(5)])
+        assert results.count(None) == 2
+        with sessions() as db:
+            assert db.get(Stock, 1).current_quantity == 0
+            assert db.query(Extraction).count() == 4
+            assert db.query(StockMovement).count() == 4
+            assert sum(m.quantity_changed for m in db.query(StockMovement)) == -72
+    finally:
+        with engine.begin() as conn:
+            conn.execute(DropSchema(schema, cascade=True))
