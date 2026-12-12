@@ -1,3 +1,4 @@
+from uuid import UUID
 from functools import lru_cache
 from datetime import datetime, timedelta, timezone, date
 from typing import Optional, List, Any
@@ -287,6 +288,15 @@ class StockUpdate(BaseModel):
     current_quantity: Optional[float] = Field(None, ge=0, le=100000)
     min_quantity: Optional[float] = Field(None, ge=0, le=100000)
     is_opened: Optional[bool] = None
+
+    @field_validator("current_quantity", "min_quantity", "is_opened")
+    @classmethod
+    def reject_explicit_null(cls, value):
+        if value is None:
+            raise ValueError("Informe um valor ou omita o campo.")
+        return value
+
+
 class StockResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -386,7 +396,18 @@ class Extraction(Base):
     recipe: Mapped[Optional["Recipe"]] = relationship("Recipe")
 
 # --- SCHEMAS PYDANTIC - EXTRAÇÃO
+class ExtractionReceipt(Base):
+    __tablename__ = "extraction_receipts"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    operation_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    extraction_id: Mapped[int] = mapped_column(ForeignKey("extractions.id", ondelete="CASCADE"))
+    deducted: Mapped[float] = mapped_column(Float)
+
+
 class ExtractionCreate(BaseModel):
+    operation_id: Optional[UUID] = None
     recipe_id: Optional[int] = None
     coffee_id: Optional[int] = None
     total_time: int = Field(..., gt=0, le=7200)
@@ -505,3 +526,7 @@ class BeverageResponse(BeverageCreate):
 
     id: int
     user_id: int
+
+
+class ExtractionResult(ExtractionResponse):
+    stock_deducted: float

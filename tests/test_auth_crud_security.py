@@ -205,7 +205,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
 
     assert '"display": "standalone"' in manifest
     assert '"purpose": "any maskable"' in manifest
-    assert "coffee-lab-v18.8" in sw
+    assert "coffee-lab-v18.9" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -228,3 +228,33 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
     finally:
         monkeypatch.setenv("APP_ENV", "development")
         get_settings.cache_clear()
+
+
+def test_extraction_stock_transaction():
+    from uuid import uuid4
+    AUTH_RATE_LIMIT.clear()
+    with TestClient(app) as client:
+        headers, _ = register_verify_login(client, "dose")
+        client.headers.update(headers)
+        a, b = [client.post("/api/coffees", json=coffee_payload(name)).json()["id"]
+                for name in ("Bourbon", "Geisha")]
+        stocks = {s["coffee_id"]: s["id"] for s in client.get("/api/stock").json()}
+        path = f"/api/stock/{stocks[b]}"
+        recipe = client.post("/api/recipes", json=recipe_payload(a)).json()
+        data = dict(recipe_id=recipe["id"], coffee_id=b, total_time=60, operation_id=str(uuid4()))
+        url = "/api/extractions"
+        assert client.put(path, json={"current_quantity": 5}).is_success
+        assert client.post(url, json=data).status_code == 409
+        assert client.get(url).json() == []
+        assert client.put(path, json={"current_quantity": None}).status_code == 422
+        assert client.put(path, json={"current_quantity": 15}).is_success
+        first = client.post(url, json=data)
+        assert first.status_code == 200
+        assert first.json()["stock_deducted"] == 15
+        assert client.post(url, json=data).json()["id"] == first.json()["id"]
+        assert client.post(url, json={**data, "total_time": 61}).status_code == 409
+        assert len(client.get(url).json()) == 1
+        assert all(s["current_quantity"] == 0 for s in client.get("/api/stock").json())
+        history = client.get(path + "/movements").json()
+        assert [m["quantity_changed"] for m in history if m["action_type"] == "consumo"] == [-15]
+        assert client.post(url, json={"total_time": 30}).json()["stock_deducted"] == 0

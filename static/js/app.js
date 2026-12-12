@@ -1290,7 +1290,9 @@ async function apiFetch(
                 });
 
                 showToast(
-                    "Sem conexão. A ação foi salva e será sincronizada depois."
+                    endpoint === '/api/extractions'
+                        ? "Preparo salvo neste aparelho. Sincronização pendente."
+                        : "Sem conexão. A ação foi salva e será sincronizada depois."
                 );
 
                 return {
@@ -2837,6 +2839,10 @@ async function apiFetch(
 
         // --- FASE 7: EXECUÇÃO DA RECEITA ---
         let timerInterval = null;
+        let accumulatedMs = 0;
+        let startedAt = 0;
+        let savingExtraction = false;
+        let preparationId = null;
         let secondsElapsed = 0;
         let currentStepIndex = 0;
         let activeRecipeForExtraction = null;
@@ -2846,6 +2852,10 @@ async function apiFetch(
         window.recipeActions.startExtraction = (id) => {
             const r = state.recipes.find(item => item.id === id);
             if (!r) return;
+            if (savingExtraction) return;
+            clearInterval(timerInterval);
+            preparationId = null;
+            accumulatedMs = 0;
             activeRecipeForExtraction = r;
             secondsElapsed = 0;
             currentStepIndex = 0;
@@ -2875,23 +2885,31 @@ async function apiFetch(
             }
         }
 
-        function toggleGuidedTimer() {
-            const btn = document.getElementById('btn-guided-playpause');
-            if (isTimerRunning) {
-            clearInterval(timerInterval);
-            isTimerRunning = false;
-            if (btn) btn.innerText = "Iniciar";
-            } else {
-            isTimerRunning = true;
-            if (btn) btn.innerText = "Pausar";
-            timerInterval = setInterval(() => {
-                secondsElapsed++;
-                const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
-                const secs = String(secondsElapsed % 60).padStart(2, '0');
-                document.getElementById('guided-timer').innerText = `${mins}:${secs}`;
-            }, 1000);
-            }
+        function renderGuidedTime() {
+            const ms = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0);
+            secondsElapsed = Math.max(0, Math.floor(ms / 1000));
+            const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
+            const secs = String(secondsElapsed % 60).padStart(2, '0');
+            document.getElementById('guided-timer').innerText = `${mins}:${secs}`;
         }
+
+        function toggleGuidedTimer() {
+            if (savingExtraction) return;
+            if (isTimerRunning) {
+                accumulatedMs += Date.now() - startedAt;
+                clearInterval(timerInterval);
+            } else {
+                startedAt = Date.now();
+                timerInterval = setInterval(renderGuidedTime, 250);
+            }
+            isTimerRunning = !isTimerRunning;
+            renderGuidedTime();
+            document.getElementById('btn-guided-playpause').innerText = isTimerRunning ? 'Pausar' : 'Iniciar';
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (isTimerRunning && !document.hidden) renderGuidedTime();
+        });
 
         document.getElementById('btn-guided-playpause')?.addEventListener('click',
     toggleGuidedTimer);
@@ -2908,6 +2926,8 @@ async function apiFetch(
         });
 
         document.getElementById('btn-guided-reset')?.addEventListener('click', () => {
+            if (savingExtraction) return;
+            accumulatedMs = 0;
             clearInterval(timerInterval);
             secondsElapsed = 0;
             currentStepIndex = 0;
@@ -2919,45 +2939,48 @@ async function apiFetch(
         });
 
         async function finalizeExtractionProcess() {
-            clearInterval(timerInterval);
-            isTimerRunning = false;
-            const btn = document.getElementById('btn-guided-playpause');
-            if (btn) btn.innerText = "Iniciar";
-            if (!confirm("Deseja finalizar o preparo e registrar essa extração para controle de estoque?")) return;
+            if (savingExtraction || !activeRecipeForExtraction) return;
+            renderGuidedTime();
+            if (!secondsElapsed) return showToast('Inicie o cronômetro antes de finalizar.', 'info');
+            const recipe = activeRecipeForExtraction;
+            const message = recipe.coffee_id
+                ? `Registrar o preparo e descontar ${recipe.coffee_weight} g do estoque?`
+                : 'Registrar o preparo sem baixa de estoque? Esta receita não tem café vinculado.';
+            if (!confirm(message)) return;
+            if (isTimerRunning) toggleGuidedTimer();
+            savingExtraction = true;
+            const next = document.getElementById('btn-guided-next');
+            next.disabled = true;
             try {
-            await apiFetch('/api/extractions', {
-                method: 'POST',
-                body: {
-                recipe_id: activeRecipeForExtraction.id,
-                coffee_id: activeRecipeForExtraction.coffee_id,
-                total_time: secondsElapsed,
-                notes: `Preparo guiado via método ${activeRecipeForExtraction.method}`
+                preparationId ??= crypto.randomUUID();
+                const result = await apiFetch('/api/extractions', {
+                    method: 'POST',
+                    body: {
+                        operation_id: preparationId,
+                        recipe_id: recipe.id,
+                        coffee_id: recipe.coffee_id,
+                        total_time: secondsElapsed,
+                        notes: `Preparo guiado via método ${recipe.method}`
+                    }
+                });
+                if (!isQueuedResponse(result)) {
+                    showToast(result.stock_deducted
+                        ? `Preparo registrado. Baixa de ${result.stock_deducted} g confirmada.`
+                        : 'Preparo registrado sem baixa de estoque.');
+                    if (typeof fetchAndRenderStock === 'function') fetchAndRenderStock();
                 }
-            });
-            showToast("Extração registrada! Estoque atualizado automaticamente.");
-            document.getElementById('guided-mode-modal').classList.add('hidden');
-            if (typeof fetchAndRenderStock === "function") fetchAndRenderStock();
+                activeRecipeForExtraction = null;
+                document.getElementById('guided-mode-modal').classList.add('hidden');
             } catch (err) {
-        if (
-            err.message ===
-            "OFFLINE_NO_CACHE"
-        ) {
-            showToast(
-                "Este conteúdo ainda não foi salvo para uso offline.",
-                "error"
-            );
-
-            return;
-        }
-
-        showToast(
-            err.message,
-            "error"
-        );
-    }
+                showToast(err.message, 'error');
+            } finally {
+                savingExtraction = false;
+                next.disabled = false;
+            }
         }
 
         document.getElementById('btn-close-guided')?.addEventListener('click', () => {
+            if (savingExtraction) return;
             clearInterval(timerInterval);
             isTimerRunning = false;
             document.getElementById('guided-mode-modal').classList.add('hidden');
@@ -4301,6 +4324,7 @@ window.editBeverage = async (id) => {
                 "[Offline] Erro ao salvar fila:",
                 error
             );
+            throw new Error("Não foi possível salvar a fila neste aparelho. Verifique o espaço disponível.");
         }
     }
 
@@ -4454,6 +4478,7 @@ window.editBeverage = async (id) => {
         isSyncingOfflineQueue = true;
 
         try {
+            const queueKey = getOfflineQueueKey();
             const queue = getOfflineQueue()
                 .slice()
                 .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
@@ -4465,6 +4490,7 @@ window.editBeverage = async (id) => {
             let syncedCount = 0;
 
             for (const action of queue) {
+                if (queueKey !== getOfflineQueueKey()) return;
                 try {
                     if (action.failedPermanently) {
                         remainingActions.push(action);
@@ -4528,7 +4554,10 @@ window.editBeverage = async (id) => {
                 }
             }
 
-            saveOfflineQueue(remainingActions);
+            if (queueKey !== getOfflineQueueKey()) return;
+            const processed = new Set(queue.map(action => action.id));
+            const added = getOfflineQueue().filter(action => !processed.has(action.id));
+            saveOfflineQueue([...remainingActions, ...added]);
 
             if (remainingActions.length === 0 && syncedCount > 0) {
                 showToast("Dados offline sincronizados com sucesso!", "success");

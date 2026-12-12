@@ -1,3 +1,5 @@
+from sqlalchemy.exc import IntegrityError
+from core import ExtractionReceipt, ExtractionResult
 import hashlib
 import secrets
 import smtplib
@@ -533,7 +535,7 @@ async def upload_avatar(file: UploadFile = File(...), authorization: Annotated[s
 async def create_coffee(coffee_in: CoffeeCreate, authorization: Annotated[str | None, Depends(get_token_from_header)] = None, db: Session = Depends(get_db)):
     u = await get_current_user(db, token=authorization)
     c = Coffee(**coffee_in.model_dump(), user_id=u.id)
-    db.add(c); db.commit(); db.refresh(c)
+    db.add(c); db.flush()
     # Inicializa a ficha de estoque zerada
     stk = Stock(coffee_id=c.id, current_quantity=0.0, min_quantity=50.0)
     db.add(stk); db.commit()
@@ -625,7 +627,7 @@ async def register_coffee_purchase(stock_id: int, quantity_added: float = Query(
     stk = db.query(Stock).join(Coffee).filter(Stock.id == stock_id, Coffee.user_id == u.id).first()
     if not stk: raise HTTPException(status_code=404, detail="Estoque não encontrado.")
     
-    stk.current_quantity += quantity_added
+    stk.current_quantity = Stock.current_quantity + quantity_added
     db.add(StockMovement(stock_id=stk.id, quantity_changed=quantity_added, action_type="compra", notes=notes or "Nova remessa adicionada"))
     db.commit(); db.refresh(stk)
     return stk
@@ -1545,10 +1547,28 @@ async def serve_spa(full_path: str):
     return JSONResponse({"detail": "index.html não encontrado"}, status_code=404)
 
 # --- ENDPOINTS DE EXECUÇÃO DE EXTRAÇÃO (FASE 7)
-@app.post("/api/extractions", response_model=ExtractionResponse)
+@app.post("/api/extractions", response_model=ExtractionResult)
 async def record_extraction(ext_in: ExtractionCreate, authorization: Annotated[str | None, Depends(get_token_from_header)] = None, db: Session = Depends(get_db)):
     u = await get_current_user(db, token=authorization)
-    payload = ext_in.model_dump()
+    payload = ext_in.model_dump(exclude={"operation_id"})
+    user_id = u.id
+    key = str(ext_in.operation_id) if ext_in.operation_id else None
+    fingerprint = hashlib.sha256(ext_in.model_dump_json().encode()).hexdigest()
+
+    def result(extraction, dose):
+        extraction.stock_deducted = dose
+        return extraction
+
+    def replay(receipt):
+        if receipt.fingerprint != fingerprint:
+            raise HTTPException(409, "Este preparo já foi registrado com outros dados.")
+        return result(db.get(Extraction, receipt.extraction_id), receipt.deducted)
+
+    if key:
+        receipt = db.get(ExtractionReceipt, (user_id, key))
+        if receipt:
+            return replay(receipt)
+
     rec = None
 
     if ext_in.recipe_id is not None:
@@ -1563,24 +1583,36 @@ async def record_extraction(ext_in: ExtractionCreate, authorization: Annotated[s
         if not coffee:
             raise HTTPException(status_code=400, detail="O café selecionado é inválido.")
     
-    # Salva o log de extração
-    new_ext = Extraction(**payload, user_id=u.id)
-    db.add(new_ext)
-    db.commit()
-    db.refresh(new_ext)
-    
-    # Automação de Estoque: Se houver receita vinculada e grão definido, deduz o peso usado
-    if rec and rec.coffee_id:
-        stk = db.query(Stock).join(Coffee).filter(Stock.coffee_id == rec.coffee_id, Coffee.user_id == u.id).first()
-        if stk:
-            stk.current_quantity = max(0.0, stk.current_quantity - rec.coffee_weight)
-            db.add(StockMovement(
-                stock_id=stk.id,
-                quantity_changed=-rec.coffee_weight,
-                action_type="consumo",
-                notes=f"Consumo automático via preparo da receita: {rec.name}"
-            ))
-            db.commit()
-                
-    return new_ext
-
+    coffee_id = payload["coffee_id"]
+    dose = rec.coffee_weight if rec and coffee_id is not None else 0.0
+    extraction = Extraction(**payload, user_id=user_id)
+    try:
+        db.add(extraction)
+        db.flush()
+        if key:
+            # Reserve the key before touching inventory, even for concurrent retries.
+            db.add(ExtractionReceipt(user_id=user_id, operation_id=key,
+                                     fingerprint=fingerprint, extraction_id=extraction.id,
+                                     deducted=dose))
+            db.flush()
+        if dose:
+            stock = db.query(Stock).filter_by(coffee_id=coffee_id)
+            changed = stock.filter(Stock.current_quantity >= dose).update(
+                {Stock.current_quantity: Stock.current_quantity - dose},
+                synchronize_session=False,
+            )
+            if not changed:
+                raise HTTPException(409, "Estoque insuficiente ou indisponível. Confira o saldo e tente novamente.")
+            db.add(StockMovement(stock_id=stock.one().id, quantity_changed=-dose,
+                                 action_type="consumo", notes=f"Preparo da receita: {rec.name}"))
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        receipt = db.get(ExtractionReceipt, (user_id, key)) if key else None
+        if receipt:
+            return replay(receipt)
+        raise
+    except Exception:
+        db.rollback()
+        raise
+    return result(extraction, dose)
