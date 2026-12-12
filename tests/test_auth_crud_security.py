@@ -218,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.31" in sw
+    assert "coffee-lab-v18.32" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -919,3 +919,42 @@ def test_discovery_inbox(monkeypatch):
         assert "like" not in inbox()
         assert client.put(route+"block",headers=b).is_success
         assert not search() and "follow" not in inbox()
+
+
+def test_coffee_label_private_preview(monkeypatch):
+    from io import BytesIO
+    import httpx
+    from PIL import Image
+
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    image=BytesIO()
+    Image.new("RGB",(80,80),"white").save(image,"PNG")
+    files={"file":("label.png",image.getvalue(),"image/png")}
+    url="/api/ai/coffee-label"
+    calls=[]
+    async def provider(self,url,json,headers):
+        calls.append(url)
+        assert json["messages"][1]["content"][0]["image_url"]["url"].startswith("data:image/webp;base64,")
+        assert json["response_format"]["type"]=="json_schema"
+        if len(calls)>1:
+            return httpx.Response(200,json={"choices":[]})
+        return httpx.Response(200,json={"choices":[{"message":{"content":'{"origin":"Brasil","name":null,"process":"Lavado","invalid":"omit"}'}}],"usage":{"total_tokens":43}})
+    monkeypatch.setattr(httpx.AsyncClient,"post",provider)
+    with TestClient(app) as client:
+        headers,_=register_verify_login(client,"label")
+        assert client.post(url,files=files).status_code==401
+        cfg=get_settings()
+        monkeypatch.setattr(cfg,"openrouter_api_key",None)
+        assert client.post(url,files=files,headers=headers).status_code==503
+        monkeypatch.setattr(cfg,"openrouter_api_key","mock")
+        monkeypatch.setattr(cfg,"ai_daily_limit",2)
+        assert client.post(url,files={"file":("bad.png",b"bad","image/png")},headers=headers).status_code==400
+        result=client.post(url,files=files,headers=headers)
+        assert result.json()=={"origin":"Brasil","process":"Lavado"}
+        assert result.headers["cache-control"]=="no-store"
+        assert client.post(url,files=files,headers=headers).status_code==502
+        assert client.post(url,files=files,headers=headers).status_code==429
+        assert len(calls)==2
+        assert client.get("/api/ai/sessions",headers=headers).json()==[]
+        assert client.get("/api/dashboard",headers=headers).json()["coffees"]==0

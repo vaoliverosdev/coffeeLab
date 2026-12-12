@@ -162,7 +162,7 @@ document.querySelectorAll('.modal-overlay').forEach((modal) => {
 
 document.addEventListener('keydown', (event) => {
   const modal = dialogs.at(-1);
-  if (!modal || event.defaultPrevented) return;
+  if (!modal || event.defaultPrevented || event.target.closest?.('dialog[open]')) return;
   if (event.key === 'Escape') {
     event.preventDefault();
     modal.querySelector('.modal-close').click();

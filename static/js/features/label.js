@@ -23,9 +23,13 @@ const rules = Object.entries(labels).map(([key, pattern]) => [
 ]);
 function clean(key, v) {
   v = v.replace(/^[\s:=•|._–—-]+|[\s|•]+$/g, '').trim();
-  if (!v || v.length > (key === 'process' ? 80 : key === 'sensory' ? 1000 : 120) || /[<>{}~]/.test(v)) return '';
+  if (!v || v.length > (key === 'process' ? 80 : key === 'sensory' ? 1000 : 120) || /[<>{}~]/.test(v))
+    return '';
   const s = fold(v);
-  if (key === 'altitude') return s.replace(/(\d)[.,](\d{3})/g, '$1$2').match(/\b\d{2,4}\b/)?.[0] || '';
+  if (key === 'altitude')
+    return (
+      s.replace(/(\d)[.,](\d{3})/g, '$1$2').match(/\b\d{2,4}(?=\s*(?:m(?:etros|snm|asl)?\b|$))/)?.[0] || ''
+    );
   if (key === 'roastdate') {
     const m = s.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})\b/);
     return m
@@ -71,4 +75,54 @@ export function parseLabel(text) {
       put('variety', line);
   }
   return out;
+}
+
+export function labelFields(raw) {
+  const out = {};
+  for (const k of Object.keys(labels)) {
+    const s = raw[k];
+    if (
+      typeof s !== 'string' ||
+      /^(n\/a|null|desconhecid[oa]|n[aã]o (informad[oa]|identificad[oa]))$/i.test(s.trim())
+    )
+      continue;
+    const v = clean(k, s);
+    if (v) out[k] = v;
+  }
+  // A named farm is a useful editable title if no product name was printed.
+  if (!out.name && /^(sítio|sitio|fazenda|chácara|chacara|finca)\s/i.test(out.origin || '')) {
+    out.name = out.origin.split(',')[0];
+    out.suggested = true;
+  }
+  const place = out.origin?.match(
+    /^(?:(.+?),\s*)?([\p{L} .']+?)\s*[-/–]\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/u,
+  );
+  if (place) {
+    const area = [
+      out.region,
+      place[1] && place[1] !== out.name ? place[1] : null,
+      place[2] + '-' + place[3],
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (area.length <= 120) {
+      out.origin = 'Brasil';
+      out.region = area;
+      out.countrySuggested = true;
+    }
+  }
+  return out;
+}
+
+// A social handle alone is never sufficient evidence for a roaster.
+export function brandCandidate(text) {
+  const match = fold(text).match(
+    /(?:^|\n)\s*@?([a-z]{4,24})[._-]?(?:torras|torrefacao|roasters|roastery)\s*(?:\n|$)/,
+  );
+  return match?.[1] || '';
+}
+export function confirmBrand(brand, vertical) {
+  if (brand.length < 4) return '';
+  const printed = fold(vertical).replace(/[^a-z]/g, '');
+  return printed.includes(brand) ? brand.toUpperCase() : '';
 }

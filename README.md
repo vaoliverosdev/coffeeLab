@@ -142,7 +142,7 @@ Sem `DATABASE_URL`, o ambiente local pode utilizar SQLite para desenvolvimento.
 
 - Sem `.env`, o ambiente local usa SQLite em `coffee_lab_dev.db`.
 - Use a connection string do NeonDB em `DATABASE_URL` quando quiser testar com dados reais.
-- `OPENROUTER_API_KEY` e necessaria apenas para o Barista de IA.
+- `OPENROUTER_API_KEY` é necessária para o Barista IA e a leitura visual opcional de embalagens.
 - Nunca use o valor padrao de `SECRET_KEY` em producao.
 - `GOOGLE_CLIENT_ID` habilita o botao "Continuar com Google"; sem ele o app informa que o provedor esta indisponivel no ambiente atual.
 
@@ -239,7 +239,7 @@ Fluxo recomendado:
    - `SMTP_FROM_EMAIL`
    - `SMTP_FROM_NAME`
    - `GOOGLE_CLIENT_ID`, se quiser ativar login com Google
-   - `OPENROUTER_API_KEY`, se quiser usar o Barista de IA
+   - `OPENROUTER_API_KEY`, para o Barista IA e a leitura visual opcional
 5. O Render executara:
 
 ```bash
@@ -471,7 +471,9 @@ O formulário de receita não vincula grão. A API preserva a compatibilidade co
 
 Link e QR criam uma cópia acessível a qualquer pessoa com o link. Revogue o link antes de gerar uma nova versão. Revogar não apaga cópias já importadas. A importação requer uma conta. O editor Story continua disponível para imagens.
 
-Em Cafés, abra Ler embalagem por foto. A leitura local usa o modelo em português do Tesseract, baixado no primeiro uso. Campos identificados por rótulos como Origem, Torra e Variedade, seguidos de dois-pontos, preenchem apenas espaços vazios. A foto de leitura não é enviada ao servidor. Revise tudo antes de confirmar.
+Em Cafés, abra o cadastro, toque na câmera e use **Tirar foto** ou **Escolher foto**. A leitura padrão roda no aparelho com o Tesseract em português. O primeiro uso requer baixar o leitor. Para tabelas, fotografe de frente, com as linhas visíveis. Se necessário, recorte o rótulo e repita a leitura local. O app destaca sugestões editáveis e mantém os campos digitados. Confira os dados antes de salvar.
+
+A opção **Usar IA** envia a imagem ao servidor para processamento e ao OpenRouter para análise visual. Evite capturas com informações pessoais. O servidor valida e redimensiona a imagem, remove metadados e usa a mesma cota do Barista. A operação não salva a foto no banco, não cria conversa e não cadastra o café. Sem chave, cota ou resposta válida, o leitor local continua disponível.
 
 ## Etapa 5.4 · Comunidade
 

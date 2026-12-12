@@ -25,6 +25,7 @@ from backend.routers import (
     extractions,
     history,
     images,
+    label_scan,
     notifications,
     recipes,
     sensory,
@@ -77,7 +78,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
     response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
     if request.url.scheme == "https":
         response.headers.setdefault(
@@ -96,6 +97,7 @@ for api in (
     recipes,
     beverages,
     barista,
+    label_scan,
     extractions,
     history,
     notifications,
