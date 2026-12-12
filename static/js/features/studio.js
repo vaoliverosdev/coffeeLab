@@ -1,0 +1,335 @@
+import { state } from '../shared/state.js';
+import { apiFetch } from '../shared/api.js';
+import { escapeHTML as esc, showToast } from '../shared/ui.js';
+import { loadVendor } from '../shared/vendor.js';
+
+const el = id => document.getElementById(id);
+const panel = el('studio');
+el('settings-nav').onclick = e => {
+  const id = e.target.dataset.jump;
+  if (id) el(id).scrollIntoView({block:'start'});
+};
+const dialog = el('lab-dialog');
+const btn = (id, label) => `<button type="button" class="btn btn-secondary" id="${id}">${label}</button>`;
+const input = (id, title, attrs) => `<label>${title}<input id="${id}" ${attrs}></label>`;
+const fail = err => {
+  if (dialog.open) el('lab-status').textContent = err.message;
+  else showToast(err.message, 'error');
+};
+
+function popup(title, body) {
+  dialog.innerHTML = `<header><h2 id="lab-title">${esc(title)}</h2>${btn('lab-close','Fechar')}</header>
+    ${body}<div role="status" id="lab-status"></div>`;
+  el('lab-close').onclick = () => dialog.close();
+  if (!dialog.open) dialog.showModal();
+}
+
+window.addEventListener('coffee:logout', () => {
+  dialog.close();
+  dialog.replaceChildren();
+  panel.replaceChildren();
+});
+
+window.recipeActions.plan = async id => {
+  const r = state.recipes.find(item => item.id === id);
+  if (!r) return;
+  popup(r.name, `<p>${esc(r.method)} · ${esc(r.grind_size || 'Moagem livre')} ${r.water_temp ? '· '+r.water_temp+' °C' : ''}</p>
+    <form id="brew-plan">
+      <label>Grão do estoque<select id="brew-bean" required><option value="">Buscando cafés…</option></select></label>
+      <div class="studio-row">${input('brew-grams','Café (g)',`type="number" step="0.1" min="0.1" max="1000" required value="${r.coffee_weight}"`)}
+      ${input('brew-water','Água (g)',`type="number" step="0.1" min="0.1" max="10000" required value="${r.water_weight}"`)}</div>
+      <output id="brew-total"></output>
+      <small>Proporção fixa. Se mudar a dose, adapte as quantidades escritas nas etapas.</small>
+      <button class="btn btn-primary" id="brew-confirm" disabled>Confirmar e preparar</button>
+    </form>`);
+  const form = el('brew-plan');
+  const select = el('brew-bean');
+  const dose = el('brew-grams');
+  const water = el('brew-water');
+  const ratio = r.water_weight / r.coffee_weight;
+  try {
+    const stock = await apiFetch('/api/stock');
+    if (form !== el('brew-plan') || !dialog.open) return;
+    const options = stock.filter(i => i.current_quantity > 0 && i.coffee);
+    select.replaceChildren(...options.map(i => new Option(`${i.coffee.name} · ${i.current_quantity} g`,i.coffee_id)));
+    if (!options.length) {
+      el('lab-status').innerHTML = 'Sem grãos disponíveis. <a href="#/stock">Registrar compra</a>';
+      el('lab-status').querySelector('a').onclick = () => dialog.close();
+      return;
+    }
+    const bean = () => options[select.selectedIndex];
+    function update(event) {
+      if (event?.target === water) dose.value = (+water.value / ratio).toFixed(1);
+      if (event?.target === dose) water.value = (+dose.value * ratio).toFixed(1);
+      const left = bean().current_quantity - Number(dose.value);
+      el('brew-total').textContent = `1:${ratio.toFixed(1).replace('.',',')} · ${left < 0 ? 'Estoque insuficiente' : 'Restarão ' + left.toFixed(1).replace('.',',') + ' g'}`;
+      el('brew-confirm').disabled = left < 0 || !form.checkValidity();
+    }
+    form.oninput = update;
+    form.onchange = e => {
+      if (e.target === water && +dose.value) water.value = (+dose.value * ratio).toFixed(1);
+      update();
+    };
+    update();
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (el('brew-confirm').disabled) return;
+      dialog.close();
+      window.recipeActions.startExtraction(id, {
+        coffee_id: bean().coffee_id, selectedName: bean().coffee.name,
+        coffee_weight: +dose.value, water_weight: +water.value,
+      });
+    };
+  } catch (err) { fail(err); }
+};
+
+function shareLink(url) {
+  el('lab-link').value = url;
+  el('lab-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(url); el('lab-copy').textContent = 'Copiado'; }
+    catch { el('lab-link').select(); }
+  };
+  const qr = el('lab-qr');
+  loadVendor('qrcode.js').then(() => {
+    const code = window.qrcode(0, 'M');
+    code.addData(url);
+    code.make();
+    qr.innerHTML = code.createImgTag(5, 20, 'QR Code');
+  }).catch(fail);
+}
+
+const linkBox = `<input aria-label="Link" readonly id="lab-link">${btn('lab-copy','Copiar link')}<div id="lab-qr"></div>`;
+el('recipe-grid').addEventListener('click', async e => {
+  const id = e.target.closest('[data-link-recipe]')?.dataset.linkRecipe;
+  if (!id) return;
+  const endpoint = '/api/studio/links/' + id;
+  popup('Compartilhar receita', `<p>Qualquer pessoa com o link poderá copiar nome, descrição, medidas e etapas. Alterações futuras não mudam essa cópia.</p>
+    ${btn('lab-create','Gerar ou ver link')} ${btn('lab-revoke','Revogar link')}<div id="lab-result"></div>`);
+  const box = el('lab-result');
+  el('lab-create').onclick = async () => {
+    try {
+      const {code} = await apiFetch(endpoint,{method:'POST'});
+      if (box !== el('lab-result')) return;
+      box.innerHTML = linkBox;
+      shareLink(location.origin + '/?recipe=' + code);
+    } catch (err) { fail(err); }
+  };
+  el('lab-revoke').onclick = async () => {
+    try {
+      await apiFetch(endpoint,{method:'DELETE'});
+      dialog.close();
+      showToast('Link revogado.');
+    } catch (err) { fail(err); }
+  };
+});
+
+async function visit() {
+  const params = new URLSearchParams(location.search);
+  const handle = params.get('barista');
+  const code = params.get('recipe') || (state.token && sessionStorage.getItem('lab-import'));
+  if (!handle && !code) return;
+  if (handle && !/^[a-z0-9_]{3,24}$/.test(handle)) return;
+  if (!handle && !/^[A-Za-z0-9_-]{32}$/.test(code)) return;
+  history.replaceState(null,'',location.pathname + location.hash);
+  sessionStorage.removeItem('lab-import');
+  try {
+    const url = handle ? 'public/'+encodeURIComponent(handle) : 'copy/'+encodeURIComponent(code);
+    const res = await fetch('/api/studio/'+url,{cache:'no-store'});
+    if (!res.ok) throw new Error('Link indisponível ou revogado.');
+    const data = await res.json();
+    if (handle) {
+      popup('@'+data.handle, `${cover(data)}<p>${esc(data.bio)}</p><b>${esc(data.methods)}</b>`);
+      return;
+    }
+    popup(data.name, `<p>${esc(data.method)} · ${data.coffee_weight} g / ${data.water_weight} g</p>
+      <p>${esc(data.description || '')}</p><ol>${(data.steps || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+      ${btn('lab-import',state.token ? 'Importar receita' : 'Entrar para importar')}`);
+    el('lab-import').onclick = async e => {
+      if (!state.token) {
+        sessionStorage.setItem('lab-import',code);
+        dialog.close();
+        return;
+      }
+      const button = e.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await apiFetch('/api/recipes',{method:'POST',body:data});
+        dialog.close();
+        showToast(result.offlineQueued ? 'Importação pendente.' : 'Receita importada!');
+        location.hash = '#/recipes';
+      } catch (err) { button.disabled = false; fail(err); }
+    };
+  } catch (err) { popup('Coffee Lab',esc(err.message)); }
+}
+
+window.addEventListener('coffee:signed-in', () => {
+  if (sessionStorage.getItem('lab-import')) visit();
+});
+visit();
+
+const cover = p => p.cover ? `<img class="lab-cover" alt="Capa" src="data:image/webp;base64,${p.cover}">` : '';
+const metric = (n,label) => `<div><strong>${n}</strong><small>${label}</small></div>`;
+const challenge = (label,value,goal) => `<div>${label} · ${Math.min(goal,value)}/${goal}
+  <progress aria-label="${label}" max="${goal}" value="${value}"></progress></div>`;
+
+async function refresh() {
+  if (!state.token || location.hash !== '#/profile') return;
+  try {
+    const d = await apiFetch('/api/studio/me');
+    const p = d.profile;
+    panel.innerHTML = `${cover(p)}
+      <div class="lab-level"><small>${p.handle ? '@'+esc(p.handle) : 'MINHA JORNADA'} · ${p.visible ? 'Público' : 'Privado'}</small>
+        <h2>${d.level} · ${d.xp} XP</h2>
+        ${d.next_xp ? `<progress aria-label="Experiência" max="${d.next_xp}" value="${d.xp}"></progress><small>Faltam ${d.next_xp-d.xp} XP para subir de nível</small>` : ''}
+        <div class="lab-stats">${metric(d.count,'Preparos')}${metric(d.tastes,'Provas')}${metric(d.streak,'Dias seguidos')}</div>
+      </div>
+      <div class="studio-row">${btn('lab-avatar','Criar avatar')} ${p.visible ? btn('lab-public','Meu link') : ''}</div>
+      <details ${p.handle ? '' : 'open'}><summary>Perfil de barista</summary>
+        <form id="barista-info">
+          ${input('lab-handle','Usuário · 3 a 24 letras minúsculas, números ou _',`required pattern="[a-z0-9_]{3,24}" maxlength="24" value="${esc(p.handle||'')}"`)}
+          <label>Biografia<textarea id="lab-bio" maxlength="240">${esc(p.bio||'')}</textarea></label>
+          ${input('lab-methods','Métodos favoritos',`maxlength="120" placeholder="V60, prensa francesa…" value="${esc(p.methods||'')}"`)}
+          ${input('lab-cover','Foto de capa','type="file" accept="image/jpeg,image/png,image/webp"')}
+          ${p.cover ? '<label><input type="checkbox" id="lab-remove"> Remover capa</label>' : ''}
+          <label><input id="lab-visible" type="checkbox" ${p.visible?'checked':''}> Perfil público</label>
+          <small>Ao ativar, qualquer pessoa com o link verá seu usuário, capa, bio e métodos. Seus cafés e estatísticas continuam privados.</small>
+          <button class="btn btn-primary">Salvar perfil de barista</button>
+        </form>
+      </details>
+      <details open><summary>Conquistas e desafios</summary>
+        <div class="lab-badges">${[[d.count,'Primeira xícara'],[d.count>=10,'10 preparos'],[d.tastes,'Degustador'],[d.tastes>=10,'10 degustações'],[d.count>=100,'100 preparos']].map(([ok,t])=>`<span class="${ok?'earned':''}">${ok?'★ ':'☆ '}${t}</span>`).join('')}</div>
+        ${challenge('Semana · dias de preparo',d.week.days,3)}
+        ${challenge('Mês · degustações',d.month.tastes,5)}
+        <small>+10 XP por preparo e +5 por degustação. Datas em UTC. A semana começa na segunda.</small>
+        <p>Meus cafés favoritos · ${esc(d.favorites.join(' · ') || 'Marque uma estrela em Cafés')}</p>
+      </details>
+      <details open><summary>Minha retrospectiva</summary>
+        <div class="studio-row">${btn('lab-month','Este mês')}${btn('lab-year','Este ano')}</div>
+      </details>`;
+    el('lab-avatar').onclick = avatar;
+    if (p.visible) el('lab-public').onclick = () => {
+      popup('Meu perfil público',linkBox);
+      shareLink(location.origin+'/?barista='+p.handle);
+    };
+    for (const k of ['month','year']) el('lab-'+k).onclick = () => recap(d,k);
+    el('barista-info').onsubmit = async e => {
+      e.preventDefault();
+      const button = e.submitter;
+      const token = state.token;
+      button.disabled = true;
+      try {
+        const file = el('lab-cover').files[0];
+        const body = {handle:el('lab-handle').value, bio:el('lab-bio').value, methods:el('lab-methods').value,
+          visible:el('lab-visible').checked, cover:el('lab-remove')?.checked ? '' : null};
+        if (file) {
+          const img = await createImageBitmap(file);
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1,1100/Math.max(img.width,img.height));
+          canvas.width = img.width*scale;
+          canvas.height = img.height*scale;
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          img.close();
+          body.cover = canvas.toDataURL('image/jpeg',.8).split(',')[1];
+        }
+        if (token !== state.token) return;
+        await apiFetch('/api/studio/me',{method:'PUT',body});
+        showToast('Perfil de barista atualizado!');
+        refresh();
+      } catch (err) { fail(err); }
+      finally { button.disabled = false; }
+    };
+  } catch (err) { panel.textContent = 'Perfil de barista indisponível. Confira a conexão.'; }
+}
+window.addEventListener('coffee:studio', refresh);
+
+const palettes = [['#231311','#ac4024','#ffd38b'],['#061e27','#00746b','#bbffbe'],['#170e39','#694cb5','#ffcaed'],['#230d25','#ad2251','#ffdeca']];
+function artwork(title, portrait, paint) {
+  popup(title, `<canvas id="lab-art"></canvas><label>Paleta<select id="lab-palette"><option>Caramelo</option><option>Floresta</option><option>Lavanda</option><option>Pitaya</option></select></label>
+    ${portrait?'':'<label>Símbolo<select id="lab-mark"><option>Grão</option><option>Xícara</option><option>Iniciais</option></select></label>'}
+    ${btn('lab-use',portrait?'Baixar Story PNG':'Usar como foto')}`);
+  const c = el('lab-art');
+  c.width = portrait ? 1080 : 512;
+  c.height = portrait ? 1920 : 512;
+  const ctx = c.getContext('2d');
+  function render() {
+    const [a,b,z] = palettes[el('lab-palette').selectedIndex];
+    const gradient = ctx.createLinearGradient(0,0,c.width,c.height);
+    gradient.addColorStop(0,a);
+    gradient.addColorStop(.7,b);
+    gradient.addColorStop(1,a);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,c.width,c.height);
+    ctx.fillStyle = z;
+    ctx.textAlign = 'center';
+    paint(ctx,z,a);
+  }
+  el('lab-palette').onchange = render;
+  if (!portrait) el('lab-mark').onchange = render;
+  render();
+  return c;
+}
+
+function avatar() {
+  const c = artwork('Criar avatar', false, (ctx,z,a) => {
+    const mark = el('lab-mark').selectedIndex;
+    if (mark === 2) {
+      ctx.font = 'bold 184px sans-serif';
+      const initials = (state.user?.name || 'Coffee Lab').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('');
+      ctx.fillText(initials.toUpperCase(),256,323,375);
+    } else if (mark === 1) {
+      ctx.lineWidth = 22;
+      ctx.strokeStyle = z;
+      ctx.beginPath(); ctx.arc(343,245,55,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(115,192,235,166,[6,6,75,75]); ctx.fill();
+      ctx.fillRect(105,375,288,14);
+      for (const x of [184,235,286]) {
+        ctx.beginPath(); ctx.moveTo(x,160); ctx.bezierCurveTo(x+33,126,x-30,125,x,88); ctx.stroke();
+      }
+    } else {
+      ctx.beginPath(); ctx.ellipse(256,256,111,166,.63,0,Math.PI*2); ctx.fill();
+      ctx.lineWidth=24; ctx.strokeStyle=a;
+      ctx.beginPath(); ctx.moveTo(137,396); ctx.bezierCurveTo(145,220,370,305,372,111); ctx.stroke();
+    }
+  });
+  el('lab-use').onclick = () => {
+    const token = state.token;
+    c.toBlob(blob => {
+      if (!blob || token !== state.token) return;
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([blob],'avatar.png',{type:'image/png'}));
+      const file = el('avatar-input');
+      file.files = transfer.files;
+      dialog.close();
+      file.dispatchEvent(new Event('change'));
+    });
+  };
+}
+
+function recap(d,k) {
+  const c = artwork('Retrospectiva',true,(ctx,z) => {
+    const m = d[k];
+    const period = k === 'year' ? d.today.slice(0,4) : d.today.slice(5,7)+' / '+d.today.slice(0,4);
+    function line(text,y,size,color=z) {
+      ctx.fillStyle=color;
+      ctx.font=`bold ${size}px sans-serif`;
+      ctx.fillText(text,540,y,940);
+    }
+    line('COFFEE LAB    /    '+period,234,47);
+    line('Minha jornada',408,100,'white');
+    ctx.strokeStyle=z; ctx.lineWidth=8;
+    for(const radius of [285,310,335]) {
+      ctx.beginPath(); ctx.arc(540,880,radius,.27,Math.PI*1.9); ctx.stroke();
+    }
+    line(m.brews,943,230,'white');
+    line(m.brews === 1 ? 'PREPARO' : 'PREPAROS',1030,44);
+    line(m.days+(m.days === 1 ? ' dia de preparo' : ' dias de preparo'),1390,74,'white');
+    line(m.tastes+(m.tastes === 1 ? ' degustação' : ' degustações'),1510,74,'white');
+    line((10*m.brews+5*m.tastes)+' XP NO PERÍODO',1710,50);
+  });
+  el('lab-use').onclick = () => {
+    const a = document.createElement('a');
+    a.download='Coffee-Lab-'+k+'.png';
+    a.href=c.toDataURL();
+    a.click();
+  };
+}

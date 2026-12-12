@@ -65,6 +65,7 @@ function route() {
     refreshAiUsage();
     loadAiSessions(true);
   }
+  if (name === 'profile') window.dispatchEvent(new Event('coffee:studio'));
   if (name === 'stats') loadStats();
 
   setTimeout(() => {

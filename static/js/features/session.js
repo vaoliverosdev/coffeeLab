@@ -19,6 +19,7 @@ function saveSession(token, user) {
     updateUserDOM();
   }
   checkAuthUI();
+  window.dispatchEvent(new Event('coffee:signed-in'));
   if (typeof route === 'function') {
     route();
   }

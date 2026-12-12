@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/static/icons/coffee-bean-180.png">
     <link rel="icon" sizes="32x32" href="/static/icons/coffee-bean-32.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script>
         (function () {
             var coarsePointer = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
@@ -19,13 +19,13 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.27">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.27">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.27">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.27">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.27">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.27">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css?v=18.28">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.28">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.28">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.28">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.28">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.28">
+
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -201,7 +201,7 @@
                 <a href="#/extractions" class="nav-link" data-view="extractions">Extrações</a>
                 <a href="#/sensory" class="nav-link" data-view="sensory">Diário sensorial</a>
                 <a href="#/beverages" class="nav-link" data-view="beverages">Caderno de bebidas</a>
-                <a href="#/ai" class="nav-link" data-view="ai">Barista de IA</a>
+                <a href="#/ai" class="nav-link" data-view="ai">Moka · Barista IA</a>
                 <a href="#/stats" class="nav-link" data-view="stats">Estatísticas</a>
                 <a href="#/explorer" class="nav-link" data-view="explorer">Explorador sensorial</a>
                 <hr style="border: 0; border-top: 1px solid var(--border); margin: 12px 0; width: 100%;">
@@ -286,7 +286,13 @@
             <!-- VIEW: MEU PERFIL (FASE 1) -->
             <section id="view-profile" class="view">
                 <h1>Meu perfil</h1>
-                <p>Gerencie seus dados e preferências de perfil no Coffee Lab.</p>
+                <p>Seu progresso, sua identidade e suas preferências.</p>
+                <nav id="settings-nav" aria-label="Atalhos de configurações">
+                    <button type="button" data-jump="studio">Jornada</button>
+                    <button type="button" data-jump="profile-form">Conta</button>
+                    <button type="button" data-jump="profile-password-form">Segurança</button>
+                    <button type="button" data-jump="settings-alerts">Alertas</button>
+                </nav>
                 
                 <div class="card profile-card" style="margin-top: 20px;">
                     <div class="profile-avatar-section">
@@ -302,16 +308,17 @@
                         </div>
                     </div>
                     
+                    <section id="studio" aria-label="Perfil de barista"></section>
                     <form id="profile-form" style="margin-top: 24px;">
                         <div class="form-group">
-                            <label for="profile-name">Nome Exibido</label>
+                            <label for="profile-name">Nome na conta</label>
                             <input type="text" id="profile-name" required>
                         </div>
                         <div class="form-group">
-                            <label for="profile-bio">Sua Biografia / Notas de Barista</label>
+                            <label for="profile-bio">Notas privadas de barista</label>
                             <textarea id="profile-bio" rows="4" placeholder="Fale um pouco sobre suas preferências por extração, métodos favoritos, etc..."></textarea>
                         </div>
-                        <button type="submit" class="btn btn-primary">Salvar Perfil</button>
+                        <button type="submit" class="btn btn-primary">Salvar dados da conta</button>
                     </form>
                 </div>
 
@@ -358,7 +365,7 @@
                     </button>
                 </div>
 
-                <div class="card notification-settings-card" style="margin-top: 20px;">
+                <div id="settings-alerts" class="card notification-settings-card" style="margin-top: 20px;">
                     <div class="view-header" style="margin-bottom: 16px;">
                         <div>
                             <h2 style="font-size:18px; margin:0;">Notificações</h2>
@@ -481,17 +488,17 @@
             <section id="view-recipes" class="view">
                 <div class="view-header">
                     <div>
-                        <h1>Receitas</h1>
-                        <p>Ajuste a moagem e siga cada etapa do preparo.</p>
+                        <h1>Preparo</h1>
+                        <p>Escolha uma receita. Ajuste o grão e a dose antes de iniciar.</p>
                     </div>
                     <button class="btn btn-primary btn-auto" id="btn-add-recipe">+ Criar Receita</button>
                 </div>
 
                 <!-- PANEL DO MOTOR INTELIGENTE (FASE 6) -->
-                <div class="card motor-card" style="margin-bottom: 24px; background: color-mix(in srgb, var(--accent) 5%, var(--surface-raised)); border-color: var(--accent);">
-                    <h3 style="margin-top: 0; display: flex; align-items: center; gap: 8px; font-size: 15px;">
+                <details class="card motor-card" style="margin-bottom: 24px; background: color-mix(in srgb, var(--accent) 5%, var(--surface-raised)); border-color: var(--accent);">
+                    <summary style="cursor:pointer">
                         <span><svg class="inline-icon" aria-hidden="true"><use href="#lab-scale"></use></svg></span> Calculadora de preparo
-                    </h3>
+                    </summary>
                     <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
                         Altere um valor para recalcular a receita.
                     </p>
@@ -512,7 +519,7 @@
                     <div id="motor-feedback" style="margin-top: 12px; font-size: 12px; color: var(--accent); font-weight: 500; font-style: italic;">
                         Ajuste a dose ou a proporção para calcular a água.
                     </div>
-                </div>
+                </details>
 
                 <div class="toolbar recipe-toolbar">
                     <input type="text" aria-label="Buscar receitas" id="recipe-search" placeholder="Buscar por nome, notas, moagem...">
@@ -743,7 +750,7 @@
           <svg class="inline-icon" aria-hidden="true"><use href="#lab-menu"></use></svg>
         </button>
         <div>
-          <h1 style="margin: 0; font-size: 16px; font-weight: 600;">Barista de IA</h1>
+          <h1 style="margin: 0; font-size: 16px; font-weight: 600;">Moka · Barista IA</h1>
           <p style="margin: 0; font-size: 11px; color: #a1a1aa;">Seu especialista pessoal em cafés especiais</p>
         </div>
       </div>
@@ -763,7 +770,7 @@
         <strong>O que vamos preparar?</strong>
         <span>Escolha uma pergunta para editar antes de enviar.</span>
         <button type="button">Como deixar o coado mais doce?</button>
-        <button type="button">Meu espresso ficou amargo. E agora?</button>
+        <button type="button">Qual receita combina com meu perfil?</button>
         <button type="button">Qual moagem usar na prensa francesa?</button>
       </div>
       <label class="ai-personalize"><input type="checkbox" id="ai-use-profile" autocomplete="off">
@@ -774,7 +781,7 @@
         <input 
           type="text" 
           aria-label="Mensagem para o Barista" id="ai-chat-input" maxlength="1200"
-          placeholder="Pergunte ao Barista de IA..." 
+          placeholder="Pergunte à Moka..."
           autocomplete="off" 
         />
         <button type="submit" class="btn-send">Enviar</button>
@@ -887,6 +894,15 @@
                 <button class="modal-close" id="modal-coffee-close">&times;</button>
             </div>
             <form id="coffee-form" class="modal-body">
+                <details class="lab-scan"><summary>Ler embalagem por foto</summary>
+                    <p>Leitura local em português. Confira os campos antes de salvar.</p>
+                    <input id="scan-file" type="file" accept="image/*" aria-label="Foto da embalagem">
+                    <button type="button" id="scan-camera" class="btn btn-secondary">Tirar foto</button>
+                    <input type="file" id="scan-shot" accept="image/*" capture="environment" hidden>
+                    <p id="scan-message" role="status"></p>
+                    <textarea id="scan-text" rows="5" placeholder="Texto da embalagem" aria-label="Texto da embalagem"></textarea>
+                    <button type="button" class="btn btn-secondary" id="scan-fill">Preencher campos vazios</button>
+                </details>
                 <input type="hidden" id="form-coffee-id">
                 <div class="form-row">
                     <div class="form-group flex-2">
@@ -1048,12 +1064,6 @@
                         <option value="Espresso">Espresso</option>
                     </select>
                 </div>
-            </div>
-            <div class="form-group">
-                <label for="recipe-coffee-select">Cafe vinculado</label>
-                <select id="recipe-coffee-select">
-                    <option value="">Receita Livre (Qualquer grao)</option>
-                </select>
             </div>
             <div class="form-row">
                 <div class="form-group">
@@ -1237,6 +1247,9 @@
                     <select id="share-theme-select" class="input-field">
                         <option value="espresso">Espresso Glow</option>
                         <option value="citrus">Citrus Pop</option>
+                        <option value="forest">Mata Atlântica</option>
+                        <option value="lavender">Lavanda</option>
+                        <option value="sunset">Pôr do sol</option>
                         <option value="berry">Berry Neon</option>
                         <option value="ocean">Cold Brew Azul</option>
                     </select>
@@ -1266,6 +1279,7 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script type="module" src="/static/js/app.js?v=18.27"></script>
+    <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
+    <script type="module" src="/static/js/app.js?v=18.28"></script>
 </body>
 </html>

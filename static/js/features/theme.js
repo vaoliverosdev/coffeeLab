@@ -1,8 +1,12 @@
+import { loadVendor } from '../shared/vendor.js';
 import { showToast } from '../shared/ui.js';
 
 export async function loadStats() {
   try {
-    const stats = await import('./stats.js');
+    const [stats] = await Promise.all([
+      import('./stats.js'),
+      window.Chart || loadVendor('chart.umd.js').catch(() => null),
+    ]);
     await stats.fetchAndRenderStats();
   } catch {
     showToast('Nao foi possivel abrir as estatisticas. Recarregue a pagina.', 'error');

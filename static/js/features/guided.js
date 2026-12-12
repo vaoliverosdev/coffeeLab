@@ -23,9 +23,9 @@ let isTimerRunning = false;
 
 window.recipeActions = window.recipeActions || {};
 
-window.recipeActions.startExtraction = (id) => {
+window.recipeActions.startExtraction = (id, selection) => {
   const r = state.recipes.find((item) => item.id === id);
-  if (r) openGuided(r);
+  if (r) openGuided(selection ? { ...r, ...selection } : r);
 };
 
 window.recipeActions.repeatExtraction = (sourceId, preview) => {
@@ -33,6 +33,7 @@ window.recipeActions.repeatExtraction = (sourceId, preview) => {
     ...preview.recipe,
     coffee_id: preview.coffee_id,
     coffee_weight: preview.dose,
+    water_weight: preview.water ?? preview.recipe.water_weight,
     repeatOf: sourceId,
     preview,
   });
@@ -41,7 +42,8 @@ window.recipeActions.repeatExtraction = (sourceId, preview) => {
 function openGuided(r) {
   if (savingExtraction) return;
   const reference = document.getElementById('repeat-reference');
-  reference.hidden = !r.preview;
+  reference.hidden = !r.preview && !r.selectedName;
+  if (r.selectedName) reference.textContent = `${r.selectedName} · ${r.coffee_weight} g de café · ${r.water_weight} g de água`;
   if (r.preview) {
     const p = r.preview;
     const time = Math.floor(p.previous_seconds / 60) + ':' + String(p.previous_seconds % 60).padStart(2, '0');
@@ -158,6 +160,7 @@ async function finalizeExtractionProcess() {
       method: 'POST',
       body: {
         operation_id: preparationId,
+        ...(recipe.selectedName ? { brew_dose: recipe.coffee_weight } : {}),
         ...(recipe.repeatOf ? { repeat_of: recipe.repeatOf, repeat_dose: recipe.coffee_weight } : {}),
         recipe_id: recipe.id,
         coffee_id: recipe.coffee_id,

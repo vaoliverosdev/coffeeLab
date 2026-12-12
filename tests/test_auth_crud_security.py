@@ -218,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.27" in sw
+    assert "coffee-lab-v18.28" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -733,3 +733,55 @@ def test_diary_brew_rating_history_and_profile():
         assert all(r["rating"] == 5 and r["score"] == 5 for r in rows)
         assert client.post(url, headers=auth, json=dict(payload, brew_rating=1)).is_success
         assert client.get(profile, headers=auth).json()["preferred_roast"] is None
+
+
+def test_studio_privacy_import_and_custom_dose():
+    from uuid import uuid4
+
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        a, _ = register_verify_login(client, "studio")
+        b, _ = register_verify_login(client, "reader")
+        url = "/api/studio/me"
+        body = {"handle": "barista_5", "methods": "V60"}
+        public = "/api/studio/public/barista_5"
+        assert client.put(url, headers=a, json=body).is_success
+        assert client.get(public).status_code == 404
+        assert client.put(url, headers=b, json=body).status_code == 409
+        assert client.put(url, headers=a, json=dict(body, visible=True)).is_success
+        assert set(client.get(public).json()) == {"handle", "bio", "methods", "visible", "cover"}
+        assert client.put(url, headers=a, json=body).is_success
+        assert client.get(public).status_code == 404
+
+        coffee = client.post("/api/coffees", headers=a, json=coffee_payload()).json()["id"]
+        stock = client.get("/api/stock", headers=a).json()[0]["id"]
+        client.put(f"/api/stock/{stock}", headers=a, json={"current_quantity": 30})
+        recipe = client.post("/api/recipes", headers=a, json=recipe_payload(None)).json()
+        rid = recipe["id"]
+        link = f"/api/studio/links/{rid}"
+        assert client.post(link, headers=b).status_code == 404
+        code = client.post(link, headers=a).json()["code"]
+        copy = "/api/studio/copy/" + code
+        shared = client.get(copy).json()
+        assert "user_id" not in shared and "coffee_id" not in shared
+        assert client.post("/api/recipes", headers=b, json=shared).is_success
+        assert client.delete(link, headers=b).status_code == 404
+        assert client.delete(link, headers=a).is_success
+        assert client.get(copy).status_code == 404
+
+        brew = dict(recipe_id=rid, coffee_id=coffee, total_time=120, brew_dose=20,
+                    operation_id=str(uuid4()))
+        for _ in range(2):
+            result = client.post("/api/extractions", headers=a, json=brew).json()
+            assert result["stock_deducted"] == 20
+        preview = client.get("/api/extractions/{}/repeat".format(result["id"]), headers=a).json()
+        assert preview["dose"] == 20
+        assert preview["water"] == round(recipe["water_weight"] * 20 / recipe["coffee_weight"], 1)
+        assert client.post("/api/extractions", headers=a, json=dict(brew, brew_dose=21)).status_code == 409
+        assert client.post("/api/extractions", headers=a, json=dict(brew, operation_id=str(uuid4()))).status_code == 409
+        assert client.get("/api/stock", headers=a).json()[0]["current_quantity"] == 10
+        assert client.get("/api/extractions", headers=a).json()[0]["coffee_weight"] == 20
+        progress = client.get(url, headers=a).json()
+        assert progress["xp"] == 10 and progress["week"]["days"] == progress["streak"] == 1
+        assert client.get(url, headers=b).json()["xp"] == 0

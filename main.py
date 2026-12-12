@@ -27,6 +27,7 @@ from backend.routers import (
     notifications,
     recipes,
     sensory,
+    studio,
     stock,
 )
 
@@ -97,6 +98,7 @@ for api in (
     history,
     notifications,
     sensory,
+    studio,
 ):
     app.include_router(api.router)
 

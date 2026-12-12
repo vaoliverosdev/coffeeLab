@@ -5,6 +5,8 @@ import { handleAuthLinksFromUrl, initGoogleLogin } from './features/auth.js';
 import { route } from './router.js';
 import './features/theme.js';
 import './features/guided.js';
+import './features/studio.js';
+import './features/scan.js';
 import './offline/offline.js';
 import './offline/pwa.js';
 

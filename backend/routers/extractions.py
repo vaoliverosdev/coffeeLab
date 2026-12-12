@@ -13,11 +13,16 @@ from backend.models import (
     Extraction,
     ExtractionReceipt,
     Recipe,
+    SensoryLog,
     Stock,
     StockMovement,
-    SensoryLog,
 )
-from backend.schemas import ExtractionCreate, ExtractionResponse, ExtractionResult, RecipeResponse
+from backend.schemas import (
+    ExtractionCreate,
+    ExtractionResponse,
+    ExtractionResult,
+    RecipeResponse,
+)
 from backend.security import get_current_user, get_token_from_header
 
 router = APIRouter()
@@ -32,7 +37,12 @@ async def get_extractions(
 ):
     u = await get_current_user(db, token=authorization)
     extractions = (
-        db.query(Extraction)
+        db.query(Extraction, ExtractionReceipt.deducted)
+        .outerjoin(
+            ExtractionReceipt,
+            (ExtractionReceipt.extraction_id == Extraction.id)
+            & (ExtractionReceipt.user_id == Extraction.user_id),
+        )
         .options(
             joinedload(Extraction.coffee), joinedload(Extraction.recipe).joinedload(Recipe.coffee)
         )
@@ -43,7 +53,11 @@ async def get_extractions(
         .all()
     )
 
-    return extractions
+    result = []
+    for row, dose in extractions:
+        row.coffee_weight = dose or None
+        result.append(row)
+    return result
 
 
 def repeat_source(db: Session, user_id: int, source_id: int):
@@ -91,6 +105,7 @@ async def preview_repeat(
         "coffee_id": coffee.id,
         "coffee_name": coffee.name,
         "dose": recorded or recipe.coffee_weight,
+        "water": round(recipe.water_weight * (recorded or recipe.coffee_weight) / recipe.coffee_weight, 1),
         "recorded": recorded is not None,
         "available": stock.current_quantity if stock else 0,
         "previous_seconds": source.total_time,
@@ -105,13 +120,17 @@ async def record_extraction(
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
-    payload = ext_in.model_dump(exclude={"operation_id", "repeat_of", "repeat_dose"})
+    payload = ext_in.model_dump(exclude={"brew_dose", "operation_id", "repeat_of", "repeat_dose"})
     user_id = u.id
     key = str(ext_in.operation_id) if ext_in.operation_id else None
     if (ext_in.repeat_of is None) != (ext_in.repeat_dose is None):
         raise HTTPException(422, "Informe o preparo de origem e a dose juntos.")
     # Keep the original serialized payload for retries from earlier PWA versions.
     exclude = {"repeat_of", "repeat_dose"} if ext_in.repeat_of is None else set()
+    if ext_in.brew_dose is None:
+        exclude.add("brew_dose")
+    elif not key or not ext_in.recipe_id or not ext_in.coffee_id or ext_in.repeat_of:
+        raise HTTPException(422, "Escolha a receita e o café para ajustar a dose.")
     fingerprint = hashlib.sha256(ext_in.model_dump_json(exclude=exclude).encode()).hexdigest()
 
     def result(extraction, dose):
@@ -147,7 +166,7 @@ async def record_extraction(
             raise HTTPException(status_code=400, detail="O café selecionado é inválido.")
 
     coffee_id = payload["coffee_id"]
-    dose = rec.coffee_weight if rec and coffee_id is not None else 0.0
+    dose = (ext_in.brew_dose or rec.coffee_weight) if rec and coffee_id is not None else 0.0
     if ext_in.repeat_of is not None:
         source, recorded = repeat_source(db, user_id, ext_in.repeat_of)
         if not key or not rec or rec.id != source.recipe_id or ext_in.coffee_id != source.coffee_id:

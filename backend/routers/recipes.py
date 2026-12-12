@@ -119,7 +119,7 @@ async def duplicate_recipe(
         raise HTTPException(status_code=404, detail="Receita original não encontrada.")
     clone = Recipe(
         user_id=u.id,
-        coffee_id=origin.coffee_id,
+        coffee_id=None,
         name=f"{origin.name} (Cópia)",
         method=origin.method,
         coffee_weight=origin.coffee_weight,

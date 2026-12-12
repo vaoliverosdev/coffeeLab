@@ -17,35 +17,6 @@ const recipeModal = document.getElementById('recipe-modal');
 
 const recipeStepsBuilder = document.getElementById('recipe-steps-builder');
 
-async function populateRecipeCoffeeDropdown() {
-  const select = document.getElementById('recipe-coffee-select');
-  if (!select) return;
-
-  select.required = false;
-
-  try {
-    const response = await apiFetch('/api/coffees?search=&process=&roast_level=&sort_by=name');
-
-    let coffeesList = Array.isArray(response) ? response : response?.coffees || response?.data || [];
-
-    select.innerHTML = '<option value="" disabled selected>Selecione um café...</option>';
-
-    if (coffeesList.length === 0) {
-      select.innerHTML = '<option value="" disabled selected>Nenhum café no estoque</option>';
-      return;
-    }
-
-    coffeesList.forEach((coffee) => {
-      const option = document.createElement('option');
-      option.value = coffee.id;
-      option.textContent = `${coffee.name}${coffee.roaster ? ` (${coffee.roaster})` : ''}`;
-      select.appendChild(option);
-    });
-  } catch (err) {
-    console.error('Erro ao carregar cafés para a receita:', err);
-  }
-}
-
 async function fetchAndRenderRecipes() {
   if (!state.token || location.hash !== '#/recipes') return;
   const search = document.getElementById('recipe-search')?.value || '';
@@ -85,18 +56,15 @@ function renderRecipeGrid() {
       const ratio = coffeeWeight > 0 ? (waterWeight / coffeeWeight).toFixed(1) : '-';
       const stepsList =
         r.steps && r.steps.length > 0
-          ? `<ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(s)}</li>`).join('')}</ol>`
+          ? `<details><summary>Ver ${r.steps.length} etapas</summary><ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(s)}</li>`).join('')}</ol></details>`
           : '';
-      const coffeeBind = r.coffee
-        ? `<span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-coffees"></use></svg></span> <b>Gr&#227;o:</b> ${escapeHTML(r.coffee.name)}`
-        : `<span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-ai"></use></svg></span> <b>Gr&#227;o:</b> Qualquer gr&#227;o livre`;
       return `
                 <div class="coffee-card recipe-card">
                     <button class="coffee-card-fav" aria-label="${r.is_favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" onclick="window.recipeActions.toggleFav(${id}, ${r.is_favorite})">${r.is_favorite ? '<svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg>'}</button>
                     <div class="coffee-card-content recipe-card-content">
                         <div class="recipe-method-badge">${escapeHTML(r.method)}</div>
                         <h3 class="coffee-card-title">${escapeHTML(r.name)}</h3>
-                        <div class="recipe-coffee-bind">${coffeeBind}</div>
+                        <div class="recipe-coffee-bind">Escolha o grão ao preparar</div>
                         <div class="coffee-meta-grid recipe-meta-grid">
                             <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-scale"></use></svg></span> <b>Caf&#233;:</b> ${escapeHTML(coffeeWeight)}g</div>
                             <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-water"></use></svg></span> <b>&#193;gua:</b> ${escapeHTML(waterWeight)}g <span class="recipe-ratio-tag">1:${escapeHTML(ratio)}</span></div>
@@ -106,10 +74,10 @@ function renderRecipeGrid() {
                         ${r.description ? `<p class="recipe-card-description"><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-note"></use></svg></span> ${escapeHTML(r.description)}</p>` : ''}
                         ${stepsList}
                         <div class="coffee-card-actions recipe-card-actions">
-                            <button class="btn btn-sm btn-prepare" onclick="window.recipeActions.startExtraction(${id})"><span><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span> Preparar</button>
+                            <button class="btn btn-sm btn-prepare" onclick="window.recipeActions.plan(${id})"><span><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span> Preparar</button>
                             <button class="btn btn-sm btn-secondary" onclick="window.recipeActions.openEdit(${id})">Editar</button>
                             <button class="btn btn-sm btn-secondary" onclick="window.recipeActions.duplicate(${id})">Duplicar</button>
-                            <button class="btn btn-sm btn-share" onclick="window.shareCoffeeLabItem('recipe', ${id})">Compartilhar</button>
+                            <button class="btn btn-sm btn-share" onclick="window.shareCoffeeLabItem('recipe', ${id})">Story</button><button type="button" class="btn btn-secondary" data-link-recipe="${id}">Link e QR</button>
                             <button class="btn-danger-text" onclick="window.recipeActions.deleteRecipe(${id})">Excluir</button>
                         </div>
                     </div>
@@ -181,42 +149,16 @@ window.recipeActions = {
     if (r.steps && Array.isArray(r.steps)) {
       r.steps.forEach((s) => addStepRow(s));
     }
-    const select = document.getElementById('recipe-coffee-select');
-    try {
-      state.coffees = await apiFetch('/api/coffees');
-      if (select) {
-        select.innerHTML =
-          '<option value="">Receita Livre (Qualquer grão)</option>' +
-          state.coffees
-            .map((c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`)
-            .join('');
-        select.value = r.coffee_id || '';
-      }
-    } catch (e) {}
     recipeModal.classList.remove('hidden');
   },
 };
 
 document.getElementById('btn-add-recipe')?.addEventListener('click', async () => {
-  populateRecipeCoffeeDropdown();
+
   document.getElementById('recipe-form').reset();
   document.getElementById('form-recipe-id').value = '';
   document.getElementById('modal-recipe-title').innerText = 'Criar Nova Receita';
   if (recipeStepsBuilder) recipeStepsBuilder.innerHTML = '';
-  const select = document.getElementById('recipe-coffee-select');
-  try {
-    state.coffees = await apiFetch('/api/coffees');
-    if (select) {
-      select.innerHTML =
-        '<option value="">Receita Livre (Qualquer grão)</option>' +
-        state.coffees
-          .map(
-            (c) => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}
-    (${escapeHTML(c.roastery)})</option>`,
-          )
-          .join('');
-    }
-  } catch (e) {}
   addStepRow('Pré-infusão inicial com 50g de água por 30 segundos.');
   recipeModal.classList.remove('hidden');
 });
@@ -241,9 +183,7 @@ document.getElementById('recipe-form')?.addEventListener('submit', withSubmissio
   const body = {
     name: document.getElementById('recipe-name-input').value,
     method: document.getElementById('recipe-method-input').value,
-    coffee_id: document.getElementById('recipe-coffee-select').value
-      ? parseInt(document.getElementById('recipe-coffee-select').value)
-      : null,
+    coffee_id: null,
     grind_size: document.getElementById('recipe-grind-input').value || null,
     coffee_weight: parseFloat(document.getElementById('recipe-coffee-weight').value),
     water_weight: parseFloat(document.getElementById('recipe-water-weight').value),

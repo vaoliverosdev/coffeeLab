@@ -1021,3 +1021,52 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
   cursor: pointer;
 }
 .ai-personalize input { width: 18px; height: 18px; flex: none; accent-color: var(--action); }
+
+/* Perfil, preparo e compartilhamento */
+#lab-dialog {
+  margin:auto; color:var(--text); background:var(--surface-raised,var(--surface));
+  border:1px solid var(--border); border-radius:24px; padding:20px; width:min(450px,94vw);
+  max-height:88dvh; overflow:auto; overflow-wrap:anywhere;
+}
+#lab-dialog::backdrop { background:rgb(0 0 0 / .68); }
+#lab-dialog[open], #studio, #studio form, #lab-dialog form { display:grid; gap:14px; }
+#studio, #studio > *, #lab-dialog > *, .studio-row > * { min-width:0; }
+#lab-dialog header, .studio-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+#lab-dialog header .btn { width:auto; flex:none; }
+#lab-dialog header h2 { font-size:1.24rem; }
+#studio { margin:20px 0; overflow-wrap:anywhere; }
+#studio details, .lab-scan { border-top:1px solid var(--border); padding:14px 0; }
+#studio summary, .lab-scan summary, #recipe-grid summary { cursor:pointer; font-weight:650; color:var(--action); }
+#studio details[open] summary, .lab-scan[open] summary { margin-bottom:14px; }
+#studio label, #lab-dialog label { display:block; flex:1; font-size:.9rem; }
+:is(#studio,#lab-dialog,.lab-scan) :is(input:not([type=checkbox]),textarea,select) {
+  width:100%; min-width:0; max-width:100%; color:var(--text); background:var(--surface);
+  border:1px solid var(--border); padding:11px; border-radius:12px; margin:6px 0; font-size:16px;
+}
+#studio input[type=checkbox] { width:auto; }
+#studio small,#lab-dialog small,.lab-scan p { color:var(--text-secondary); line-height:1.5; }
+#lab-status, #brew-total { color:var(--action); }
+#lab-art { height:auto; width:auto; max-width:100%; max-height:49dvh; margin:auto; border-radius:18px; }
+#lab-qr img { margin:12px auto; max-width:100%; height:auto; display:block; }
+.lab-cover { width:100%; height:145px; object-fit:cover; border-radius:16px; }
+.lab-level { background:linear-gradient(125deg,#2b1713,#673a2a 65%,#52233b); border-radius:20px; padding:20px; color:#fff6ec; }
+#studio .lab-level :is(h2,small) { color:#ffdeb7; margin:6px 0; }
+#studio progress { width:100%; height:12px; display:block; accent-color:var(--action); margin:8px 0; }
+.lab-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px; }
+.lab-stats strong { display:block; font-size:1.35rem; }
+.lab-badges { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+.lab-badges span { font-size:.8rem; padding:7px 11px; border:1px solid var(--border); border-radius:22px; color:var(--text-secondary); }
+.lab-badges .earned { background:#ffdaa5; color:#432513; }
+#recipe-grid .recipe-card { border-radius:21px; border-top:3px solid var(--action); }
+#recipe-grid .recipe-card-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+#recipe-grid .btn-prepare, #recipe-grid .btn-danger-text { grid-column:1/-1; }
+#recipe-grid .recipe-card-actions > * { width:100%; min-width:0; margin:0; }
+#recipe-grid .recipe-preview-steps { max-height:none; }
+
+#settings-nav { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
+#settings-nav button {
+  color:var(--text); background:var(--surface-raised); border:1px solid var(--border);
+  border-radius:30px; padding:10px 13px; cursor:pointer; font-weight:600;
+}
+#settings-nav button:is(:focus-visible,:hover) { border-color:var(--action); }
+#view-profile :is(#studio,form,#settings-alerts) { scroll-margin-top:100px; }

@@ -10,14 +10,14 @@ async function fetchAndRenderStats() {
   if (!state.token || location.hash !== '#/stats') return;
 
   try {
-    const extractionsData = await apiFetch('/api/extractions').catch(() => []);
-    const extractionsRaw = Array.isArray(extractionsData) ? extractionsData : [];
-
-    const coffeesData = await apiFetch('/api/coffees').catch(() => []);
-    const coffees = Array.isArray(coffeesData) ? coffeesData : [];
-
-    const sensoryData = await apiFetch('/api/sensory-logs').catch(() => []);
-    const sensory = Array.isArray(sensoryData) ? sensoryData : [];
+    const token = state.token;
+    const [extractionsRaw, coffees, sensory] = await Promise.all(
+      ['/api/extractions', '/api/coffees', '/api/sensory-logs'].map(async path => {
+        const data = await apiFetch(path);
+        return Array.isArray(data) ? data : [];
+      }),
+    );
+    if (token !== state.token || location.hash !== '#/stats') return;
 
     // --- LER OS FILTROS DA TELA ---
     const timeFilter = document.getElementById('stats-filter-time')?.value || 'all';

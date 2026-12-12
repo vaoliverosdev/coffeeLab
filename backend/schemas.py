@@ -274,6 +274,7 @@ class MotorCalculationResponse(BaseModel):
 
 
 class ExtractionCreate(BaseModel):
+    brew_dose: float | None = Field(None, ge=0.1, le=1000, allow_inf_nan=False)
     repeat_of: Optional[int] = Field(None, gt=0)
     repeat_dose: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
     operation_id: Optional[UUID] = None
@@ -285,6 +286,7 @@ class ExtractionCreate(BaseModel):
 
 
 class ExtractionResponse(BaseModel):
+    coffee_weight: float | None = None
     model_config = ConfigDict(from_attributes=True)
 
     id: int

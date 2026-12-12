@@ -3,6 +3,9 @@ import { showToast } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
 
 const SHARE_THEMES = {
+  forest: ['#052a28', '#107560', '#d6fd93'],
+  lavender: ['#201730', '#6544b0', '#ffd4ec'],
+  sunset: ['#401a30', '#bb4433', '#ffce74'],
   espresso: ['#3b2418', '#8a4a2d', '#d39a5d'],
   citrus: ['#2d130d', '#f97316', '#fde68a'],
   berry: ['#24051f', '#be185d', '#f0abfc'],

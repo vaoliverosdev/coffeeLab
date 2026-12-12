@@ -460,3 +460,15 @@ No Explorador sensorial, cada nota conta uma vez por degustação (separe com v�
 O app compara notas percebidas em pelo menos duas degustações com os rótulos de cafés com saldo positivo. Soma as frequências das notas coincidentes e usa a torra destacada e os favoritos para desempatar. Sem coincidências, pode sugerir a torra destacada. As sugestões locais não gastam créditos.
 
 Consultar o Barista IA prepara uma pergunta editável com a opção de resumo marcada. Revise antes do envio. Com a opção ativa, a pergunta inclui médias, notas recorrentes, destaque de torra e indicação de estoque quando disponíveis. Comentários do diário e notas não percebidas ficam fora desse resumo. O chat mantém o contexto habitual de cafés, receitas e mensagens anteriores. A resposta pode mencionar o perfil e fica no histórico da conversa.
+
+## Fase 5 · Perfil, conquistas e compartilhamento
+
+Use a migração Alembic 010. Perfis começam privados. Nome de usuário exclusivo, bio pública, métodos e capa são os únicos dados de identidade exibidos pelo link público. O avatar e as notas da conta continuam privados. A capa é reprocessada e os metadados são descartados. O editor local cria avatares sem enviar o desenho a um serviço de IA.
+
+O progresso usa todos os registros atuais, com 10 XP por preparo e 5 por degustação. Níveis em 0, 50, 150, 350, 750 e 1500 XP. A sequência inclui ontem quando ainda não houve preparo hoje. As metas são três dias de preparo na semana e cinco degustações no mês, em UTC. A retrospectiva exporta um PNG de 1080 × 1920 do mês ou ano corrente.
+
+O formulário de receita não vincula grão. A API preserva a compatibilidade com clientes anteriores. Em Preparar, escolha um café com saldo e ajuste a dose. A água segue a proporção da receita. As instruções escritas não são redimensionadas. A dose confirmada é registrada para a repetição, as estatísticas e a baixa idempotente. A água da repetição usa a proporção atual.
+
+Link e QR criam uma cópia acessível a qualquer pessoa com o link. Revogue o link antes de gerar uma nova versão. Revogar não apaga cópias já importadas. A importação requer uma conta. O editor Story continua disponível para imagens.
+
+Em Cafés, abra Ler embalagem por foto. A leitura local usa o modelo em português do Tesseract, baixado no primeiro uso. Campos identificados por rótulos como Origem, Torra e Variedade, seguidos de dois-pontos, preenchem apenas espaços vazios. A foto de leitura não é enviada ao servidor. Revise tudo antes de confirmar.

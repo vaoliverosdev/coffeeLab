@@ -270,3 +270,20 @@ class StoredImage(Base):
         ForeignKey("cafes.id", ondelete="CASCADE"), unique=True
     )
     content: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class BaristaProfile(Base):
+    __tablename__ = "barista_profiles"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    handle: Mapped[str] = mapped_column(String(24), unique=True)
+    bio: Mapped[str] = mapped_column(String(240))
+    methods: Mapped[str] = mapped_column(String(120))
+    visible: Mapped[bool] = mapped_column(Boolean, default=False)
+    cover: Mapped[Optional[bytes]] = mapped_column(LargeBinary)
+
+
+class RecipeLink(Base):
+    __tablename__ = "recipe_links"
+    recipe_id: Mapped[int] = mapped_column(ForeignKey("recipes.id", ondelete="CASCADE"), primary_key=True)
+    code: Mapped[str] = mapped_column(String(48), unique=True)
+    snapshot: Mapped[dict] = mapped_column(JSON)

@@ -1,15 +1,15 @@
-const CACHE_NAME = "coffee-lab-v18.27";
+const CACHE_NAME = "coffee-lab-v18.28";
 
 const APP_SHELL = [
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.27",
-    "/static/css/catalog.css?v=18.27",
-    "/static/css/preparation.css?v=18.27",
-    "/static/css/barista.css?v=18.27",
-    "/static/css/components.css?v=18.27",
-    "/static/css/responsive.css?v=18.27",
-    "/static/js/app.js?v=18.27",
+    "/static/css/style.css?v=18.28",
+    "/static/css/catalog.css?v=18.28",
+    "/static/css/preparation.css?v=18.28",
+    "/static/css/barista.css?v=18.28",
+    "/static/css/components.css?v=18.28",
+    "/static/css/responsive.css?v=18.28",
+    "/static/js/app.js?v=18.28",
     "/static/js/features/auth.js",
     "/static/js/features/barista.js",
     "/static/js/features/beverages.js",
@@ -17,6 +17,9 @@ const APP_SHELL = [
     "/static/js/features/dashboard.js",
     "/static/js/features/extractions.js",
     "/static/js/features/guided.js",
+    "/static/js/features/studio.js",
+    "/static/js/features/scan.js",
+    "/static/js/shared/vendor.js",
     "/static/js/features/notifications.js",
     "/static/js/features/profile.js",
     "/static/js/features/recipes.js",
@@ -84,7 +87,12 @@ self.addEventListener("fetch", (event) => {
     }
 
     if (request.mode === "navigate") {
-        event.respondWith(networkFirst(request, "/static/index.html"));
+        // Avoid waiting for a sleeping backend when the installed shell is available.
+        const cached = caches.open(CACHE_NAME).then(cache => cache.match("/static/index.html"));
+        const online = networkFirst(request, "/static/index.html");
+        event.waitUntil(online.then(() => undefined));
+        const timeout = new Promise(resolve => setTimeout(resolve, 1400));
+        event.respondWith(Promise.race([online, timeout.then(() => cached)]).then(r => r || online));
         return;
     }
 
@@ -137,7 +145,7 @@ async function networkFirst(request, fallbackPath) {
     try {
         const response = await fetch(request);
         if (response && response.ok) {
-            cache.put(request, response.clone());
+            if (new URL(request.url).pathname === "/") await cache.put(fallbackPath, response.clone()).catch(() => {});
         }
         return response;
     } catch {

@@ -73,6 +73,7 @@ document.getElementById('ai-starters').addEventListener('click', (event) => {
   const choice = event.target.closest('button');
   if (!choice || aiSending || chatInput.value.trim()) return;
   chatInput.value = choice.textContent;
+  if (choice.textContent.includes('meu perfil')) useProfile.checked = true;
   chatInput.focus();
 });
 
@@ -185,12 +186,6 @@ function appendChatMessage(role, text) {
 async function loadAiSessions(autoSelect = false) {
   if (!sessionsListContainer) return;
 
-  if (false && !navigator.onLine) {
-    sessionsListContainer.innerHTML =
-      '<div style="padding: 10px; font-size: 12px; color: #a1a1aa; text-align: center;">Barista IA indisponível offline.</div>';
-    return;
-  }
-
   try {
     const token = state.token;
     const sessions = await apiFetch('/api/ai/sessions');
@@ -201,6 +196,7 @@ async function loadAiSessions(autoSelect = false) {
 
     sessions.forEach((session) => {
       const item = document.createElement('div');
+      item.dataset.session = session.id;
       const isActive = session.id === currentAiSessionId;
       const isDarkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
       const activeBackground = isDarkTheme ? '#27272a' : 'transparent';
@@ -313,13 +309,14 @@ async function selectAiSession(sessionId) {
   aiFeedback.textContent = '';
   const token = state.token;
   currentAiSessionId = sessionId;
+  for (const row of sessionsListContainer.querySelectorAll('[data-session]')) {
+    const selected = Number(row.dataset.session) === sessionId;
+    row.style.background = selected ? 'var(--surface-raised)' : 'transparent';
+    row.style.color = selected ? 'var(--text)' : 'var(--text-secondary)';
+    row.style.borderColor = selected ? 'var(--action)' : 'transparent';
+  }
   if (chatMessagesContainer) chatMessagesContainer.innerHTML = '';
   if (isAiMobileLayout()) aiChatWrapper?.classList.remove('ai-sidebar-open');
-
-  if (false && !navigator.onLine) {
-    appendChatMessage('assistant', 'Barista IA indisponível offline.');
-    return;
-  }
 
   try {
     const messages = await apiFetch(`/api/ai/sessions/${sessionId}/messages`);
@@ -333,7 +330,6 @@ async function selectAiSession(sessionId) {
     appendChatMessage('assistant', 'Barista IA indisponível offline.');
   }
 
-  loadAiSessions(true);
 }
 
 async function renameAiSession(sessionId, currentTitle) {
