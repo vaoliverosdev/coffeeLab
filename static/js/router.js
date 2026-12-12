@@ -15,7 +15,7 @@ const paths = {
   dashboard: 'M3 10 12 3l9 7v10H15v-6H9v6H3Z',
   coffees: 'M5 19C-3 10 12 -2 19 5S12 27 5 19ZM5 19C15 18 8 6 19 5',
   recipes: 'M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 5V3m5 2V3',
-  stock: 'M6 2h12v4l2 14-2 2H6l-2-2L6 6ZM6 6h12M5 19h14M10 16c-4-3 1-9 4-7s0 9-4 7Zm0 0c4-2 0-5 4-7',
+  stock: 'M6 2H18Q19 2 19 3V6C22 13 20 18 21 22H3C4 17 2 14 5 6V3Q5 2 6 2Z',
   extractions: 'M4 6v5h5M4 11a8.5 8.5 0 1 1 1 6M12 8v5l3 2',
   sensory: 'M4 4h12a3 3 0 0 1 3 3v13H4ZM8 4v16m3-11h5m-5 4h3',
   explorer: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM16 8l-2 6-6 2 2-6Z',
@@ -34,6 +34,22 @@ function icon(name) {
   const path = document.createElementNS(ns, 'path');
   path.setAttribute('d', paths[name]);
   svg.append(path);
+  if (name === 'stock') {
+    svg.classList.add('coffee-bag');
+    const layer = (d, color, width = 1.2) => {
+      const detail = document.createElementNS(ns, 'path');
+      detail.setAttribute('d', d);
+      detail.setAttribute('fill', color);
+      detail.setAttribute('stroke-width', width);
+      svg.append(detail);
+      return detail;
+    };
+    layer('M5 6C4 11 3 10 3 22H8C7 17 10 12 5 6Z', '#874b32');
+    layer('M5 6H19M11 4H19M3 22L6 20L8 22M12 19.5H17', 'none');
+    layer('M18.7 13a4.4 4.4 0 1 1-8.8 0 4.4 4.4 0 1 1 8.8 0', '#ffe3b7');
+    layer('M12 15C10 12 15 8 16.5 11S14 17 12 15Z', '#60301d', 0);
+    layer('M12 15C15 14 13.5 12 16.5 11', 'none', 0.85).setAttribute('stroke', '#ffe3b7');
+  }
   return svg;
 }
 navLinks.forEach(link => link.prepend(icon(link.dataset.view || 'logout')));

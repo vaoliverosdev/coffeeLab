@@ -1,15 +1,15 @@
-const CACHE_NAME = "coffee-lab-v18.18";
+const CACHE_NAME = "coffee-lab-v18.19";
 
 const APP_SHELL = [
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.18",
-    "/static/css/catalog.css?v=18.18",
-    "/static/css/preparation.css?v=18.18",
-    "/static/css/barista.css?v=18.18",
-    "/static/css/components.css?v=18.18",
-    "/static/css/responsive.css?v=18.18",
-    "/static/js/app.js?v=18.18",
+    "/static/css/style.css?v=18.19",
+    "/static/css/catalog.css?v=18.19",
+    "/static/css/preparation.css?v=18.19",
+    "/static/css/barista.css?v=18.19",
+    "/static/css/components.css?v=18.19",
+    "/static/css/responsive.css?v=18.19",
+    "/static/js/app.js?v=18.19",
     "/static/js/features/auth.js",
     "/static/js/features/barista.js",
     "/static/js/features/beverages.js",
@@ -36,10 +36,10 @@ const APP_SHELL = [
     "/static/js/shared/state.js",
     "/static/js/shared/ui.js",
     "/static/manifest.json",
-    "/static/icons/icon-32.png?v=18.18",
-    "/static/icons/icon-180.png?v=18.18",
-    "/static/icons/icon-192.png?v=18.18",
-    "/static/icons/icon-512.png?v=18.18"
+    "/static/icons/icon-32.png?v=18.19",
+    "/static/icons/icon-180.png?v=18.19",
+    "/static/icons/icon-192.png?v=18.19",
+    "/static/icons/icon-512.png?v=18.19"
 ];
 
 self.addEventListener("install", (event) => {
