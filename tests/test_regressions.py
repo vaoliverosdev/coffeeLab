@@ -215,6 +215,8 @@ def test_google_user_can_define_password_and_disconnect(monkeypatch):
             json={"current_password": None, "new_password": "ManualPass1"},
         )
         assert set_password.status_code == 200, set_password.text
+        assert client.get("/api/auth/me", headers=headers).status_code == 401
+        headers = {"Authorization": f"Bearer {set_password.json()['access_token']}"}
 
         disconnected = client.delete("/api/auth/me/google", headers=headers)
         assert disconnected.status_code == 200, disconnected.text

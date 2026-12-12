@@ -205,7 +205,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
 
     assert '"display": "standalone"' in manifest
     assert '"purpose": "any maskable"' in manifest
-    assert "coffee-lab-v18.11" in sw
+    assert "coffee-lab-v18.12" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -327,3 +327,44 @@ def test_import_legacy_avatar(tmp_path):
     assert import_images(tmp_path)["available"] == 1
     assert import_images(tmp_path, True)["imported"] == 1
     assert import_images(tmp_path, True)["imported"] == 0
+
+
+def test_session_revocation():
+    from core import create_access_token
+    AUTH_RATE_LIMIT.clear()
+    with TestClient(app) as client:
+        first, user = register_verify_login(client, "sessions")
+        other, _ = register_verify_login(client, "unrelated")
+        email = user["email"]
+        me = "/api/auth/me"
+
+        def bearer(response):
+            assert response.status_code == 200
+            return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+        def login(password):
+            return bearer(client.post("/api/auth/login", json={"email": email, "password": password}))
+
+        def status(headers):
+            return client.get(me, headers=headers).status_code
+
+        legacy = {"Authorization": "Bearer " + create_access_token({"sub": email})}
+        second = login("StrongPass42")
+        assert first != second and status(legacy) == 200
+        change = {"current_password": "wrong", "new_password": "BetterPass42"}
+        assert client.put(me + "/password", headers=first, json=change).status_code == 400
+        assert status(second) == 200
+        change["current_password"] = "StrongPass42"
+        renewed = bearer(client.put(me + "/password", headers=first, json=change))
+        assert status(renewed) == status(other) == 200
+        assert all(status(h) == 401 for h in (first, second, legacy))
+        third = login("BetterPass42")
+        result = client.post("/api/auth/recover", json={"email": email}).json()
+        reset = {"token": result["dev_reset_url"].split("token=")[1], "password": "FreshPass23"}
+        assert client.post("/api/auth/reset-password", json=reset).status_code == 200
+        assert client.post("/api/auth/reset-password", json=reset).status_code == 400
+        assert status(renewed) == status(third) == 401
+        one, two = login("FreshPass23"), login("FreshPass23")
+        assert client.post("/api/auth/logout-all", headers=one).status_code == 200
+        assert status(one) == status(two) == 401
+        assert status(other) == status(login("FreshPass23")) == 200

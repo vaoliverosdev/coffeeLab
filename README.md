@@ -362,3 +362,13 @@ python import_images.py /caminho/backup/uploads --apply
 
 A ferramenta só altera registros que ainda apontam para o mesmo arquivo legado. Pode ser repetida.
 Não remove originais nem recupera arquivos ausentes. Sem backup, envie a foto novamente.
+
+## Sessões da conta (18.12)
+
+A migração 005 adiciona users.session_version. A inicialização da aplicação também atualiza bancos existentes. Tokens anteriores à versão 18.12 continuam válidos até vencer ou até a primeira revogação.
+
+- PUT /api/auth/me/password retorna detail e um novo access_token. Substitua o token anterior no cliente. Todos os anteriores perdem acesso, inclusive os emitidos pelo login Google no Coffee Lab.
+- POST /api/auth/reset-password consome o link uma vez e exige novo login em todos os dispositivos.
+- POST /api/auth/logout-all requer autenticação e encerra todas as sessões do Coffee Lab. O botão Sair comum continua local.
+
+O servidor verifica a versão a cada solicitação autenticada. A revogação não apaga dados offline de outros aparelhos. A fila de alterações fica separada por conta e precisa de nova autenticação para sincronizar.

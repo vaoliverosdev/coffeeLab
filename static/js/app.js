@@ -161,7 +161,7 @@
 
         function isStrongPassword(password, email = '') {
             const emailUser = String(email || '').split('@')[0].toLowerCase();
-            return password.length >= 8 &&
+            return [...password].length >= 8 && new TextEncoder().encode(password).length <= 72 &&
                 /[A-Z]/.test(password) &&
                 /[a-z]/.test(password) &&
                 /\d/.test(password) &&
@@ -177,7 +177,9 @@
             const valid = isStrongPassword(input.value, email);
             hint.classList.toggle('valid', valid);
             hint.classList.toggle('invalid', Boolean(input.value) && !valid);
-            hint.textContent = valid
+            hint.textContent = new TextEncoder().encode(input.value).length > 72
+                ? 'Limite de 72 bytes. Acentos e emojis podem ocupar mais de um byte.'
+                : valid
                 ? 'Senha forte.'
                 : 'Use 8+ caracteres, maiúscula, minúscula e número.';
             return valid;
@@ -879,7 +881,7 @@
     let isSyncingOfflineQueue = false;
 
     function getTokenPayload() {
-        const token = state.token || localStorage.getItem("coffee_lab_token") || localStorage.getItem("token");
+        const token = state.token || localStorage.getItem("coffee_lab_token");
         if (!token || !token.includes(".")) return null;
 
         try {
@@ -1118,7 +1120,7 @@ async function apiFetch(
     options.headers = options.headers || {};
 
     // Busca no state OU no localStorage correto.
-    const token = state.token || localStorage.getItem('coffee_lab_token') || localStorage.getItem('token');
+    const token = state.token || localStorage.getItem('coffee_lab_token');
 
     if (token) {
         options.headers.Authorization = `Bearer ${token}`;
@@ -1188,8 +1190,9 @@ async function apiFetch(
         * A única situação que invalida
         * a sessão é um 401 real.
         */
-        if (response.status === 401) {
-            logout();
+        if (response.status === 401 && token && endpoint !== '/api/auth/login') {
+            // A late response from an old session must not clear a renewed login.
+            if (state.token === token && localStorage.getItem("coffee_lab_token") === token) logout();
 
             throw new Error("Sessão expirada.");
         }
@@ -1335,8 +1338,8 @@ async function apiFetch(
         state.token = token;
         state.user = user;
 
-        localStorage.setItem("coffee_lab_token", token);
         localStorage.setItem("coffee_lab_user", JSON.stringify(user));
+        localStorage.setItem("coffee_lab_token", token);
 
         if (typeof updateUserDOM === "function") {
             updateUserDOM();
@@ -1347,6 +1350,12 @@ async function apiFetch(
         }
     }
 
+    window.addEventListener('storage', event => {
+        if (event.key === 'coffee_lab_token' && state.token !== localStorage.getItem(event.key)) {
+            window.location.reload();
+        }
+    });
+
     function logout() {
         state.token = null;
         state.user = null;
@@ -1354,8 +1363,10 @@ async function apiFetch(
         coffeeGrid?.replaceChildren();
         updateUserDOM(null);
 
-        localStorage.removeItem("coffee_lab_token");
+        document.getElementById('profile-password-form')?.reset();
+        document.getElementById('login-form')?.reset();
         localStorage.removeItem("coffee_lab_user");
+        localStorage.removeItem("coffee_lab_token");
 
         location.hash = "#/dashboard";
         checkAuthUI();
@@ -1366,7 +1377,7 @@ async function apiFetch(
         const authScreen = document.getElementById("auth-screen");
         const appScreen = document.getElementById("app");
 
-        if (!state.token) {
+        if (!state.token || (location.hash.startsWith('#/reset-password?') && getHashParams().get('token'))) {
             appScreen?.classList.add("hidden");
             authScreen?.classList.remove("hidden");
             return;
@@ -1388,7 +1399,10 @@ async function apiFetch(
 
         /* Comportamento Online: validar sessão atualizada */
         try {
-            state.user = await apiFetch("/api/auth/me");
+            const checkedToken = state.token;
+            const profile = await apiFetch("/api/auth/me");
+            if (checkedToken !== state.token) return;
+            state.user = profile;
             localStorage.setItem("coffee_lab_user", JSON.stringify(state.user));
 
             if (typeof updateUserDOM === "function") {
@@ -1397,8 +1411,7 @@ async function apiFetch(
         } catch (error) {
             // Agora só fazemos logout se a culpa for EXATAMENTE do token
             if (error.message === "Sessão expirada.") {
-                console.warn("[Auth] Sessão expirada. Redirecionando para login.");
-                logout();
+                console.warn("[Auth] Sessão expirada.");
             } else {
                 console.warn("[Auth] Servidor inacessível no momento, mantendo sessão local ativa.");
             }
@@ -2368,6 +2381,7 @@ async function apiFetch(
             const hash = window.location.hash || '';
             const token = getHashParams().get('token');
             if (hash.startsWith('#/reset-password') && token) {
+                checkAuthUI();
                 document.getElementById('reset-token').value = token;
                 showAuthForm('reset');
                 return;
@@ -2500,6 +2514,13 @@ async function apiFetch(
 
         document.getElementById('reset-back-to-login')?.addEventListener('click', (e) => {
             e.preventDefault();
+            document.getElementById('reset-password-form').reset();
+            history.replaceState(null, '', window.location.pathname);
+            if (state.token) {
+                checkAuthUI();
+                route();
+                return;
+            }
             showAuthForm('login');
         });
 
@@ -2636,6 +2657,8 @@ async function apiFetch(
                     method: 'POST',
                     body: { token, password }
                 });
+                if (state.token) logout();
+                e.target.reset();
                 showToast(result.detail || 'Senha atualizada.');
                 history.replaceState(null, '', window.location.pathname);
                 showAuthForm('login');
@@ -2687,6 +2710,7 @@ async function apiFetch(
             }
 
             try {
+                const originalToken = state.token;
                 const result = await apiFetch('/api/auth/me/password', {
                     method: 'PUT',
                     body: {
@@ -2694,6 +2718,9 @@ async function apiFetch(
                         new_password: newPassword
                     }
                 });
+                if (state.token !== originalToken) return;
+                state.token = result.access_token;
+                localStorage.setItem('coffee_lab_token', state.token);
                 document.getElementById('profile-password-form').reset();
                 updatePasswordHint('profile-new-password', 'profile-password-hint');
                 state.user = await apiFetch('/api/auth/me');
@@ -2702,6 +2729,25 @@ async function apiFetch(
                 showToast(result.detail || 'Senha alterada com sucesso.');
             } catch (err) {
                 showToast(err.message, 'error');
+            }
+        });
+
+        document.getElementById('logout-all')?.addEventListener('click', async event => {
+            if (!navigator.onLine) return showToast('Conecte-se para encerrar as sessões.', 'error');
+            if (!confirm('Sair de todos os dispositivos, inclusive deste? As ações offline ficarão neste aparelho até você entrar novamente.')) return;
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+                const session = state.token;
+                const result = await apiFetch('/api/auth/logout-all', {method: 'POST'});
+                if (state.token !== session) return;
+                logout();
+                showAuthForm('login');
+                showToast(result.detail);
+            } catch (err) {
+                showToast(err.message, 'error');
+            } finally {
+                button.disabled = false;
             }
         });
 
@@ -3502,7 +3548,7 @@ window.editBeverage = async (id) => {
         chatInput.value = '';
 
         try {
-        const token = state.token || localStorage.getItem("coffee_lab_token") || localStorage.getItem("token");
+        const token = state.token || localStorage.getItem("coffee_lab_token");
 
         const response = await fetch('/api/ai/chat', {
             method: 'POST',
@@ -3716,7 +3762,7 @@ window.editBeverage = async (id) => {
     if (!newTitle || newTitle === currentTitle) return;
 
     try {
-        const token = state.token || localStorage.getItem("coffee_lab_token") || localStorage.getItem("token");
+        const token = state.token || localStorage.getItem("coffee_lab_token");
         const response = await fetch(`/api/ai/sessions/${sessionId}`, {
         method: 'PUT',
         headers: {
@@ -3742,7 +3788,7 @@ window.editBeverage = async (id) => {
     if (!confirm("Tem certeza que deseja excluir esta conversa?")) return;
 
     try {
-        const token = state.token || localStorage.getItem("coffee_lab_token") || localStorage.getItem("token");
+        const token = state.token || localStorage.getItem("coffee_lab_token");
         const response = await fetch(`/api/ai/sessions/${sessionId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
@@ -4558,7 +4604,10 @@ window.editBeverage = async (id) => {
         }
     }
 
-        window.addEventListener('hashchange', route);
+        window.addEventListener('hashchange', () => {
+            if (location.hash.startsWith('#/reset-password?')) handleAuthLinksFromUrl();
+            else route();
+        });
         document.addEventListener('DOMContentLoaded', () => {
             checkAuthUI();
             handleAuthLinksFromUrl();

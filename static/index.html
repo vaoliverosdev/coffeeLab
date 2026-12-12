@@ -18,7 +18,7 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.11">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.12">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -278,7 +278,7 @@
                     <div class="view-header" style="margin-bottom: 16px;">
                         <div>
                             <h2 style="font-size:18px; margin:0;">Segurança da conta</h2>
-                            <p style="margin:4px 0 0;">Altere sua senha mantendo o acesso protegido.</p>
+                            <p style="margin:4px 0 0;">Ao alterar a senha, você continua conectado aqui e sai dos outros dispositivos.</p>
                         </div>
                     </div>
                     <form id="profile-password-form">
@@ -299,6 +299,9 @@
                         </div>
                         <button type="submit" class="btn btn-secondary">Alterar senha</button>
                     </form>
+                    <button type="button" class="btn btn-secondary" id="logout-all" style="margin-top:16px">
+                        Sair de todos os dispositivos
+                    </button>
                 </div>
 
                 <div class="card notification-settings-card" style="margin-top: 20px;">
@@ -1145,6 +1148,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script src="/static/js/app.js?v=18.11"></script>
+    <script src="/static/js/app.js?v=18.12"></script>
 </body>
 </html>

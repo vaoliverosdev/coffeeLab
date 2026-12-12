@@ -24,7 +24,7 @@ from sqlalchemy import or_, desc
 from pydantic import BaseModel, field_validator
 from core import (
     Base, engine, get_db, hash_password, verify_password, 
-    create_access_token, User, UserCreate, UserLogin, 
+    create_access_token, PasswordChanged, User, UserCreate, UserLogin,
     UserResponse, Token, ProfileUpdate, PasswordChangeRequest, PasswordRecoveryRequest, PasswordResetRequest,
     EmailVerificationRequest, GoogleLoginRequest, AuthActionResponse, NotificationItem,
     ALGORITHM, get_settings, utc_now, validate_runtime_settings,
@@ -47,6 +47,7 @@ def get_allowed_origins() -> list[str]:
 def ensure_auth_columns() -> None:
     if engine.dialect.name == "sqlite":
         sqlite_columns = {
+            "session_version": "INTEGER NOT NULL DEFAULT 0",
             "email_verified": "BOOLEAN NOT NULL DEFAULT 0",
             "email_verification_token_hash": "VARCHAR(128)",
             "email_verification_expires_at": "TIMESTAMP",
@@ -68,6 +69,7 @@ def ensure_auth_columns() -> None:
         return
 
     statements = [
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_token_hash VARCHAR(128)",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_expires_at TIMESTAMP",
@@ -224,19 +226,25 @@ async def add_security_headers(request: Request, call_next):
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
 
+def issue_session(email: str, version: int) -> str:
+    return create_access_token({"sub": email, "sv": version, "jti": secrets.token_hex(16)})
+
+
 async def get_current_user(db: Session = Depends(get_db), token: str = None):
     if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token ausente")
     try:
-        payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM], options={"require_exp": True, "require_sub": True})
         email: str = payload.get("sub")
         if email is None: 
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão expirada")
     user = db.query(User).filter(User.email == email).first()
-    if user is None: 
-        raise HTTPException(status_code=404, detail="Usuário não encontrado")
+    # Pre-18.12 sessions expire normally unless revoked by an account action.
+    version = payload.get("sv", 0)
+    if user is None or type(version) is not int or version != user.session_version:
+        raise HTTPException(401, "Sessão encerrada. Entre novamente.")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Conta indisponível.")
     return user
@@ -294,7 +302,7 @@ def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db
     u = db.query(User).filter(User.email == credentials.email.lower()).first()
     if not u:
         raise HTTPException(status_code=401, detail="E-mail ou senha incorretos.")
-    if not verify_password(credentials.password, u.hashed_password):
+    if not u.password_login_enabled or not verify_password(credentials.password, u.hashed_password):
         raise HTTPException(status_code=401, detail="E-mail ou senha incorretos.")
     if not u.is_active:
         raise HTTPException(status_code=403, detail="Conta indisponível.")
@@ -303,7 +311,7 @@ def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db
             status_code=403,
             detail="Verifique seu e-mail antes de entrar. Use o link enviado ou solicite um novo.",
         )
-    return {"access_token": create_access_token(data={"sub": u.email}), "token_type": "bearer", "user": u}
+    return {"access_token": issue_session(u.email, u.session_version), "token_type": "bearer", "user": u}
 
 @app.post("/api/auth/resend-verification", response_model=AuthActionResponse)
 def resend_verification(req: PasswordRecoveryRequest, request: Request, db: Session = Depends(get_db)):
@@ -360,19 +368,21 @@ def recover_password(req: PasswordRecoveryRequest, request: Request, db: Session
 def reset_password(req: PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
     check_auth_rate_limit(request, "reset-password", limit=8, minutes=20)
     token_hash = hash_token(req.token)
-    user = db.query(User).filter(User.password_reset_token_hash == token_hash).first()
-    if not user:
-        raise HTTPException(status_code=400, detail="Link de recuperação inválido.")
-    if user.password_reset_expires_at and user.password_reset_expires_at < utc_now():
-        raise HTTPException(status_code=400, detail="Link de recuperação expirado. Solicite um novo.")
-
-    user.hashed_password = hash_password(req.password)
-    user.password_login_enabled = True
-    user.password_reset_token_hash = None
-    user.password_reset_expires_at = None
-    user.email_verified = True
+    valid = db.query(User).filter(User.password_reset_token_hash == token_hash,
+                                  User.password_reset_expires_at > utc_now(), User.is_active.is_(True))
+    if not valid.first():
+        raise HTTPException(400, "Link inválido ou expirado. Solicite um novo.")
+    # Consume the link and revoke existing sessions in the same conditional write.
+    changed = valid.update({
+        User.hashed_password: hash_password(req.password),
+        User.password_login_enabled: True, User.email_verified: True,
+        User.password_reset_token_hash: None, User.password_reset_expires_at: None,
+        User.session_version: User.session_version + 1,
+    }, synchronize_session=False)
+    if changed != 1:
+        raise HTTPException(400, "Link inválido ou expirado. Solicite um novo.")
     db.commit()
-    return {"detail": "Senha atualizada com sucesso. Entre usando a nova senha."}
+    return {"detail": "Senha atualizada. Todas as sessões foram encerradas. Entre novamente."}
 
 @app.post("/api/auth/google", response_model=Token)
 async def google_login(req: GoogleLoginRequest, request: Request, db: Session = Depends(get_db)):
@@ -409,7 +419,7 @@ async def google_login(req: GoogleLoginRequest, request: Request, db: Session = 
             user.avatar_url = profile["avatar_url"]
     db.commit()
     db.refresh(user)
-    return {"access_token": create_access_token(data={"sub": user.email}), "token_type": "bearer", "user": user}
+    return {"access_token": issue_session(user.email, user.session_version), "token_type": "bearer", "user": user}
 
 @app.get("/api/auth/me", response_model=UserResponse)
 async def get_me(authorization: Annotated[str | None, Depends(get_token_from_header)] = None, db: Session = Depends(get_db)):
@@ -423,26 +433,46 @@ async def update_profile(profile_data: ProfileUpdate, authorization: Annotated[s
     db.commit(); db.refresh(u)
     return u
 
-@app.put("/api/auth/me/password", response_model=AuthActionResponse)
+@app.put("/api/auth/me/password", response_model=PasswordChanged)
 async def change_password(
-    req: PasswordChangeRequest,
+    req: PasswordChangeRequest, request: Request,
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
+    check_auth_rate_limit(request, f"change-password:{u.id}")
     if u.password_login_enabled and not req.current_password:
         raise HTTPException(status_code=400, detail="Informe a senha atual.")
     if u.password_login_enabled and not verify_password(req.current_password, u.hashed_password):
-        raise HTTPException(status_code=401, detail="Senha atual incorreta.")
+        raise HTTPException(status_code=400, detail="Senha atual incorreta.")
     if u.password_login_enabled and verify_password(req.new_password, u.hashed_password):
         raise HTTPException(status_code=400, detail="A nova senha precisa ser diferente da senha atual.")
 
-    u.hashed_password = hash_password(req.new_password)
-    u.password_login_enabled = True
-    u.password_reset_token_hash = None
-    u.password_reset_expires_at = None
+    version = u.session_version + 1
+    email = u.email
+    changed = db.query(User).filter_by(id=u.id, session_version=u.session_version, is_active=True).update({
+        User.hashed_password: hash_password(req.new_password),
+        User.password_login_enabled: True, User.password_reset_token_hash: None,
+        User.password_reset_expires_at: None, User.session_version: version,
+    }, synchronize_session=False)
+    if changed != 1:
+        raise HTTPException(401, "Sessão encerrada. Entre novamente.")
     db.commit()
-    return {"detail": "Senha alterada com sucesso."}
+    return {"detail": "Senha atualizada. Os outros dispositivos foram desconectados.",
+            "access_token": issue_session(email, version)}
+
+
+@app.post("/api/auth/logout-all", response_model=AuthActionResponse)
+async def logout_all(authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
+                     db: Session = Depends(get_db)):
+    user = await get_current_user(db, token=authorization)
+    changed = db.query(User).filter_by(id=user.id, session_version=user.session_version).update(
+        {User.session_version: User.session_version + 1}, synchronize_session=False)
+    if not changed:
+        raise HTTPException(401, "Sessão encerrada.")
+    db.commit()
+    return {"detail": "Todas as sessões foram encerradas."}
+
 
 @app.post("/api/auth/me/google", response_model=UserResponse)
 async def connect_google_account(

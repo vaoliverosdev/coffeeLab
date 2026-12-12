@@ -65,6 +65,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    session_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     bio: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -176,7 +177,10 @@ def get_db():
 # --- SEGURANÇA ---
 ALGORITHM = "HS256"
 def hash_password(p: str) -> str: return bcrypt.hashpw(p.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-def verify_password(p: str, h: str) -> bool: return bcrypt.checkpw(p.encode('utf-8'), h.encode('utf-8'))
+def verify_password(p: str, h: str) -> bool:
+    raw = p.encode("utf-8")
+    return len(raw) <= 72 and bcrypt.checkpw(raw, h.encode("utf-8"))
+
 def create_access_token(data: dict, d: Optional[timedelta] = None) -> str:
     encode = data.copy()
     encode.update({"exp": int((datetime.now(timezone.utc) + (d or timedelta(days=7))).timestamp())})
@@ -186,6 +190,8 @@ def create_access_token(data: dict, d: Optional[timedelta] = None) -> str:
 COMMON_PASSWORDS = {"12345", "123456", "12345678", "123456789", "password", "senha123", "abcde", "abcdef"}
 
 def validate_password_strength(password: str, email: str | None = None) -> str:
+    if len(password.encode("utf-8")) > 72:
+        raise ValueError("A senha deve ter até 72 bytes em UTF-8.")
     if len(password) < 8:
         raise ValueError("A senha precisa ter pelo menos 8 caracteres.")
     if password.lower() in COMMON_PASSWORDS:
@@ -244,6 +250,11 @@ class AuthActionResponse(BaseModel):
     detail: str
     dev_verification_url: Optional[str] = None
     dev_reset_url: Optional[str] = None
+
+class PasswordChanged(BaseModel):
+    detail: str
+    access_token: str
+
 
 class NotificationItem(BaseModel):
     id: str
