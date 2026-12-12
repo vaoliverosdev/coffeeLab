@@ -86,7 +86,7 @@ function renderCoffeeGrid() {
   coffeeGrid.innerHTML = state.coffees
     .map((c) => {
       const id = safeId(c.id);
-      const scaScore = Number(c.sca_score);
+      const scaScore = c.sca_score == null ? null : Number(c.sca_score);
       const photoUrl = c.photo_url ? escapeHTML(c.photo_url) : '';
       return `
             <div class="coffee-card">

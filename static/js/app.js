@@ -44,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sidebar.inert = mobile ? !open : appShell.classList.contains('app-sidebar-hidden');
     appMenuToggle.setAttribute('aria-expanded', String(!sidebar.inert));
     document.querySelector('#main').inert = open;
+    document.querySelector('.quick-nav').inert = open;
     document.querySelector('.topbar').inert = open;
   }
 

@@ -20,8 +20,8 @@ async function fetchAndRenderBeverages() {
 
     if (!beverages || beverages.length === 0) {
       list.innerHTML = emptyStateHTML({
-        title: 'Seu cardapio autoral ainda esta em branco',
-        copy: 'Crie bebidas com espresso, leite, gelo ou assinatura da casa para salvar proporcoes e ideias.',
+        title: 'Crie sua primeira bebida',
+        copy: 'Anote as proporções de café, leite e gelo para repetir sua combinação favorita.',
         action: 'btn-open-beverage-modal',
         label: 'Criar bebida',
       });

@@ -54,7 +54,7 @@ function renderStockTable() {
                     ${
                       !item.is_opened
                         ? `<button class="btn btn-sm btn-secondary"
-    style="color:#eab308; border-color:#eab308;"
+    style="color:var(--action); border-color:var(--action);"
     onclick="window.stockActions.openPackage(${id})">Abrir</button>`
                         : ''
                     }

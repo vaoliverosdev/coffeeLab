@@ -71,7 +71,7 @@ function renderRecipeGrid() {
   if (state.recipes.length === 0) {
     recipeGrid.innerHTML = emptyStateHTML({
       title: 'Nenhuma receita calibrada ainda',
-      copy: 'Crie uma receita base para repetir seus melhores preparos e usar o modo guiado com cronometro.',
+      copy: 'Crie uma receita base para repetir seus melhores preparos e usar o modo guiado com cronômetro.',
       action: 'btn-add-recipe',
       label: 'Criar receita',
     });
@@ -288,6 +288,7 @@ document.getElementById('recipe-form')?.addEventListener('submit', withSubmissio
 document.getElementById('btn-filter-recipe-fav')?.addEventListener('click', function () {
   state.recipeFilterFav = !state.recipeFilterFav;
   this.classList.toggle('active', state.recipeFilterFav);
+  this.setAttribute('aria-pressed', String(state.recipeFilterFav));
   fetchAndRenderRecipes();
 });
 

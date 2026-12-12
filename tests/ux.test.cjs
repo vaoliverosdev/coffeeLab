@@ -35,3 +35,16 @@ test('a pending form blocks duplicate submissions and releases the button on err
   assert.equal(button.textContent, 'Salvar café');
   assert.equal(form['aria-busy'], undefined);
 });
+
+test('mobile shortcuts lead to existing views in the full navigation', () => {
+  const html = fs.readFileSync('static/index.html', 'utf8');
+  const nav = html.match(/<nav class="quick-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
+  const tabs = [...nav.matchAll(/href="#\/([^"]+)" data-view="([^"]+)"/g)];
+  assert.equal(tabs.length, 5);
+  assert.equal(new Set(tabs.map(tab => tab[1])).size, tabs.length);
+  for (const [, route, view] of tabs) {
+    assert.equal(route, view);
+    assert.ok(html.includes('id="view-' + view + '"'));
+    assert.ok(html.includes('class="nav-link" data-view="' + view + '"'));
+  }
+});

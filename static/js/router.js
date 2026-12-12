@@ -10,7 +10,44 @@ import { loadStats } from './features/theme.js';
 
 const views = document.querySelectorAll('.view');
 
-const navLinks = document.querySelectorAll('.nav-link');
+const navLinks = document.querySelectorAll('.nav-link, .quick-nav a');
+const paths = {
+  dashboard: 'M3 10 12 3l9 7v10H15v-6H9v6H3Z',
+  coffees: 'M5 19C-3 10 12 -2 19 5S12 27 5 19ZM5 19C15 18 8 6 19 5',
+  recipes: 'M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 5V3m5 2V3',
+  stock: 'M3 7l9-4 9 4-9 4ZM3 7v10l9 4 9-4V7M12 11v10M8 5l9 4',
+  extractions: 'M4 6v5h5M4 11a8.5 8.5 0 1 1 1 6M12 8v5l3 2',
+  sensory: 'M4 4h12a3 3 0 0 1 3 3v13H4ZM8 4v16m3-11h5m-5 4h3',
+  explorer: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM16 8l-2 6-6 2 2-6Z',
+  beverages: 'M5 8h14l-2 13H7ZM12 8l2-5h4M6 13h12',
+  ai: 'M10 4Q11 12 18 13Q11 14 10 22Q9 14 2 13Q9 12 10 4ZM19 2v6m-3-3h6',
+  stats: 'M4 20v-8m8 8V4m8 16V9',
+  profile: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
+  logout: 'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('lab-icon');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', paths[name]);
+  svg.append(path);
+  return svg;
+}
+navLinks.forEach(link => link.prepend(icon(link.dataset.view || 'logout')));
+document.querySelectorAll('.logo-icon').forEach(logo => logo.replaceChildren(icon('coffees')));
+views.forEach(view => {
+  const name = view.id.slice(5);
+  const title = view.querySelector('h1');
+  if (title && !['dashboard', 'ai'].includes(name)) title.prepend(icon(name));
+});
+document.querySelectorAll('#view-stats select[id^="stats-filter-"]').forEach(select => {
+  select.addEventListener('change', loadStats);
+});
+let previousView;
+
 
 function route() {
   const hash = location.hash.replace('#', '') || '/dashboard';
@@ -23,7 +60,14 @@ function route() {
   });
   views.forEach((v) => v.classList.remove('active'));
   const activeView = document.getElementById('view-' + name);
-  if (activeView) activeView.classList.add('active');
+  if (activeView) {
+    activeView.classList.add('active');
+    if (previousView !== name) {
+      document.getElementById('main').scrollTop = 0;
+      document.scrollingElement.scrollTop = 0;
+      previousView = name;
+    }
+  }
 
   if (name === 'dashboard') fetchAndRenderDashboard();
   if (name === 'coffees') fetchAndRenderCoffees();

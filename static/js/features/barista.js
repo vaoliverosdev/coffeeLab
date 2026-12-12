@@ -55,6 +55,13 @@ window.sendAiPrompt = function (promptText) {
   }
 };
 
+document.getElementById('ai-starters').addEventListener('click', (event) => {
+  const choice = event.target.closest('button');
+  if (!choice || aiSending || chatInput.value.trim()) return;
+  chatInput.value = choice.textContent;
+  chatInput.focus();
+});
+
 const aiFeedback = document.getElementById('ai-feedback');
 
 let aiSending = false;

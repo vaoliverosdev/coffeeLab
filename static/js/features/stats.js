@@ -204,7 +204,11 @@ function renderCoffeeActivityCalendar(extractions) {
 
   const activeDays = days.filter((day) => day.count > 0).length;
   const totalCups = days.reduce((sum, day) => sum + day.count, 0);
-  if (summary) summary.innerText = `${activeDays} dias ativos · ${totalCups} cafés`;
+  if (summary) {
+    const daysLabel = activeDays === 1 ? '1 dia ativo' : activeDays + ' dias ativos';
+    const cupsLabel = totalCups === 1 ? '1 café' : totalCups + ' cafés';
+    summary.innerText = daysLabel + ' · ' + cupsLabel;
+  }
 
   container.innerHTML = days
     .map((day) => {

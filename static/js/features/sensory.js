@@ -25,10 +25,10 @@ function renderSensoryLogsList() {
   if (!state.sensoryLogs || !Array.isArray(state.sensoryLogs) || state.sensoryLogs.length === 0) {
     container.innerHTML = emptyStateHTML({
       icon: '&#9997;',
-      title: 'Treine seu paladar desde a primeira xicara',
-      copy: 'Registre aroma, acidez, corpo, docura e finalizacao para o explorador sensorial revelar seu perfil.',
+      title: 'Como foi a primeira xícara?',
+      copy: 'Avalie o aroma, a acidez, o corpo, a doçura e a finalização para descobrir seu perfil.',
       action: 'btn-open-sensory-modal',
-      label: 'Nova degustacao',
+      label: 'Nova degustação',
     });
     return;
   }

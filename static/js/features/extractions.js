@@ -45,8 +45,8 @@ function renderExtractionsTimeline() {
   if (!container) return;
   if (!state.extractions || !Array.isArray(state.extractions) || state.extractions.length === 0) {
     container.innerHTML = emptyStateHTML({
-      title: 'Seu historico de preparo vai nascer aqui',
-      copy: 'Prepare uma receita no modo guiado para registrar tempo, grao, avaliacao e notas da xicara.',
+      title: 'Seu primeiro preparo começa aqui',
+      copy: 'Use o modo guiado para registrar o tempo, o grão e as notas da xícara.',
       href: '#/recipes',
       label: 'Preparar receita',
     });
