@@ -2,7 +2,7 @@ from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import desc
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, contains_eager
 
 from backend.database import get_db
 from backend.models import Coffee, Stock, StockMovement
@@ -20,7 +20,7 @@ async def list_stock(
     u = await get_current_user(db, token=authorization)
     return (
         db.query(Stock)
-        .join(Coffee)
+        .join(Coffee).options(contains_eager(Stock.coffee))
         .filter(Coffee.user_id == u.id)
         .order_by(Stock.current_quantity.asc())
         .all()

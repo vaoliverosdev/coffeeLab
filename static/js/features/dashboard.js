@@ -5,27 +5,10 @@ import { apiFetch } from '../shared/api.js';
 async function fetchAndRenderDashboard() {
   const currentView = location.hash.replace('#', '').replace('/', '') || 'dashboard';
   if (!state.token || currentView !== 'dashboard') return;
+  const token = state.token;
   try {
-    const [coffeesData, stockData, recipesData, extractionsData] = await Promise.all([
-      apiFetch('/api/coffees').catch(() => []),
-      apiFetch('/api/stock').catch(() => []),
-      apiFetch('/api/recipes').catch(() => []),
-      apiFetch('/api/extractions').catch(() => []),
-    ]);
-
-    const coffees = Array.isArray(coffeesData) ? coffeesData : [];
-    const stock = Array.isArray(stockData) ? stockData : [];
-    const recipes = Array.isArray(recipesData) ? recipesData : [];
-    const extractions = Array.isArray(extractionsData) ? extractionsData : [];
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const todayExtractions = extractions.filter((ext) => {
-      const rawDate = ext.extraction_date || ext.created_at;
-      return rawDate && new Date(rawDate).toISOString().slice(0, 10) === todayKey;
-    });
-    const lowStock = stock.filter(
-      (item) => Number(item.current_quantity || 0) <= Number(item.min_quantity || 0),
-    );
-    const favoriteCoffee = coffees.find((c) => c.is_favorite) || coffees[0];
+    const summary = await apiFetch('/api/dashboard');
+    if (state.token !== token) return;
 
     const setText = (id, value) => {
       const el = document.getElementById(id);
@@ -36,32 +19,32 @@ async function fetchAndRenderDashboard() {
       if (el) el.setAttribute('href', href);
     };
 
-    setText('dashboard-main-metric', String(todayExtractions.length));
+    setText('dashboard-main-metric', String(summary.today));
     setText(
       'dashboard-main-note',
-      todayExtractions.length > 0
+      summary.today > 0
         ? 'Seu ritual ja entrou no historico. Avalie a xicara no Diario Sensorial.'
         : 'Comece por uma receita guiada e registre a extracao para acompanhar sua evolucao.',
     );
-    setText('dashboard-fav-coffee', favoriteCoffee ? favoriteCoffee.name : 'Cadastre seu primeiro grao');
-    setText('dashboard-low-stock', `${lowStock.length} item${lowStock.length === 1 ? '' : 's'}`);
-    setText('dashboard-recipes-count', String(recipes.length));
+    setText('dashboard-fav-coffee', summary.favorite ? summary.favorite : 'Cadastre seu primeiro grao');
+    setText('dashboard-low-stock', `${summary.low_stock} item${summary.low_stock === 1 ? '' : 's'}`);
+    setText('dashboard-recipes-count', String(summary.recipes));
 
-    if (lowStock.length > 0) {
+    if (summary.low_stock > 0) {
       setText('dashboard-next-title', 'Revise o estoque antes do proximo preparo');
       setText(
         'dashboard-next-copy',
-        `${lowStock[0].coffee?.name || 'Um cafe'} esta perto do limite. Ajuste a quantidade ou registre uma compra.`,
+        `${summary.low_name || 'Um cafe'} esta perto do limite. Ajuste a quantidade ou registre uma compra.`,
       );
       setHref('dashboard-next-link', '#/stock');
-    } else if (recipes.length > 0) {
+    } else if (summary.recipes > 0) {
       setText('dashboard-next-title', 'Prepare sua melhor receita salva');
       setText(
         'dashboard-next-copy',
         'Escolha uma receita, use o modo guiado e deixe o Coffee Lab registrar o resultado.',
       );
       setHref('dashboard-next-link', '#/recipes');
-    } else if (coffees.length > 0) {
+    } else if (summary.coffees > 0) {
       setText('dashboard-next-title', 'Transforme seu grao em receita');
       setText(
         'dashboard-next-copy',
@@ -78,12 +61,14 @@ async function fetchAndRenderDashboard() {
     }
 
     renderOnboardingSteps({
-      coffeesCount: coffees.length,
-      stockCount: stock.length,
-      recipesCount: recipes.length,
-      extractionsCount: extractions.length,
+      coffeesCount: summary.coffees,
+      stockCount: summary.stock,
+      recipesCount: summary.recipes,
+      extractionsCount: Number(summary.has_extractions),
     });
   } catch (err) {
+    if (token !== state.token) return;
+    document.getElementById('dashboard-main-note').textContent = 'Resumo indisponivel. Tente novamente ao reconectar.';
     console.warn('Dashboard indisponivel:', err);
   }
 }

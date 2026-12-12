@@ -6,7 +6,7 @@ import { fetchAndRenderExtractions } from './features/extractions.js';
 import { fetchAndRenderSensoryLogs, fetchAndRenderSensoryExplorer } from './features/sensory.js';
 import { fetchAndRenderBeverages } from './features/beverages.js';
 import { refreshAiUsage, loadAiSessions } from './features/barista.js';
-import { fetchAndRenderStats } from './features/stats.js';
+import { loadStats } from './features/theme.js';
 
 const views = document.querySelectorAll('.view');
 
@@ -32,7 +32,7 @@ function route() {
     refreshAiUsage();
     loadAiSessions(true);
   }
-  if (name === 'stats') fetchAndRenderStats();
+  if (name === 'stats') loadStats();
 
   setTimeout(() => {
     const motorCoffee = document.getElementById('motor-coffee');

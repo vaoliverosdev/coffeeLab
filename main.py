@@ -1,12 +1,18 @@
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from time import perf_counter
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.bootstrap import ensure_auth_columns, get_allowed_origins
+from backend.bootstrap import (
+    ensure_auth_columns,
+    ensure_history_index,
+    get_allowed_origins,
+)
 from backend.config import validate_runtime_settings
 from backend.database import Base, engine
 from backend.routers import (
@@ -14,6 +20,7 @@ from backend.routers import (
     barista,
     beverages,
     coffees,
+    dashboard,
     extractions,
     images,
     notifications,
@@ -28,6 +35,7 @@ async def lifespan(app: FastAPI):
     validate_runtime_settings()
     Base.metadata.create_all(bind=engine)
     ensure_auth_columns()
+    ensure_history_index()
     yield
 
 
@@ -45,7 +53,24 @@ app.add_middleware(
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
-    response = await call_next(request)
+    start = perf_counter()
+    status = 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+    finally:
+        elapsed = (perf_counter() - start) * 1000
+        if request.url.path.startswith("/api/") and (elapsed >= 500 or status >= 400):
+            route = getattr(request.scope.get("route"), "path", "unmatched")
+            logging.getLogger("uvicorn.error").warning(
+                "api method=%s route=%s status=%d duration_ms=%.1f",
+                request.method,
+                route,
+                status,
+                elapsed,
+            )
+    if request.url.path.startswith("/api/"):
+        response.headers["Server-Timing"] = f"app;dur={elapsed:.1f}"
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -59,6 +84,7 @@ async def add_security_headers(request: Request, call_next):
 
 
 for api in (
+    dashboard,
     auth,
     images,
     coffees,

@@ -1,13 +1,14 @@
 import { state } from '../shared/state.js';
 import { coffeeGrid } from './coffees.js';
 import { apiFetch } from '../shared/api.js';
-import { photoObserver } from '../shared/photos.js';
+import { photoObserver, clearPhotos } from '../shared/photos.js';
 import { updateUserDOM } from './profile.js';
 import { route } from '../router.js';
 import { updateConnectionStatus } from '../offline/queue.js';
 import { resetChat } from './barista.js';
 
 function saveSession(token, user) {
+  if (state.token !== token) clearPhotos();
   state.token = token;
   state.user = user;
 
@@ -33,6 +34,12 @@ function logout() {
   state.token = null;
   state.user = null;
   resetChat();
+  clearPhotos();
+  state.extractions = [];
+  document.getElementById('extractions-timeline')?.replaceChildren();
+  for (const id of ['fav-coffee', 'main-metric', 'main-note', 'low-stock', 'recipes-count', 'next-copy', 'next-title', 'onboarding-steps']) {
+    document.getElementById('dashboard-' + id)?.replaceChildren();
+  }
   photoObserver.disconnect();
   coffeeGrid?.replaceChildren();
   updateUserDOM(null);

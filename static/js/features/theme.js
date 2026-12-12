@@ -1,4 +1,13 @@
-import { fetchAndRenderStats } from './stats.js';
+import { showToast } from '../shared/ui.js';
+
+export async function loadStats() {
+  try {
+    const stats = await import('./stats.js');
+    await stats.fetchAndRenderStats();
+  } catch {
+    showToast('Nao foi possivel abrir as estatisticas. Recarregue a pagina.', 'error');
+  }
+}
 
 function toggleTheme() {
   const root = document.documentElement;
@@ -10,8 +19,8 @@ function toggleTheme() {
   localStorage.setItem('coffeelab-theme', newTheme);
 
   // Redesenha os gráficos com as cores do novo tema se estiver na página de estatísticas.
-  if (location.hash === '#/stats' && typeof fetchAndRenderStats === 'function') {
-    fetchAndRenderStats();
+  if (location.hash === '#/stats') {
+    loadStats();
   }
 }
 

@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     LargeBinary,
     String,
@@ -149,6 +150,7 @@ class Recipe(Base):
 
 class Extraction(Base):
     __tablename__ = "extractions"
+    __table_args__ = (Index("ix_extractions_user_date_id", "user_id", "extraction_date", "id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(

@@ -2,6 +2,26 @@ import { state } from './state.js';
 
 const imageRequests = new Map();
 
+const photos = new Map();
+const maxBytes = 8 * 1024 * 1024;
+let bytes = 0;
+export function clearPhotos() {
+  photos.clear();
+  imageRequests.clear();
+  bytes = 0;
+}
+
+function remember(url, blob, token) {
+  if (photos.has(url) || blob.size > maxBytes) return;
+  while (bytes + blob.size > maxBytes || photos.size >= 24) {
+    const key = photos.keys().next().value;
+    bytes -= photos.get(key).blob.size;
+    photos.delete(key);
+  }
+  photos.set(url, { token, blob });
+  bytes += blob.size;
+}
+
 const activePhotos = new WeakMap();
 
 async function displayPhoto(img, url, fallback) {
@@ -20,6 +40,8 @@ async function displayPhoto(img, url, fallback) {
   try {
     const pending = imageRequests.get(url);
     let request = pending?.token === token ? pending.request : null;
+    const cached = photos.get(url);
+    if (cached && cached.token === token) request = Promise.resolve(cached.blob);
     if (!request) {
       request = fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
@@ -37,6 +59,7 @@ async function displayPhoto(img, url, fallback) {
     }
     const blob = await request;
     if (!current()) return;
+    remember(url, blob, token);
     const src = URL.createObjectURL(blob);
     img.src = src;
     try {

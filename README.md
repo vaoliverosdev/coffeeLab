@@ -422,3 +422,11 @@ python -m pip check
 ```
 
 A revisão 007 cria as tabelas de conversas quando ausentes. Em bancos anteriores já criados pela aplicação, preserva o histórico. O downgrade para 006 também mantém essas tabelas.
+
+## Desempenho
+
+- O painel usa GET /api/dashboard com contagem do dia em UTC e dados da conta autenticada.
+- GET /api/extractions aceita limit de 1 a 100 e offset a partir de zero. Sem limite, devolve o historico completo para clientes antigos e estatisticas. A linha do tempo pede 21 registros para exibir 20 e detectar a proxima pagina.
+- A migracao 008 cria o indice por usuario, data e ID. A inicializacao tambem garante sua existencia em instalacoes sem migracoes automaticas.
+- Server-Timing informa os milissegundos ate a resposta da API ficar pronta para envio. Erros HTTP e chamadas a partir de 500 ms geram avisos com metodo, modelo da rota, status e tempo.
+- O cache de fotos privadas em memoria guarda ate 24 imagens ou 8 MiB por sessao. Sair da conta limpa esse cache.

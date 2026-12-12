@@ -208,7 +208,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
 
     assert '"display": "standalone"' in manifest
     assert '"purpose": "any maskable"' in manifest
-    assert "coffee-lab-v18.14" in sw
+    assert "coffee-lab-v18.15" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -466,3 +466,32 @@ def test_barista_quotas_costs_and_outages(monkeypatch):
         with SessionLocal() as db:
             assert db.query(AIUsage).filter_by(user_id=user["id"]).count() == 6
         assert not replies
+
+
+def test_dashboard_and_history_pages():
+    from sqlalchemy import event
+
+    with TestClient(app) as client:
+        headers, _ = register_verify_login(client, "timeline")
+        other, _ = register_verify_login(client, "separate")
+        for name in ["Bourbon", "Catuai", "Arara"]:
+            coffee = client.post("/api/coffees", headers=headers, json=coffee_payload(name)).json()
+            assert client.post("/api/extractions", headers=headers, json={"coffee_id": coffee["id"], "total_time": 120}).status_code == 200
+        summary = client.get("/api/dashboard", headers=headers)
+        assert "app;dur=" in summary.headers["server-timing"]
+        assert summary.json()["today"] == summary.json()["coffees"] == 3
+        assert summary.json()["favorite"] == "Arara"
+        assert client.get("/api/dashboard", headers=other).json()["today"] == 0
+        statements = []
+        def capture(conn, cursor, sql, *args):
+            statements.append(sql)
+        event.listen(engine, "before_cursor_execute", capture)
+        try:
+            first = client.get("/api/extractions?limit=2", headers=headers).json()
+        finally:
+            event.remove(engine, "before_cursor_execute", capture)
+        assert len(statements) == 2
+        last = client.get("/api/extractions?limit=2&offset=2", headers=headers).json()
+        assert len(first) == 2 and len(last) == 1
+        assert first + last == client.get("/api/extractions", headers=headers).json()
+        assert client.get("/api/extractions?limit=101", headers=headers).status_code == 422

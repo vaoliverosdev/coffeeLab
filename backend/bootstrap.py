@@ -11,6 +11,17 @@ def get_allowed_origins() -> list[str]:
     return [origin.strip() for origin in value.split(",") if origin.strip()]
 
 
+def ensure_history_index() -> None:
+    # Existing installations may start directly with uvicorn without running Alembic.
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_extractions_user_date_id "
+                "ON extractions (user_id, extraction_date, id)"
+            )
+        )
+
+
 def ensure_auth_columns() -> None:
     if engine.dialect.name == "sqlite":
         sqlite_columns = {

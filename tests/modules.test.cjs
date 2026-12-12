@@ -25,6 +25,9 @@ test('the complete module graph links and is available in the offline shell', as
   }
   const app = load(entry.slice(1).split('?')[0]);
   await app.link((name, parent) => load(path.posix.join(path.posix.dirname(parent.identifier), name)));
+  assert.ok(!modules.has('static/js/features/stats.js'));
+  const lazy = load('static/js/features/stats.js');
+  await lazy.link((name, parent) => load(path.posix.join(path.posix.dirname(parent.identifier), name)));
   const files = fs.readdirSync('static/js', {recursive: true}).filter(f => f.endsWith('.js'));
   assert.equal(modules.size, files.length);
   const linked = new Set();
@@ -37,4 +40,5 @@ test('the complete module graph links and is available in the offline shell', as
     linked.add(mod.identifier);
   }
   visit(app, []);
+  visit(lazy, []);
 });

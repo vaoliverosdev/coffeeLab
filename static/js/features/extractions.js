@@ -2,13 +2,34 @@ import { state } from '../shared/state.js';
 import { showToast, escapeHTML, safeId, emptyStateHTML } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
 
-async function fetchAndRenderExtractions() {
+const pageSize = 20;
+let sequence = 0;
+
+async function fetchAndRenderExtractions(offset = 0) {
   const currentView = location.hash.replace('#', '').replace('/', '') || 'dashboard';
   if (!state.token || currentView !== 'extractions') return;
+  const ticket = ++sequence;
+  const token = state.token;
+  const previous = document.getElementById('more-extractions');
+  if (previous) previous.disabled = true;
   try {
-    state.extractions = await apiFetch('/api/extractions');
+    const page = await apiFetch('/api/extractions?limit=21&offset=' + offset);
+    if (token !== state.token || ticket !== sequence) return;
+    const rows = page.slice(0, pageSize);
+    const combined = offset ? [...state.extractions, ...rows] : rows;
+    state.extractions = [...new Map(combined.map(row => [row.id, row])).values()];
     renderExtractionsTimeline();
+    if (page.length > pageSize) {
+      const more = document.createElement('button');
+      more.id = 'more-extractions';
+      more.className = 'btn btn-secondary';
+      more.textContent = 'Ver mais preparos';
+      more.onclick = () => fetchAndRenderExtractions(offset + pageSize);
+      document.getElementById('extractions-timeline').append(more);
+    }
   } catch (err) {
+    if (ticket !== sequence || token !== state.token) return;
+    if (previous) previous.disabled = false;
     if (err.message === 'OFFLINE_NO_CACHE') {
       showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
 

@@ -1,10 +1,10 @@
 import hashlib
 from typing import Annotated, List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import desc
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from backend.database import get_db
 from backend.models import (
@@ -23,14 +23,21 @@ router = APIRouter()
 
 @router.get("/api/extractions", response_model=List[ExtractionResponse])
 async def get_extractions(
+    limit: Annotated[int | None, Query(ge=1, le=100)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
     extractions = (
         db.query(Extraction)
+        .options(
+            joinedload(Extraction.coffee), joinedload(Extraction.recipe).joinedload(Recipe.coffee)
+        )
         .filter(Extraction.user_id == u.id)
-        .order_by(desc(Extraction.extraction_date))
+        .order_by(desc(Extraction.extraction_date), Extraction.id.desc())
+        .offset(offset)
+        .limit(limit)
         .all()
     )
 
