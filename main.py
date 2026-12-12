@@ -103,6 +103,25 @@ BASE_DIR = Path(__file__).resolve().parent
 
 
 static_path = BASE_DIR / "static"
+# Keep the original manifest URL for existing installations.
+@app.get("/static/manifest.json", include_in_schema=False)
+async def app_manifest():
+    return FileResponse(
+        static_path / "manifest.json",
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return FileResponse(
+        static_path / "icons" / "coffee-bean-32.png",
+        media_type="image/png",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
 app.mount("/static", StaticFiles(directory=str(static_path)), name="static")
 
 

@@ -1,15 +1,15 @@
-const CACHE_NAME = "coffee-lab-v18.21";
+const CACHE_NAME = "coffee-lab-v18.22";
 
 const APP_SHELL = [
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.21",
-    "/static/css/catalog.css?v=18.21",
-    "/static/css/preparation.css?v=18.21",
-    "/static/css/barista.css?v=18.21",
-    "/static/css/components.css?v=18.21",
-    "/static/css/responsive.css?v=18.21",
-    "/static/js/app.js?v=18.21",
+    "/static/css/style.css?v=18.22",
+    "/static/css/catalog.css?v=18.22",
+    "/static/css/preparation.css?v=18.22",
+    "/static/css/barista.css?v=18.22",
+    "/static/css/components.css?v=18.22",
+    "/static/css/responsive.css?v=18.22",
+    "/static/js/app.js?v=18.22",
     "/static/js/features/auth.js",
     "/static/js/features/barista.js",
     "/static/js/features/beverages.js",
@@ -36,10 +36,11 @@ const APP_SHELL = [
     "/static/js/shared/state.js",
     "/static/js/shared/ui.js",
     "/static/manifest.json",
-    "/static/icons/icon-32.png?v=18.21",
-    "/static/icons/icon-180.png?v=18.21",
-    "/static/icons/icon-192.png?v=18.21",
-    "/static/icons/icon-512.png?v=18.21"
+    "/static/icons/coffee-bean-32.png",
+    "/static/icons/coffee-bean-180.png",
+    "/static/icons/coffee-bean-192.png",
+    "/static/icons/coffee-bean-512.png",
+    "/static/icons/coffee-bean-maskable-512.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -76,6 +77,12 @@ self.addEventListener("fetch", (event) => {
     if (url.origin !== self.location.origin) return;
     if (url.pathname.startsWith("/api/")) return;
 
+    if (url.pathname === "/static/manifest.json" || url.pathname === "/favicon.ico") {
+        event.respondWith(installationResource(request, url.pathname === "/favicon.ico"
+            ? "/static/icons/coffee-bean-32.png" : url.pathname));
+        return;
+    }
+
     if (request.mode === "navigate") {
         event.respondWith(networkFirst(request, "/static/index.html"));
         return;
@@ -108,6 +115,21 @@ self.addEventListener("message", (event) => {
         self.skipWaiting();
     }
 });
+
+// Installation metadata must never fall back to the SPA document.
+async function installationResource(request, fallbackPath) {
+    const cache = await caches.open(CACHE_NAME);
+    try {
+        const response = await fetch(request, { cache: "no-cache" });
+        if (response.ok) {
+            await cache.put(fallbackPath, response.clone()).catch(() => {});
+            return response;
+        }
+        return (await cache.match(fallbackPath)) || response;
+    } catch {
+        return (await cache.match(fallbackPath)) || Response.error();
+    }
+}
 
 async function networkFirst(request, fallbackPath) {
     const cache = await caches.open(CACHE_NAME);

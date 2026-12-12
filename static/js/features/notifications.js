@@ -133,8 +133,8 @@ async function showNativeNotification(item) {
 
   const options = {
     body: item.message,
-    icon: '/static/icons/icon-192.png?v=18.21',
-    badge: '/static/icons/icon-192.png?v=18.21',
+    icon: '/static/icons/coffee-bean-192.png',
+    badge: '/static/icons/coffee-bean-192.png',
     data: { action_url: item.action_url || '#/dashboard' },
   };
   try {

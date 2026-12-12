@@ -207,8 +207,17 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
     sw = Path("sw.js").read_text(encoding="utf-8")
 
     assert '"display": "standalone"' in manifest
-    assert '"purpose": "any maskable"' in manifest
-    assert "coffee-lab-v18.21" in sw
+    with TestClient(app) as client:
+        response = client.get("/static/manifest.json")
+        assert response.headers["content-type"].startswith("application/manifest+json")
+        assert response.headers["cache-control"] == "no-cache"
+        icons = response.json()["icons"]
+        assert {icon["purpose"] for icon in icons} == {"any", "maskable"}
+        for url in ["/favicon.ico", *(icon["src"] for icon in icons)]:
+            image = client.get(url)
+            assert image.headers["content-type"] == "image/png"
+            assert image.content.startswith(b"\x89PNG")
+    assert "coffee-lab-v18.22" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
