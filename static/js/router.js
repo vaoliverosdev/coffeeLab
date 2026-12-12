@@ -15,7 +15,7 @@ const paths = {
   dashboard: 'M3 10 12 3l9 7v10H15v-6H9v6H3Z',
   coffees: 'M5 19C-3 10 12 -2 19 5S12 27 5 19ZM5 19C15 18 8 6 19 5',
   recipes: 'M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 5V3m5 2V3',
-  stock: 'M3 7l9-4 9 4-9 4ZM3 7v10l9 4 9-4V7M12 11v10M8 5l9 4',
+  stock: 'M6 2h12v4l2 14-2 2H6l-2-2L6 6ZM6 6h12M5 19h14M10 16c-4-3 1-9 4-7s0 9-4 7Zm0 0c4-2 0-5 4-7',
   extractions: 'M4 6v5h5M4 11a8.5 8.5 0 1 1 1 6M12 8v5l3 2',
   sensory: 'M4 4h12a3 3 0 0 1 3 3v13H4ZM8 4v16m3-11h5m-5 4h3',
   explorer: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM16 8l-2 6-6 2 2-6Z',
@@ -37,7 +37,6 @@ function icon(name) {
   return svg;
 }
 navLinks.forEach(link => link.prepend(icon(link.dataset.view || 'logout')));
-document.querySelectorAll('.logo-icon').forEach(logo => logo.replaceChildren(icon('coffees')));
 views.forEach(view => {
   const name = view.id.slice(5);
   const title = view.querySelector('h1');

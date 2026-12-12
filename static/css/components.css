@@ -245,7 +245,7 @@ a.btn { text-decoration: none; }
 form[aria-busy="true"] button[type="submit"] { cursor: wait; opacity: .85; }
 .modal-close { min-width: 40px; min-height: 40px; }
 body:has(.modal-overlay:not(.hidden)), body:has(#app.mobile-sidebar-open) { overflow: hidden; }
-#menu-close, #menu-shade, #summary-error[hidden], #dashboard-onboarding.hidden { display: none !important; }
+#menu-shade, #summary-error[hidden], #dashboard-onboarding.hidden { display: none !important; }
 #summary-error { margin-top: 16px; }
 #view-dashboard.summary-failed :is(.dashboard-grid, .dashboard-next-card, .onboarding-panel),
 #view-dashboard[aria-busy="true"] :is(.dashboard-next-card, .onboarding-panel) { display: none !important; }

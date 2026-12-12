@@ -48,3 +48,13 @@ test('mobile shortcuts lead to existing views in the full navigation', () => {
     assert.ok(html.includes('class="nav-link" data-view="' + view + '"'));
   }
 });
+
+test('installed icons match the manifest and are available offline', () => {
+  const manifest = JSON.parse(fs.readFileSync('static/manifest.json', 'utf8'));
+  const shell = fs.readFileSync('sw.js', 'utf8');
+  for (const { src, sizes } of manifest.icons) {
+    assert.ok(shell.includes(JSON.stringify(src)));
+    const png = fs.readFileSync(src.slice(1).split('?')[0]);
+    assert.equal(png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), sizes);
+  }
+});

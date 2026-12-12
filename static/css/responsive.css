@@ -807,11 +807,8 @@ html.coffee-lab-mobile #app.mobile-sidebar-open #menu-shade {
   z-index: 1700;
   background: rgb(14 9 6 / 62%);
 }
-html.coffee-lab-mobile #app #menu-close {
-  display: flex !important;
-  width: 100%;
-  margin-bottom: 12px;
-}
+.brand-bean { border-radius: 28%; object-fit: cover; }
+.auth-card .brand-bean { width: 58px; height: 58px; }
 html.coffee-lab-mobile :is(.btn, .nav-link, .modal-close, .app-menu-toggle) { min-height: 44px; }
 html.coffee-lab-mobile :is(.modal-close, .app-menu-toggle) { min-width: 44px; }
 html.coffee-lab-mobile :is(input,select,textarea) { font-size: 16px; }
@@ -833,14 +830,11 @@ html.coffee-lab-mobile .dashboard-mini-card strong { font-size: 20px; }
 
 /* App navigation and screen identity */
 .quick-nav { display: none; }
-html.coffee-lab-mobile #app:not(.mobile-sidebar-open) #app-sidebar { box-shadow: none !important; }
-#app .logo-icon { align-items: center; line-height: 1; }
-#app .logo-icon svg { display: block; }
+
 .lab-icon {
   width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-.logo-icon { display: inline-flex; color: var(--action); }
 .logo-text { font-weight: 800; letter-spacing: -.04em; }
 #app-sidebar { overflow-y: auto; min-height: 0; }
 #app-sidebar .nav-link { gap: 13px; min-height: 44px; border-radius: 14px; }
@@ -912,8 +906,6 @@ html.coffee-lab-mobile #view-ai .ai-chat-wrapper:not(.ai-sidebar-open) .ai-sideb
 html.coffee-lab-mobile #app:has(#ai-chat-input:focus) { --dock: 0px; }
 html.coffee-lab-mobile #app:has(#ai-chat-input:focus) .quick-nav { display: none; }
 html.coffee-lab-mobile #app:not(.mobile-sidebar-open) #app-sidebar { box-shadow: none !important; }
-#app .logo-icon { align-items: center; line-height: 1; }
-#app .logo-icon svg { display: block; }
 html.coffee-lab-mobile #main .view-header { gap: 8px !important; }
 html.coffee-lab-mobile #main .view-header h1 { margin: 0 0 6px; }
 html.coffee-lab-mobile #main .view-header p { margin: 0; font-size: .89rem !important; }
@@ -935,7 +927,7 @@ html.coffee-lab-mobile #main :is(input,textarea) { font-size: 16px !important; }
   .modal-overlay:has(form) { align-items: flex-end; padding: 0; }
   .modal-overlay:has(form) .modal-card { max-height: 92dvh; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); }
 }
-@media (max-width: 359px) { html.coffee-lab-mobile .brand .logo-icon { display: none; } }
+@media (max-width: 359px) { html.coffee-lab-mobile .brand .brand-bean { display: none; } }
 
 #ai-starters { display: none; }
 #ai-chat-messages:not(:has(*)) { display: none; }
@@ -967,4 +959,8 @@ html:not([data-theme="dark"]) #view-stock .badge-warning { color: #7c4608; }
   #main #stats-summary-cards .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
   #main .stock-actions-cell .btn { min-height: 44px !important; }
   #main #ai-chat-messages:not(:has(*)) + #ai-starters { padding: 16px; }
+}
+
+html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
+  touch-action: pan-y pinch-zoom;
 }

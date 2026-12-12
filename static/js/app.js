@@ -34,7 +34,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const sidebar = document.getElementById('app-sidebar');
-  const close = document.getElementById('menu-close');
   const shade = document.getElementById('menu-shade');
   function syncMenu() {
     syncMobileLayoutClass();
@@ -56,16 +55,52 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   syncMenu();
-  close.addEventListener('click', dismiss);
   shade.addEventListener('click', dismiss);
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') dismiss();
   });
-  appMenuToggle.addEventListener('click', () => {
-    appShell.classList.toggle(isMobileLayout() ? 'mobile-sidebar-open' : 'app-sidebar-hidden');
+  function openMenu() {
+    appShell.classList.add('mobile-sidebar-open');
     syncMenu();
-    if (isMobileLayout()) close.focus();
+    (sidebar.querySelector('.active') || sidebar.querySelector('.nav-link')).focus();
+  }
+
+  appMenuToggle.addEventListener('click', () => {
+    if (isMobileLayout()) return openMenu();
+    appShell.classList.toggle('app-sidebar-hidden');
+    syncMenu();
   });
+
+  let swipe;
+  const cancelSwipe = () => { swipe = null; };
+  appShell.addEventListener('touchstart', event => {
+    cancelSwipe();
+    if (!isMobileLayout() || event.touches.length !== 1 ||
+        event.target.closest('input, textarea, select, [contenteditable], canvas, .ai-chat-wrapper.ai-sidebar-open') ||
+        document.querySelector('.modal-overlay:not(.hidden)')) return;
+    // Leave horizontal scrollers and native controls in charge of their gestures.
+    for (let el = event.target; el && el !== appShell; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+    }
+    const touch = event.touches[0];
+    swipe = { x: touch.clientX, y: touch.clientY, start: event.timeStamp };
+  }, { passive: true });
+  appShell.addEventListener('touchmove', event => {
+    if (!swipe) return;
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || Math.abs(touch.clientY - swipe.y) > 42) cancelSwipe();
+  }, { passive: true });
+  appShell.addEventListener('touchcancel', cancelSwipe);
+  appShell.addEventListener('touchend', event => {
+    const origin = swipe;
+    cancelSwipe();
+    if (!origin || !isMobileLayout() || event.timeStamp - origin.start > 800) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - origin.x;
+    if (Math.abs(dx) < 64 || Math.abs(dx) < 2 * Math.abs(touch.clientY - origin.y)) return;
+    if (dx < 0) dismiss();
+    else if (!appShell.classList.contains('mobile-sidebar-open')) openMenu();
+  }, { passive: true });
   window.addEventListener('hashchange', handleAuthLinksFromUrl);
   window.addEventListener('hashchange', dismiss);
   window.addEventListener('resize', syncMenu);
