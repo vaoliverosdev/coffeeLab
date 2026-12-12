@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.30">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.30">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.30">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.30">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.30">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.30">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.31">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.31">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.31">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.31">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.31">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.31">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -250,8 +250,10 @@
                         <h1 id="welcome-title">Bem-vindo, Barista!</h1>
                         <p id="dashboard-subtitle">Do grão à xícara, acompanhe seu ritual.</p>
                     </div>
-                    <a href="#/recipes" class="btn btn-primary btn-auto">Preparar agora</a>
+                    <a href="#/recipes" class="btn btn-primary btn-auto">Preparar café</a>
                 </div>
+                <div class="card" id="guided-resume" hidden><p></p><button class="btn btn-primary" id="resume-brew">Retomar preparo</button> <button class="btn btn-secondary" id="discard-brew">Descartar</button></div>
+                <div class="card home-repeat" id="home-repeat" hidden><div><span class="dashboard-label">Último preparo</span><p id="home-last"></p></div><button type="button" id="home-repeat-btn" class="btn btn-primary">Repetir preparo</button></div>
                 <div id="summary-error" class="card" hidden>
                     <p role="alert"></p>
                     <button class="btn btn-secondary" type="button">Tentar novamente</button>
@@ -275,6 +277,10 @@
                         <strong id="dashboard-recipes-count">0</strong>
                     </a>
                 </div>
+                <div class="home-trends">
+                    <a class="card" href="#/stock"><span class="dashboard-label">Estoque e previsão</span><h3 id="home-balance"></h3><p id="home-forecast"></p></a>
+                    <a class="card" href="#/stats"><span class="dashboard-label">Últimos 7 dias · UTC</span><h3 id="home-count"></h3><div id="home-week"></div></a>
+                </div>
                 <div class="card dashboard-next-card">
                     <div>
                         <span class="dashboard-label">Próximo passo</span>
@@ -283,6 +289,7 @@
                     </div>
                     <a id="dashboard-next-link" href="#/coffees" class="btn btn-secondary btn-auto">Continuar</a>
                 </div>
+                <div class="card" id="home-activity" hidden><span class="dashboard-label">Atividades recentes</span><div></div></div>
                 <div id="dashboard-onboarding" class="onboarding-panel">
                     <div class="onboarding-copy">
                         <span class="dashboard-label">Primeiros passos</span>
@@ -951,10 +958,15 @@
             </div>
             <form id="coffee-form" class="modal-body">
                 <details class="lab-scan"><summary>Ler embalagem por foto</summary>
-                    <p>Leitura local em português. Confira os campos antes de salvar.</p>
+                    <p>Fotografe o rótulo de frente, sem reflexos. A leitura é local e só preenche campos vazios.</p>
                     <input id="scan-file" type="file" accept="image/*" aria-label="Foto da embalagem">
                     <button type="button" id="scan-camera" class="btn btn-secondary">Tirar foto</button>
                     <input type="file" id="scan-shot" accept="image/*" capture="environment" hidden>
+                    <div id="scan-preview" hidden>
+                        <p>Arraste sobre os dados do rótulo para selecionar uma área.</p>
+                        <canvas id="scan-crop" aria-label="Foto da embalagem para recorte"></canvas>
+                        <button class="btn btn-secondary" id="scan-again" type="button" disabled>Ler área selecionada</button>
+                    </div>
                     <p id="scan-message" role="status"></p>
                     <textarea id="scan-text" rows="5" placeholder="Texto da embalagem" aria-label="Texto da embalagem"></textarea>
                     <button type="button" class="btn btn-secondary" id="scan-fill">Preencher campos vazios</button>
@@ -993,13 +1005,7 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label for="coffee-process-input">Processo de Pós-Colheita</label>
-                        <select id="coffee-process-input">
-                            <option value="">Não Especificado</option>
-                            <option value="Natural">Natural</option>
-                            <option value="Lavado">Lavado</option>
-                            <option value="Honey">Honey Process</option>
-                            <option value="Anaeróbico">Anaeróbico</option>
-                        </select>
+                        <input type="text" id="coffee-process-input" maxlength="80" placeholder="Ex: Natural fermentado por 72 h">
                     </div>
                     <div class="form-group">
                         <label for="coffee-roast-input">Grau de Torra</label>
@@ -1159,6 +1165,16 @@
 </div>
 
 <!-- MODAL MODO GUIADO -->
+<dialog id="guided-review" aria-labelledby="review-title">
+    <form method="dialog">
+        <h2 id="review-title">Como ficou seu café?</h2>
+        <p id="guided-summary"></p>
+        <label>Avaliação opcional<select id="guided-rating"><option value="">Sem nota</option><option value="5">5 · Excelente</option><option value="4">4 · Muito bom</option><option value="3">3 · Bom</option><option value="2">2 · Regular</option><option value="1">1 · Ruim</option></select></label>
+        <label>Observações<textarea rows="3" maxlength="1000" id="guided-notes" placeholder="O que manter ou mudar na próxima vez?"></textarea></label>
+        <button class="btn btn-primary" value="save">Salvar preparo</button>
+        <button class="btn btn-secondary" value="cancel">Voltar ao cronômetro</button>
+    </form>
+</dialog>
 <div id="guided-mode-modal" class="modal-overlay hidden">
     <div class="modal-card" style="max-width: 720px;">
         <div class="modal-header">
@@ -1166,16 +1182,22 @@
                 <h2 id="guided-recipe-title">Receita</h2>
                 <p id="guided-method-badge" style="margin:4px 0 0; color:var(--text-secondary); font-size:13px;"></p>
             </div>
-            <button class="modal-close" id="btn-close-guided" type="button">x</button>
+            <button class="modal-close" id="btn-close-guided" aria-label="Pausar e fechar preparo" type="button">×</button>
         </div>
         <div class="modal-body" style="align-items:center; text-align:center;">
             <div id="repeat-reference" hidden></div>
             <div id="guided-timer" style="font-size:72px; font-family:monospace; font-weight:700;">00:00</div>
+            <progress id="guided-progress" aria-label="Progresso das etapas"></progress>
+            <strong id="guided-stage"></strong>
             <div id="guided-step-indicator" aria-live="polite" style="font-size:18px; color:var(--accent); margin-top:8px;">Pronto para iniciar.</div>
             <div class="guided-next-step-box">
                 <strong>Próxima etapa</strong>
                 <p id="guided-next-step-text">-</p>
             </div>
+            <div class="brew-water"><label>Água acumulada (g) <input type="number" min="0" max="10000" step="any" id="guided-water" value="0"></label><span id="guided-target"></span>
+                <button type="button" class="btn" id="water-add">+50 g</button></div>
+            <div class="brew-options"><label><input type="checkbox" id="guided-sound"> Som</label>
+            <label><input type="checkbox" id="guided-haptic"> Vibração</label></div>
             <div class="guided-controls">
                 <button type="button" class="btn btn-primary btn-auto" id="btn-guided-playpause">Iniciar</button>
                 <button type="button" class="btn btn-secondary btn-auto" id="btn-guided-next">Proxima</button>
@@ -1337,6 +1359,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.30"></script>
+    <script type="module" src="/static/js/app.js?v=18.31"></script>
 </body>
 </html>

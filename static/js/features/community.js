@@ -331,6 +331,7 @@ async function action(button) {
     )
       return;
     await put('people/' + encodeURIComponent(person) + '/' + act);
+    if (act.includes('block')) window.dispatchEvent(new Event('coffee:moderated'));
     if (act.includes('follow') && mode !== 'following') {
       rows
         .filter((r) => r.handle === person)
@@ -354,6 +355,7 @@ async function action(button) {
           body: { reason: e.currentTarget.querySelector('select').value },
         });
         dialog.close();
+        window.dispatchEvent(new Event('coffee:moderated'));
         showToast('Denúncia registrada.');
         openCommunity();
       } catch (err) {
@@ -364,6 +366,7 @@ async function action(button) {
   } else if (act === 'remove') {
     if (!confirm('Excluir este conteúdo da comunidade? O diário e o histórico serão preservados.')) return;
     await api('entries/' + id, { method: 'DELETE' });
+    window.dispatchEvent(new Event('coffee:moderated'));
   } else if (act === 'queue') {
     const items = await api('reports');
     return modal(

@@ -21,6 +21,7 @@ from backend.models import (
     Recipe,
     RecipeLink,
     SensoryLog,
+    User,
 )
 from backend.security import get_current_user, get_token_from_header
 from image_storage import encode_image
@@ -75,7 +76,12 @@ async def save_profile(data: Profile, db: Database, token: Token):
 @router.get("/public/{handle}")
 def public(handle: str, db: Database, response: Response):
     response.headers["Cache-Control"] = "no-store"
-    p = db.query(BaristaProfile).filter_by(handle=handle, visible=True).first()
+    p = (
+        db.query(BaristaProfile)
+        .join(User, User.id == BaristaProfile.user_id)
+        .filter(BaristaProfile.handle == handle, BaristaProfile.visible.is_(True), User.is_active.is_(True))
+        .first()
+    )
     if not p:
         raise HTTPException(404, "Perfil indisponível.")
     return card(p)

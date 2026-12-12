@@ -218,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.30" in sw
+    assert "coffee-lab-v18.31" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -498,6 +498,10 @@ def test_dashboard_and_history_pages():
         assert "app;dur=" in summary.headers["server-timing"]
         assert summary.json()["today"] == summary.json()["coffees"] == 3
         assert summary.json()["favorite"] == "Arara"
+        assert len(summary.json()["week"])==7
+        assert summary.json()["week"][-1]["count"]==3
+        assert len(summary.json()["recent"])==3
+        assert not client.get("/api/dashboard",headers=other).json()["recent"]
         assert client.get("/api/dashboard", headers=other).json()["today"] == 0
         statements = []
         def capture(conn, cursor, sql, *args):

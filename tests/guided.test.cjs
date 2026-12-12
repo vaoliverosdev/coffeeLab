@@ -9,10 +9,10 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     const messages = [];
     const controls = {};
     const context = vm.createContext({
-        window: {addEventListener(name, fn) { this[name] = fn; }}, Date: {now: () => now},
+        navigator: {vibrate(){}}, Event, window: {dispatchEvent(){},addEventListener(name, fn) { this[name] = fn; }}, Date: {now: () => now},
         document: {
             addEventListener() {},
-            getElementById: id => controls[id] ??= {classList: {add() {this.hidden = true}, remove() {this.hidden = false}}, addEventListener(name, fn) {this[name] = fn}}
+            getElementById: id => controls[id] ??= {focus(){}, showModal(){this.open=true}, classList: {add() {this.hidden = true}, remove() {this.hidden = false}}, addEventListener(name, fn) {this[name] = fn}}
         },
         setInterval() {}, clearInterval() {},
         crypto: {randomUUID: () => 'test-id'},
@@ -39,9 +39,19 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     await guided.evaluate();
     context.window.recipeActions.startExtraction(1);
     const click = id => controls['btn-guided-' + id].click();
+    const decide=async value=>{
+        const dialog=controls['guided-review'];
+        assert.equal(dialog.open,true);
+        now+=8000;
+        dialog.returnValue=value;
+        dialog.open=false;
+        dialog.close();
+        await new Promise(resolve=>setImmediate(resolve));
+    };
     click('playpause');
     now = 60100;
     click('next');
+    await decide('cancel');
     assert.equal(controls['btn-guided-playpause'].innerText, 'Pausar');
     assert.equal(controls['guided-timer'].innerText, '01:00');
     click('playpause');
@@ -50,6 +60,8 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     now += 5000;
     confirmed = true;
     click('next'); click('next');
+    assert.equal(controls['guided-timer'].innerText,'01:05');
+    await decide('save');
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(calls, 1);
     assert.deepEqual(messages, []);

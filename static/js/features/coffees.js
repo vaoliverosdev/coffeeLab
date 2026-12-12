@@ -175,6 +175,7 @@ window.coffeeActions = {
   openEditModal: (id) => {
     const c = state.coffees.find((item) => item.id === id);
     if (!c) return;
+    document.getElementById('coffee-form').reset();
     document.getElementById('form-coffee-id').value = c.id;
     document.getElementById('coffee-name-input').value = c.name;
     document.getElementById('coffee-roastery-input').value = c.roastery;
@@ -200,7 +201,7 @@ document.getElementById('coffee-form')?.addEventListener('submit', withSubmissio
     origin: document.getElementById('coffee-origin-input').value,
     region: document.getElementById('coffee-region-input').value || null,
     variety: document.getElementById('coffee-variety-input').value || null,
-    process: document.getElementById('coffee-process-input').value || null,
+    process: document.getElementById('coffee-process-input').value.trim() || null,
     altitude: document.getElementById('coffee-altitude-input').value || null,
     roast_level: document.getElementById('coffee-roast-input').value || null,
     roast_date: document.getElementById('coffee-roastdate-input').value || null,

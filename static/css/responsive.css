@@ -1164,3 +1164,38 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 #inbox-prefs input {width:auto}
 #open-inbox {display:block;padding:10px 16px}
 #rating-label[hidden]{display:none}
+
+#scan-crop {display:block;max-width:100%;max-height:40dvh;width:auto;height:auto;margin:8px auto;touch-action:none;cursor:crosshair}
+#guided-mode-modal .brew-options label {display:flex;gap:6px;align-items:center;min-height:44px}
+#guided-mode-modal .brew-options input {margin:0;width:20px;height:20px}
+#guided-mode-modal .guided-controls .btn {min-height:58px!important;height:auto!important;font-size:1rem!important}
+#guided-mode-modal .guided-controls #btn-guided-reset {min-height:44px!important}
+/* Ritual diário */
+.home-repeat:not([hidden]),.home-trends {display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:14px 0}
+.home-repeat>div,.home-trends>a {flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.home-trends {align-items:stretch}
+.home-trends a,#home-activity a {color:var(--text);text-decoration:none}
+#home-activity a {display:block;padding:12px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+#home-week {display:flex;justify-content:space-between;gap:4px;margin-top:10px}
+#home-week span {display:grid;justify-items:center;font-size:.75rem;gap:4px;min-width:0}
+#home-week progress {writing-mode:vertical-lr;direction:rtl;width:10px;height:42px;accent-color:var(--action)}
+#guided-mode-modal {padding:0;z-index:3000}
+#guided-mode-modal .modal-card {width:100%;max-width:none!important;height:100dvh;max-height:100dvh!important;border-radius:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#guided-mode-modal .modal-header,#guided-mode-modal .modal-body {width:min(100%,720px);margin:0 auto}
+#guided-mode-modal .modal-body {flex:1;display:flex;flex-direction:column;gap:14px;padding:14px 18px 0;min-height:0}
+#guided-mode-modal .modal-body>* {flex-shrink:0}
+#guided-timer {font-size:clamp(62px,20vw,112px)!important;line-height:1.1;letter-spacing:-.05em;color:var(--text)}
+#guided-progress {width:100%;accent-color:var(--action)}
+#guided-stage {color:var(--text-secondary);font-size:.9rem}
+.brew-water,.brew-options {display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.brew-water label {display:grid;text-align:left;font-size:.85rem}
+#guided-water {max-width:130px;padding:10px}
+.brew-options input {width:auto}
+#water-add {background:var(--surface-raised);color:var(--text);border:1px solid var(--border)}
+#guided-mode-modal .guided-controls {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:sticky;bottom:0;background:var(--surface);padding:10px 0 max(12px,env(safe-area-inset-bottom));margin-top:auto;gap:8px}
+#guided-mode-modal .guided-controls button {min-height:60px;font-size:1.08rem;width:100%}
+#guided-mode-modal #btn-guided-reset {grid-column:span 2;min-height:44px;font-size:.9rem}
+#guided-review {margin:auto;width:min(92vw,440px);border:1px solid var(--border);border-radius:22px;padding:22px;background:var(--surface);color:var(--text)}
+#guided-review::backdrop {background:#130b08bd}
+#guided-review form,#guided-review label {display:grid;gap:12px}
+#guided-review button {min-height:50px}

@@ -8,6 +8,7 @@ const NOTIFICATION_DISMISSED_KEY = 'coffee_lab_notifications_dismissed';
 
 const NOTIFICATION_SENT_KEY = 'coffee_lab_notifications_sent';
 
+let refreshId = 0;
 let latestNotifications = [];
 const scoped = (key) => key + ':' + (state.user?.id || state.user?.email || 'guest');
 const byId = (id) => document.getElementById(id);
@@ -141,8 +142,12 @@ byId('inbox-list').onclick = (e) => {
 window.addEventListener('coffee:moderated', () => refreshNotifications());
 window.addEventListener('coffee:consumed', () => refreshNotifications({ notify: true }));
 window.addEventListener('coffee:logout', () => {
+  refreshId++;
   latestNotifications = [];
-  renderNotifications();
+  byId('inbox-tabs').firstElementChild.click();
+  byId('inbox-prefs').open = false;
+  byId('notifications-panel').classList.add('hidden');
+  byId('notifications-toggle').setAttribute('aria-expanded', 'false');
 });
 
 function getNotificationSettings() {
@@ -303,6 +308,7 @@ async function refreshNotifications({ notify = false } = {}) {
   if (!state.token) return;
   const settings = getNotificationSettings();
   const items = [];
+  const requestId = ++refreshId;
   const token = state.token;
 
   try {
@@ -312,7 +318,7 @@ async function refreshNotifications({ notify = false } = {}) {
     console.warn('[Notifications] Não foi possível carregar alertas remotos:', error.message);
   }
 
-  if (token !== state.token) return;
+  if (token !== state.token || requestId !== refreshId) return;
   const coffeeTimeItem = buildCoffeeTimeNotification(settings);
   if (coffeeTimeItem) items.unshift(coffeeTimeItem);
 

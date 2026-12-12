@@ -1,8 +1,91 @@
 import { state } from '../shared/state.js';
-import { escapeHTML } from '../shared/ui.js';
+import { escapeHTML, showToast } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
 
 let loadId = 0;
+const el = (id) => document.getElementById(id);
+const repeat = el('home-repeat-btn');
+window.addEventListener('coffee:brewed', () => fetchAndRenderDashboard());
+window.addEventListener('coffee:logout', () => {
+  el('home-repeat').hidden = el('home-activity').hidden = true;
+  for (const id of [
+    'home-last',
+    'home-week',
+    'home-count',
+    'home-balance',
+    'home-forecast',
+    'dashboard-subtitle',
+  ])
+    el(id).replaceChildren();
+  el('home-activity').querySelector('div').replaceChildren();
+  repeat.onclick = null;
+});
+function showRitual({ recent = [], pick, week = [], grams }, token) {
+  const last = recent[0];
+  const describe = (r) =>
+    [
+      r.coffee,
+      r.recipe || 'Manual',
+      Math.floor(r.total_time / 60) + ':' + String(r.total_time % 60).padStart(2, '0'),
+      r.rating && r.rating + '/5',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  el('home-repeat').hidden = !last;
+  repeat.hidden = !(last?.coffee && last?.recipe);
+  if (last) el('home-last').textContent = describe(last);
+  repeat.onclick = async () => {
+    repeat.disabled = true;
+    try {
+      const preview = await apiFetch('/api/extractions/' + last.id + '/repeat', { cache: 'no-store' });
+      if (token === state.token && el('view-dashboard').classList.contains('active'))
+        window.recipeActions.repeatExtraction(last.id, preview);
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      repeat.disabled = false;
+    }
+  };
+  el('dashboard-subtitle').textContent = pick
+    ? pick.name + ' · ' + pick.grams + ' g disponíveis'
+    : 'Escolha uma receita para começar.';
+  el('home-balance').textContent =
+    grams == null ? 'Ver estoque' : grams.toLocaleString('pt-BR') + ' g no total';
+  el('home-forecast').textContent = pick
+    ? pick.name +
+      ' · ' +
+      (pick.days == null ? 'Ainda sem histórico para estimar a duração' : pick.days + ' dias estimados')
+    : 'Reponha seus grãos para preparar.';
+  const total = week.reduce((sum, d) => sum + d.count, 0);
+  el('home-count').textContent = total + ' preparo' + (total === 1 ? '' : 's');
+  const peak = Math.max(1, ...week.map((d) => d.count));
+  el('home-week').replaceChildren(
+    ...week.map((d) => {
+      const day = document.createElement('span');
+      const bar = document.createElement('progress');
+      bar.max = peak;
+      bar.value = d.count;
+      day.append(
+        String(d.count),
+        bar,
+        new Date(d.day + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' }),
+      );
+      return day;
+    }),
+  );
+  el('home-activity').hidden = !last;
+  el('home-activity')
+    .querySelector('div')
+    .replaceChildren(
+      ...recent.map((r) => {
+        const a = document.createElement('a');
+        a.href = '#/extractions';
+        a.textContent = r.extraction_date.slice(0, 10).split('-').reverse().join('/') + ' · ' + describe(r);
+        return a;
+      }),
+    );
+}
+
 const errorPanel = document.getElementById('summary-error');
 errorPanel.querySelector('button').addEventListener('click', fetchAndRenderDashboard);
 
@@ -56,10 +139,7 @@ async function fetchAndRenderDashboard() {
       setHref('dashboard-next-link', '#/recipes');
     } else if (summary.coffees > 0) {
       setText('dashboard-next-title', 'Transforme seu grão em receita');
-      setText(
-        'dashboard-next-copy',
-        'Defina as quantidades de café e água para repetir o preparo.',
-      );
+      setText('dashboard-next-copy', 'Defina as quantidades de café e água para repetir o preparo.');
       setHref('dashboard-next-link', '#/recipes');
     } else {
       setText('dashboard-next-title', 'Comece pela biblioteca de cafés');
@@ -70,6 +150,30 @@ async function fetchAndRenderDashboard() {
       setHref('dashboard-next-link', '#/coffees');
     }
 
+    showRitual(summary, token);
+    const last = summary.recent?.[0];
+    if (last?.rating && summary.today) setText('dashboard-main-note', 'Última avaliação · ' + last.rating + '/5');
+    if (last && summary.pick) {
+      setText(
+        'dashboard-next-title',
+        last.rating >= 4
+          ? 'Repita o que deu certo'
+          : last.rating
+            ? 'Ajuste uma variável por vez'
+            : 'O que achou da última xícara?',
+      );
+      setText(
+        'dashboard-next-copy',
+        last.rating >= 4
+          ? 'Use a mesma dose e moagem de ' + (last.recipe || 'seu último preparo') + ' como referência.'
+          : last.rating
+            ? 'Mantenha a dose. Se ficou amargo, teste uma moagem mais grossa. Se ficou ácido, tente uma mais fina.'
+            : 'Registre as notas de ' +
+              (last.coffee || 'seu café') +
+              ' para comparar com o próximo preparo.',
+      );
+      setHref('dashboard-next-link', last.rating ? '#/recipes' : '#/sensory');
+    }
     renderOnboardingSteps({
       coffeesCount: summary.coffees,
       stockCount: summary.stock,
@@ -80,9 +184,10 @@ async function fetchAndRenderDashboard() {
     if (token !== state.token || id !== loadId) return;
     view.classList.add('summary-failed');
     errorPanel.hidden = false;
-    errorPanel.querySelector('p').textContent = err.message === 'OFFLINE_NO_CACHE'
-      ? 'Conecte-se uma vez para salvar o resumo neste aparelho.'
-      : 'Não foi possível atualizar o painel. Confira sua conexão.';
+    errorPanel.querySelector('p').textContent =
+      err.message === 'OFFLINE_NO_CACHE'
+        ? 'Conecte-se uma vez para salvar o resumo neste aparelho.'
+        : 'Não foi possível atualizar o painel. Confira sua conexão.';
   } finally {
     if (id === loadId) {
       view.setAttribute('aria-busy', 'false');
@@ -126,7 +231,7 @@ function renderOnboardingSteps({ coffeesCount, stockCount, recipesCount, extract
       action: extractionsCount > 0 ? 'Feito' : 'Preparar',
     },
   ];
-  const count = steps.filter(step => step.done).length;
+  const count = steps.filter((step) => step.done).length;
   const complete = count === steps.length;
   document.getElementById('setup-count').textContent = count + ' de 4 passos concluídos';
   document.getElementById('setup-progress').value = count;

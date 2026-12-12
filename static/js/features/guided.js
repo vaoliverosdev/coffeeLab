@@ -3,6 +3,100 @@ import { showToast, isQueuedResponse } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
 import { fetchAndRenderStock } from './stock.js';
 
+const el = (id) => document.getElementById(id);
+const review = el('guided-review');
+const key = () => 'coffee_lab_brew_' + state.user?.id;
+let wake,
+  audio,
+  wakeVersion = 0;
+async function screen() {
+  const version = ++wakeVersion;
+  if (!isTimerRunning || document.hidden) {
+    const old = wake;
+    wake = null;
+    await old?.release().catch(() => {});
+    return;
+  }
+  if (wake && !wake.released) return;
+  try {
+    const lock = await navigator.wakeLock?.request('screen');
+    if (version === wakeVersion) wake = lock;
+    else await lock?.release();
+  } catch {
+    /* dispositivo sem permissão ou em economia de bateria */
+  }
+}
+function signal() {
+  if (el('guided-haptic').checked) navigator.vibrate?.(80);
+  if (!el('guided-sound').checked) return;
+  try {
+    audio ??= new AudioContext();
+    audio.resume().catch(() => {});
+    const tone = audio.createOscillator(),
+      volume = audio.createGain();
+    volume.gain.setValueAtTime(0.1, audio.currentTime);
+    volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.2);
+    tone.connect(volume).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.21);
+  } catch {
+    el('guided-sound').checked = false;
+  }
+}
+function draft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(key()));
+    if (d?.recipe?.id && Date.now() - d.saved < 86400000) return d;
+  } catch {}
+}
+function remember() {
+  if (!activeRecipeForExtraction || !state.user?.id || (!isTimerRunning && !accumulatedMs)) return;
+  try {
+    localStorage.setItem(
+      key(),
+      JSON.stringify({
+        recipe: activeRecipeForExtraction,
+        saved: Date.now(),
+        startedAt,
+        accumulatedMs,
+        isTimerRunning,
+        currentStepIndex,
+        preparationId,
+        water: el('guided-water').value,
+        rating: el('guided-rating').value,
+        notes: el('guided-notes').value,
+      }),
+    );
+  } catch {}
+}
+function forget() {
+  try {
+    localStorage.removeItem(key());
+  } catch {}
+  el('guided-resume').hidden = true;
+}
+function offer() {
+  const saved = draft();
+  el('guided-resume').hidden = !saved || !!activeRecipeForExtraction;
+  if (saved)
+    el('guided-resume').querySelector('p').textContent = 'Preparo interrompido · ' + saved.recipe.name;
+}
+el('discard-brew').onclick = forget;
+el('resume-brew').onclick = () => {
+  const d = draft();
+  if (!d) return offer();
+  openGuided(d.recipe, d);
+};
+el('water-add').onclick = () => {
+  el('guided-water').value = Math.min(10000, Number(el('guided-water').value) + 50);
+  remember();
+};
+for (const id of ['guided-water', 'guided-notes', 'guided-rating'])
+  el(id).addEventListener('input', remember);
+if (!navigator.vibrate) el('guided-haptic').parentElement.hidden = true;
+window.addEventListener('pagehide', remember);
+window.addEventListener('coffee:signed-in', offer);
+window.addEventListener('coffee:signing-out', forget);
 let timerInterval = null;
 
 let accumulatedMs = 0;
@@ -39,18 +133,31 @@ window.recipeActions.repeatExtraction = (sourceId, preview) => {
   });
 };
 
-function openGuided(r) {
-  if (savingExtraction) return;
+function openGuided(r, restore) {
+  if (savingExtraction || activeRecipeForExtraction) return;
+  if (!restore && draft() && !confirm('Descartar o preparo interrompido e começar outro?')) return;
+  if (!restore) forget();
+  el('guided-resume').hidden = true;
+  el('guided-water').value = restore?.water || 0;
+  el('guided-target').textContent = ' / ' + r.water_weight + ' g';
+  el('guided-notes').value = restore?.notes || '';
+  el('guided-rating').value = restore?.rating || '';
   const reference = document.getElementById('repeat-reference');
   reference.hidden = !r.preview && !r.selectedName;
-  if (r.selectedName) reference.textContent = `${r.selectedName} · ${r.coffee_weight} g de café · ${r.water_weight} g de água`;
+  if (r.selectedName)
+    reference.textContent = `${r.selectedName} · ${r.coffee_weight} g de café · ${r.water_weight} g de água`;
   if (r.preview) {
     const p = r.preview;
-    const time = Math.floor(p.previous_seconds / 60) + ':' + String(p.previous_seconds % 60).padStart(2, '0');
+    const time =
+      Math.floor(p.previous_seconds / 60) + ':' + String(p.previous_seconds % 60).padStart(2, '0');
     reference.textContent = [
       p.coffee_name + ' · ' + p.dose + ' g · ' + p.available + ' g em estoque',
-      'Anterior: ' + time + (p.previous_score == null ? ' · sem avaliação' : ' · nota ' + p.previous_score + '/10'),
-      p.recorded ? 'Dose anterior. Água e etapas da receita atual.' : 'Dose anterior desconhecida. Usando a receita atual.',
+      'Anterior: ' +
+        time +
+        (p.previous_score == null ? ' · sem avaliação' : ' · nota ' + p.previous_score + '/10'),
+      p.recorded
+        ? 'Dose anterior. Água e etapas da receita atual.'
+        : 'Dose anterior desconhecida. Usando a receita atual.',
       'Água: ' + r.water_weight + ' g · Moagem: ' + (r.grind_size || 'não informada'),
     ].join('\n');
   }
@@ -66,13 +173,32 @@ function openGuided(r) {
   document.getElementById('guided-method-badge').innerText = r.method;
   document.getElementById('guided-timer').innerText = '00:00';
   updateGuidedStepsDisplay();
-  document.getElementById('guided-mode-modal').classList.remove('hidden');
+  el('guided-mode-modal').classList.remove('hidden');
+  el('app').inert = true;
+  if (restore) {
+    currentStepIndex = restore.currentStepIndex;
+    preparationId = restore.preparationId;
+    accumulatedMs =
+      restore.accumulatedMs + (restore.isTimerRunning ? Math.max(0, Date.now() - restore.startedAt) : 0);
+    if (accumulatedMs >= 7201000) {
+      accumulatedMs =
+        restore.accumulatedMs + Math.max(0, restore.isTimerRunning ? restore.saved - restore.startedAt : 0);
+      showToast('Intervalo superior ao limite. Voltamos ao último registro.');
+    }
+    updateGuidedStepsDisplay();
+    renderGuidedTime();
+  }
+  el('btn-guided-playpause').focus();
 }
 
 function updateGuidedStepsDisplay() {
   const r = activeRecipeForExtraction;
   if (!r) return;
   const steps = r.steps || [];
+  const count = Math.max(steps.length, 1);
+  el('guided-progress').max = count;
+  el('guided-progress').value = currentStepIndex + 1;
+  el('guided-stage').textContent = 'Etapa ' + (currentStepIndex + 1) + ' de ' + count;
   document.getElementById('btn-guided-next').innerText =
     currentStepIndex >= steps.length - 1 ? 'Finalizar' : 'Próxima';
   if (currentStepIndex < steps.length) {
@@ -83,8 +209,7 @@ function updateGuidedStepsDisplay() {
       document.getElementById('guided-next-step-text').innerText = 'Finalizar Extração';
     }
   } else {
-    document.getElementById('guided-step-indicator').innerText =
-      'Extração concluída! Despejos finalizados.';
+    document.getElementById('guided-step-indicator').innerText = 'Siga o ritmo da sua receita.';
     document.getElementById('guided-next-step-text').innerText = '-';
   }
 }
@@ -107,11 +232,14 @@ function toggleGuidedTimer() {
     timerInterval = setInterval(renderGuidedTime, 250);
   }
   isTimerRunning = !isTimerRunning;
+  screen();
+  remember();
   renderGuidedTime();
   document.getElementById('btn-guided-playpause').innerText = isTimerRunning ? 'Pausar' : 'Iniciar';
 }
 
 document.addEventListener('visibilitychange', () => {
+  screen();
   if (isTimerRunning && !document.hidden) renderGuidedTime();
 });
 
@@ -122,6 +250,8 @@ document.getElementById('btn-guided-next')?.addEventListener('click', () => {
   const steps = activeRecipeForExtraction.steps || [];
   if (currentStepIndex < steps.length - 1) {
     currentStepIndex++;
+    signal();
+    remember();
     updateGuidedStepsDisplay();
   } else {
     finalizeExtractionProcess();
@@ -130,32 +260,54 @@ document.getElementById('btn-guided-next')?.addEventListener('click', () => {
 
 document.getElementById('btn-guided-reset')?.addEventListener('click', () => {
   if (savingExtraction) return;
+  if ((isTimerRunning || accumulatedMs) && !confirm('Zerar o tempo e a água?')) return;
+  forget();
+  el('guided-water').value = 0;
+  el('guided-notes').value = '';
+  el('guided-rating').value = '';
+  preparationId = null;
   accumulatedMs = 0;
   clearInterval(timerInterval);
   secondsElapsed = 0;
   currentStepIndex = 0;
   isTimerRunning = false;
   document.getElementById('guided-timer').innerText = '00:00';
+  screen();
   const btn = document.getElementById('btn-guided-playpause');
   if (btn) btn.innerText = 'Iniciar';
   updateGuidedStepsDisplay();
 });
 
 async function finalizeExtractionProcess() {
-  if (savingExtraction || !activeRecipeForExtraction) return;
+  if (savingExtraction || review.open || !activeRecipeForExtraction) return;
   renderGuidedTime();
   if (!secondsElapsed) return showToast('Inicie o cronômetro antes de finalizar.', 'info');
   const recipe = activeRecipeForExtraction;
   const message = recipe.coffee_id
     ? `Registrar o preparo e descontar ${recipe.coffee_weight} g do estoque?`
     : 'Registrar o preparo sem baixa de estoque? Esta receita não tem café vinculado.';
-  if (!confirm(message)) return;
-  if (isTimerRunning) toggleGuidedTimer();
+  const resume = isTimerRunning;
+  if (resume) toggleGuidedTimer();
+  const elapsed = secondsElapsed;
+  signal();
+  el('guided-summary').textContent = el('guided-timer').innerText + ' · ' + message;
+  review.returnValue = '';
+  const decision = new Promise((resolve) =>
+    review.addEventListener('close', () => resolve(review.returnValue), { once: true }),
+  );
+  review.showModal();
+  const choice = await decision;
+  if (activeRecipeForExtraction !== recipe) return;
+  if (choice !== 'save') {
+    if (resume) toggleGuidedTimer();
+    return;
+  }
   savingExtraction = true;
   const next = document.getElementById('btn-guided-next');
   next.disabled = true;
   try {
     preparationId ??= crypto.randomUUID();
+    remember();
     const result = await apiFetch('/api/extractions', {
       method: 'POST',
       body: {
@@ -164,8 +316,9 @@ async function finalizeExtractionProcess() {
         ...(recipe.repeatOf ? { repeat_of: recipe.repeatOf, repeat_dose: recipe.coffee_weight } : {}),
         recipe_id: recipe.id,
         coffee_id: recipe.coffee_id,
-        total_time: secondsElapsed,
-        notes: `Preparo guiado via método ${recipe.method}`,
+        total_time: elapsed,
+        rating: Number(el('guided-rating').value) || null,
+        notes: el('guided-notes').value.trim() || `Preparo guiado via método ${recipe.method}`,
       },
     });
     if (recipe !== activeRecipeForExtraction) return;
@@ -177,14 +330,17 @@ async function finalizeExtractionProcess() {
           : 'Preparo registrado sem baixa de estoque.',
       );
       if (recipe.repeatOf) {
-        window.dispatchEvent(new CustomEvent('coffee:repeated', {
-          detail: { id: result.id, previous: recipe.preview.previous_score },
-        }));
+        window.dispatchEvent(
+          new CustomEvent('coffee:repeated', {
+            detail: { id: result.id, previous: recipe.preview.previous_score },
+          }),
+        );
       }
       if (typeof fetchAndRenderStock === 'function') fetchAndRenderStock();
     }
-    activeRecipeForExtraction = null;
-    document.getElementById('guided-mode-modal').classList.add('hidden');
+    forget();
+    closeGuided();
+    window.dispatchEvent(new Event('coffee:brewed'));
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
@@ -194,14 +350,28 @@ async function finalizeExtractionProcess() {
 }
 
 function closeGuided() {
+  if (review.open) review.close();
+  el('app').inert = false;
+  el('guided-notes').value = '';
+  el('guided-rating').value = '';
   activeRecipeForExtraction = null;
   preparationId = null;
   clearInterval(timerInterval);
   isTimerRunning = false;
+  screen();
+  offer();
   document.getElementById('guided-mode-modal').classList.add('hidden');
 }
 
 window.addEventListener('coffee:logout', closeGuided);
 document.getElementById('btn-close-guided')?.addEventListener('click', () => {
-  if (!savingExtraction) closeGuided();
+  if (savingExtraction) return;
+  if (isTimerRunning) toggleGuidedTimer();
+  if (accumulatedMs) {
+    remember();
+    showToast('Preparo pausado. Retome na tela inicial.');
+  }
+  closeGuided();
 });
+
+offer();
