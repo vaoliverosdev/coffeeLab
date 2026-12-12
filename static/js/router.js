@@ -6,6 +6,7 @@ import { fetchAndRenderExtractions } from './features/extractions.js';
 import { fetchAndRenderSensoryLogs, fetchAndRenderSensoryExplorer } from './features/sensory.js';
 import { fetchAndRenderBeverages } from './features/beverages.js';
 import { refreshAiUsage, loadAiSessions } from './features/barista.js';
+import { openCommunity } from './features/community.js';
 import { loadStats } from './features/theme.js';
 
 const views = document.querySelectorAll('.view');
@@ -65,6 +66,7 @@ function route() {
     refreshAiUsage();
     loadAiSessions(true);
   }
+  if (name === 'community') openCommunity();
   if (name === 'profile') window.dispatchEvent(new Event('coffee:studio'));
   if (name === 'stats') loadStats();
 

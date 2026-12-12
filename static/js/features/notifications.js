@@ -10,6 +10,7 @@ const NOTIFICATION_SENT_KEY = 'coffee_lab_notifications_sent';
 
 let latestNotifications = [];
 
+window.addEventListener('coffee:moderated', () => refreshNotifications());
 window.addEventListener('coffee:consumed', () => refreshNotifications({ notify: true }));
 window.addEventListener('coffee:logout', () => {
   latestNotifications = [];
@@ -183,6 +184,7 @@ async function refreshNotifications({ notify = false } = {}) {
     const dismissed = new Set(getStoredIdList(NOTIFICATION_DISMISSED_KEY));
     for (const item of items) {
       if (token !== state.token) return;
+      if (item.type === 'moderation') continue;
       if (!dismissed.has(item.id) && isNotificationAllowedBySettings(item, settings)) {
         await showNativeNotification(item);
       }

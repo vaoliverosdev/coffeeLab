@@ -472,3 +472,11 @@ O formulário de receita não vincula grão. A API preserva a compatibilidade co
 Link e QR criam uma cópia acessível a qualquer pessoa com o link. Revogue o link antes de gerar uma nova versão. Revogar não apaga cópias já importadas. A importação requer uma conta. O editor Story continua disponível para imagens.
 
 Em Cafés, abra Ler embalagem por foto. A leitura local usa o modelo em português do Tesseract, baixado no primeiro uso. Campos identificados por rótulos como Origem, Torra e Variedade, seguidos de dois-pontos, preenchem apenas espaços vazios. A foto de leitura não é enviada ao servidor. Revise tudo antes de confirmar.
+
+## Etapa 5.4 · Comunidade
+
+O menu Comunidade oferece Recentes, Seguindo, Salvas e Minhas. Use uma conta conectada. Para publicar e comentar, ative o perfil público. As publicações são visíveis no aplicativo para contas autenticadas e não ficam na fila offline. Tornar o perfil privado oculta suas publicações e comentários dos demais participantes. Eles reaparecem ao reativar o perfil. É possível apagar os próprios posts em Minhas inclusive com perfil privado.
+
+Cada publicação contém texto, foto opcional e, se selecionado, um cartão com método e tempo do preparo ou as cinco notas da degustação. O cartão é uma cópia. Editar ou apagar a origem não modifica o post. As notas privadas e o estoque não são copiados. O autor pode remover comentários de sua publicação. Bloquear interrompe os vínculos de seguimento e oculta o conteúdo entre as contas na comunidade. Perfis públicos e links externos de receitas mantêm suas regras de acesso.
+
+A migração 011 cria as tabelas da comunidade. Configure COMMUNITY_MODERATORS no ambiente do servidor com os e-mails de contas verificadas, separados por vírgula. Sem essa configuração a fila permanece restrita. Moderadores veem o número de denúncias no sino do aplicativo e podem manter ou remover o conteúdo em Comunidade → Moderação. Não há mensagem por e-mail. A denúncia oculta o conteúdo para quem denunciou mesmo se a moderação o mantiver. A fila não mostra a identidade do denunciante.

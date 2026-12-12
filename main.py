@@ -20,6 +20,7 @@ from backend.routers import (
     barista,
     beverages,
     coffees,
+    community,
     dashboard,
     extractions,
     history,
@@ -27,8 +28,8 @@ from backend.routers import (
     notifications,
     recipes,
     sensory,
-    studio,
     stock,
+    studio,
 )
 
 
@@ -90,6 +91,7 @@ for api in (
     auth,
     images,
     coffees,
+    community,
     stock,
     recipes,
     beverages,

@@ -1070,3 +1070,68 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 }
 #settings-nav button:is(:focus-visible,:hover) { border-color:var(--action); }
 #view-profile :is(#studio,form,#settings-alerts) { scroll-margin-top:100px; }
+
+/* Comunidade */
+.community-shell { width:min(100%,680px); margin:auto; }
+#view-community [hidden], #social-dialog [hidden] { display:none!important; }
+.community-shell .view-header { margin-bottom:16px; }
+#community-new { width:auto; }
+.social-tabs, .social-tools, .social-post footer, .social-post header, #social-dialog header {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.social-tabs { padding:4px; border-radius:18px; background:var(--surface-raised); gap:3px; }
+.social-tabs button, [data-act] {
+  color:var(--text-secondary); font:inherit; font-size:.87rem; font-weight:600; cursor:pointer;
+  border:0; background:transparent; border-radius:14px; padding:8px 10px; min-height:40px;
+}
+.social-tabs button { flex:1; padding:8px 4px; font-size:clamp(.74rem,3.1vw,.88rem); }
+.social-tabs button[aria-pressed=true], [data-act=follow] { background:var(--action); color:var(--on-action); }
+.social-tools { justify-content:flex-end; gap:2px; }
+.social-tools button { font-size:.79rem; }
+[data-act]:hover, .social-post summary:hover { text-decoration:underline; }
+#social-status:not(:empty), #social-feedback:not(:empty) { padding:14px 0; color:var(--text-secondary); }
+.social-post, #social-dialog {
+  background:var(--surface); color:var(--text); border:1px solid var(--border);
+  padding:clamp(14px,3vw,22px); border-radius:22px; overflow-wrap:anywhere;
+}
+.social-post { margin-bottom:18px; }
+.social-post header, #social-dialog header { flex-wrap:nowrap; gap:12px; }
+.social-post header div, #social-dialog header div { flex:1; min-width:0; }
+.social-post a, #social-dialog a { color:var(--text); font-weight:700; }
+.social-post small, #social-dialog small { color:var(--text-secondary); display:block; font-size:.78rem; line-height:1.5; }
+.social-initial {
+  width:42px; height:42px; border-radius:50%; display:grid; place-items:center; flex:none;
+  background:linear-gradient(135deg,#ffe0ad,#e68555); color:#472211; font-size:1.2rem; font-weight:800;
+}
+.social-body { line-height:1.55; margin:14px 0; white-space:pre-wrap; }
+.social-photo { display:block; width:100%; max-height:520px; border-radius:14px; object-fit:contain; background:var(--surface-raised); }
+.social-brew {
+  padding:16px; border-radius:16px; margin:12px 0;
+  background:radial-gradient(ellipse at top right,#804127,transparent 75%),linear-gradient(120deg,#301b1a,#441d32); color:#fff1da;
+}
+.social-brew strong { font-size:1.25rem; }
+#social-dialog .social-brew small, .social-post .social-brew small { color:#ffd3a1; letter-spacing:.09em; margin-bottom:6px; }
+.social-scores { display:flex; flex-wrap:wrap; gap:8px 16px; font-size:.89rem; }
+.social-scores b { color:#ffd3a1; }
+.social-post footer { border-top:1px solid var(--border); padding-top:8px; gap:0; }
+.social-post footer button { display:flex; align-items:center; gap:5px; }
+.social-post [aria-pressed=true] { color:var(--action); }
+.social-post [aria-pressed=true] svg { fill:currentColor; }
+.social-post details { margin-left:auto; }
+.social-post details[open] { flex-basis:100%; }
+.social-post summary, #social-dialog summary { cursor:pointer; color:var(--text-secondary); font-size:.81rem; padding:10px 0; text-align:right; }
+#social-dialog { width:min(94vw,480px); max-height:88dvh; margin:auto; overflow:auto; }
+#social-dialog::backdrop { background:rgb(0 0 0 / .7); }
+#social-dialog header { justify-content:space-between; margin-bottom:12px; }
+#social-dialog h2 { font-size:1.18rem; }
+#social-dialog article { border-bottom:1px solid var(--border); margin:12px 0; }
+#social-dialog form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-top:14px; }
+#social-dialog :is(select,textarea,input) {
+  background:var(--surface-raised); color:var(--text); width:100%; max-width:100%; min-width:0;
+  border:1px solid var(--border); border-radius:12px; padding:10px; font-size:16px; margin-top:5px;
+}
+#social-dialog [data-act=hide], [data-act=remove], [data-act=block] { color:var(--action); }
+@media(max-width:420px) {
+  .social-post footer button { padding:8px 6px; font-size:.8rem; }
+  .social-post footer .inline-icon { width:18px; height:18px; }
+}

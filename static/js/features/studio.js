@@ -192,7 +192,7 @@ async function refresh() {
           ${input('lab-cover','Foto de capa','type="file" accept="image/jpeg,image/png,image/webp"')}
           ${p.cover ? '<label><input type="checkbox" id="lab-remove"> Remover capa</label>' : ''}
           <label><input id="lab-visible" type="checkbox" ${p.visible?'checked':''}> Perfil público</label>
-          <small>Ao ativar, qualquer pessoa com o link verá seu usuário, capa, bio e métodos. Seus cafés e estatísticas continuam privados.</small>
+          <small>Ao ativar, qualquer pessoa com o link verá seu usuário, capa, bio e métodos. Seus cafés e estatísticas continuam privados. Suas publicações e comentários reaparecem na comunidade ao reativar o perfil público.</small>
           <button class="btn btn-primary">Salvar perfil de barista</button>
         </form>
       </details>

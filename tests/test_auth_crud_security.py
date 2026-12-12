@@ -218,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.28" in sw
+    assert "coffee-lab-v18.29" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -785,3 +785,84 @@ def test_studio_privacy_import_and_custom_dose():
         progress = client.get(url, headers=a).json()
         assert progress["xp"] == 10 and progress["week"]["days"] == progress["streak"] == 1
         assert client.get(url, headers=b).json()["xp"] == 0
+
+
+def test_community_visibility_and_moderation(monkeypatch):
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        a, owner = register_verify_login(client, "publisher")
+        b, _ = register_verify_login(client, "reader")
+        c, mod = register_verify_login(client, "reviewer")
+        url = "/api/community"
+        posts = url + "/posts"
+        profile = "/api/studio/me"
+
+        def feed(headers, mode="all"):
+            r = client.get(posts, headers=headers, params={"mode": mode})
+            assert r.is_success and "no-store" in r.headers["cache-control"]
+            return r.json()["items"]
+
+        assert client.get(posts).status_code == 401
+        assert client.post(posts, headers=b, json={"body":"hello"}).status_code == 403
+        for h,name in [(a,"coffee_a"),(b,"coffee_b")]:
+            assert client.put(profile,headers=h,json={"handle":name,"visible":True}).is_success
+        brew = client.post("/api/extractions",headers=a,json={"total_time":110,"notes":"private"}).json()
+        payload = {"kind":"brew","source":brew["id"],"body":"V60"}
+        assert client.post(posts, headers=b,json=payload).status_code == 422
+        assert client.post(posts, headers=a,json={"body":"  "}).status_code == 422
+        pid = client.post(posts, headers=a,json=payload).json()["id"]
+        post = posts + f"/{pid}"
+        entry = url + f"/entries/{pid}"
+        item, = feed(b)
+        assert item["card"]["time"] == 110 and owner["email"] not in str(item)
+        assert "private" not in str(item)
+        assert not feed(b,"following")
+        people = url + "/people/coffee_a/"
+        assert client.put(people+"follow",headers=b).is_success
+        assert feed(b,"following")[0]["following"]
+        for key in ("like","save"):
+            for _ in range(2):
+                assert client.put(post+f"/marks/{key}?enabled=true",headers=b).is_success
+        assert feed(b,"saved")[0]["likes"] == 1 and not feed(a,"saved")
+        thread = post+"/comments"
+        assert client.post(thread,headers=b,json={"body":"Que lindo"}).is_success
+        cid = client.get(thread,headers=a).json()[0]["id"]
+        assert feed(a)[0]["comments"] == 1
+        assert client.delete(entry,headers=b).status_code == 404
+        assert client.put(people+"block",headers=b).is_success
+        assert not feed(b,"saved") and not feed(b)
+        assert not feed(a)[0]["comments"]
+        assert client.get(thread,headers=b).status_code == 404
+        assert client.put(url+"/people/coffee_b/follow",headers=a).status_code == 404
+        assert client.get(url+"/blocked",headers=b).json() == ["coffee_a"]
+        assert client.put(people+"unblock",headers=b).is_success
+        assert not feed(b,"following")
+        assert client.delete(url+f"/entries/{cid}",headers=a).is_success
+        assert not feed(a)[0]["comments"]
+        client.put(profile,headers=a,json={"handle":"coffee_a","visible":False})
+        assert not feed(b)
+        assert feed(a,"mine")[0]["id"] == pid
+        assert client.post(thread,headers=b,json={"body":"hello"}).status_code == 404
+        client.put(profile,headers=a,json={"handle":"coffee_a","visible":True})
+        assert client.post(entry+"/report",headers=b,json={"reason":"Spam"}).is_success
+        assert not feed(b) and feed(c)
+        queue = url + "/reports"
+        monkeypatch.setenv("COMMUNITY_MODERATORS",mod["email"])
+        def moderation_alerts(headers):
+            items = client.get("/api/notifications", headers=headers).json()
+            return [item for item in items if item["type"] == "moderation"]
+
+        assert not moderation_alerts(a)
+        assert moderation_alerts(c)[0]["action_url"] == "#/community"
+        assert client.get(queue,headers=a).status_code == 403
+        assert client.get(queue,headers=c).json()[0]["reason"] == "Spam"
+        assert client.put(queue+f"/{pid}?hide=true",headers=b).status_code == 403
+        assert client.put(queue+f"/{pid}?hide=true",headers=c).is_success
+        assert not feed(c) and not client.get(queue,headers=c).json()
+        assert not moderation_alerts(c)
+        taste = client.post("/api/sensory-logs",headers=a,json={"comments":"secret"}).json()
+        choice = client.get(url+"/sources/taste",headers=a).json()[0]
+        assert "secret" not in str(choice)
+        assert client.post(posts,headers=a,json={"kind":"taste","source":taste["id"],"body":"Prova"}).is_success
+        assert len(feed(b)[0]["card"]["scores"]) == 5

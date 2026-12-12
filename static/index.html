@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.28">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.28">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.28">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.28">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.28">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.28">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.29">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.29">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.29">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.29">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.29">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.29">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -47,6 +47,10 @@
     <symbol id="lab-scale" viewBox="0 0 24 24"><path d="M4 9h16l2 11H2ZM8 9V7a4 4 0 0 1 8 0v2M12 7l2-2M9 14h6"/></symbol>
     <symbol id="lab-water" viewBox="0 0 24 24"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM9 15q0 2 2 3"/></symbol>
     <symbol id="lab-temp" viewBox="0 0 24 24"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 10v8"/></symbol>
+    <symbol id="lab-community" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6m2 3q4 1 4 6"/></symbol>
+    <symbol id="lab-like" viewBox="0 0 24 24"><path d="M12 21 3.8 13A5.6 5.6 0 0 1 12 5.4 5.6 5.6 0 0 1 20.2 13Z"/></symbol>
+    <symbol id="lab-save" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5Z"/></symbol>
+    <symbol id="lab-comment" viewBox="0 0 24 24"><path d="M4 17a9.5 9.5 0 1 1 4 3l-6 2Z"/></symbol>
     <symbol id="lab-note" viewBox="0 0 24 24"><path d="M4 16 17 3l4 4-13 13-5 1ZM14 6l4 4"/></symbol>
     <symbol id="lab-star" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1Z"/></symbol>
 </svg>
@@ -195,6 +199,7 @@
         <aside class="sidebar" id="app-sidebar">
             <nav class="nav" aria-label="Principal">
                 <a href="#/dashboard" class="nav-link" data-view="dashboard">Início</a>
+                <a href="#/community" class="nav-link" data-view="community">Comunidade</a>
                 <a href="#/coffees" class="nav-link" data-view="coffees">Cafés</a>
                 <a href="#/stock" class="nav-link" data-view="stock">Estoque</a>
                 <a href="#/recipes" class="nav-link" data-view="recipes">Receitas</a>
@@ -284,6 +289,28 @@
             </section>
 
             <!-- VIEW: MEU PERFIL (FASE 1) -->
+            <section id="view-community" class="view">
+                <div class="community-shell">
+                    <header class="view-header">
+                        <div><h1>Comunidade</h1><p>O que saiu da sua xícara hoje?</p></div>
+                        <button class="btn btn-primary" id="community-new">+ Publicar</button>
+                    </header>
+                    <div class="social-tabs" aria-label="Filtrar publicações">
+                        <button data-stream="all">Recentes</button>
+                        <button data-stream="following">Seguindo</button>
+                        <button data-stream="saved">Salvas</button>
+                        <button data-stream="mine">Minhas</button>
+                    </div>
+                    <div class="social-tools">
+                        <button data-act="reload">Atualizar</button>
+                        <button data-act="blocked">Bloqueios</button>
+                        <button data-act="queue" id="community-mod" hidden>Moderação</button>
+                    </div>
+                    <div id="social-status" role="status"></div>
+                    <div id="social-feed"></div>
+                    <button class="btn btn-secondary" id="social-more" hidden>Ver mais publicações</button>
+                </div>
+            </section>
             <section id="view-profile" class="view">
                 <h1>Meu perfil</h1>
                 <p>Seu progresso, sua identidade e suas preferências.</p>
@@ -1279,7 +1306,8 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
+    <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.28"></script>
+    <script type="module" src="/static/js/app.js?v=18.29"></script>
 </body>
 </html>

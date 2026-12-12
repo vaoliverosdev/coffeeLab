@@ -2,13 +2,21 @@ from datetime import timedelta
 from typing import Annotated, List
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
 from backend.config import utc_now
 from backend.database import get_db
 from backend.forecast import stock_forecasts
-from backend.models import Beverage, Coffee, Extraction, Recipe, SensoryLog
+from backend.models import (
+    Beverage,
+    Coffee,
+    CommunityReport,
+    Extraction,
+    Recipe,
+    SensoryLog,
+)
+from backend.routers.community import moderator
 from backend.schemas import NotificationItem
 from backend.security import get_current_user, get_token_from_header
 
@@ -148,6 +156,21 @@ async def get_notifications(
                 action_url="#/recipes",
             )
         )
+
+    if moderator(u):
+        count, latest = db.query(func.count(CommunityReport.entry_id), func.max(CommunityReport.created_at)).filter(
+            CommunityReport.resolved.is_(False)
+        ).one()
+        if count:
+            notifications.append(NotificationItem(
+                id=f"moderation-{latest.isoformat()}",
+                type="moderation",
+                title="Moderação da comunidade",
+                message="Há uma denúncia pendente." if count == 1 else f"Há {count} denúncias pendentes.",
+                severity="warning",
+                created_at=latest,
+                action_url="#/community",
+            ))
 
     severity_order = {"critical": 0, "warning": 1, "success": 2, "info": 3}
     notifications.sort(

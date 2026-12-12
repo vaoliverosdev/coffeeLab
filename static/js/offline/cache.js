@@ -36,6 +36,7 @@ function shouldSkipOfflineQueue(endpoint, method, body) {
   const normalizedEndpoint = String(endpoint || '');
 
   if (method === 'GET') return true;
+  if (normalizedEndpoint.startsWith('/api/community/')) return true;
   if (normalizedEndpoint.startsWith('/api/studio/')) return true;
   if (normalizedEndpoint.startsWith('/api/history/')) return true;
   if (normalizedEndpoint.startsWith('/api/ai/')) return true;
