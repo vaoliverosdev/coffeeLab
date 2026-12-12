@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Optional, List
 from datetime import date, datetime, timedelta
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
+from chat_models import AIChatMessage, AIChatSession
 from sqlalchemy import inspect, text
 from fastapi import FastAPI, Depends, HTTPException, status, File, UploadFile, Query, Header, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -21,7 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from image_storage import prepare_upload, replace_image
 from core import StoredImage
 from jose import jwt, JWTError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Session
 from sqlalchemy import or_, desc
 from pydantic import BaseModel, field_validator
 from core import (
@@ -873,37 +873,6 @@ class AIChatUnifiedRequest(BaseModel):
         if len(cleaned) > 1200:
             raise ValueError("Mensagem muito longa. Envie até 1200 caracteres.")
         return cleaned
-
-
-class AIChatSession(Base):
-    __tablename__ = "ai_chat_sessions"
-
-    id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    title = Column(String(255), default="Nova Conversa", nullable=False)
-    created_at = Column(DateTime, default=utc_now)
-
-    messages = relationship(
-        "AIChatMessage", back_populates="session", cascade="all, delete-orphan"
-    )
-
-
-class AIChatMessage(Base):
-    __tablename__ = "ai_chat_messages"
-
-    id = Column(Integer, primary_key=True, index=True)
-    session_id = Column(
-        Integer,
-        ForeignKey("ai_chat_sessions.id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    role = Column(String(50), nullable=False)  # 'user' ou 'assistant'
-    content = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=utc_now)
-
-    session = relationship("AIChatSession", back_populates="messages")
 
 
 # --- ROTAS DA IA COM SUPORTE A SESSÕES ---

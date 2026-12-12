@@ -1,0 +1,95 @@
+name: Coffee Lab CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }} / SQLite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install and smoke-test production dependencies
+        run: |
+          python -m pip install --require-hashes -r requirements.txt
+          python -m pip check
+          python -c "import main, psycopg, psycopg2, uvicorn"
+      - name: Check SQLite migrations
+        env:
+          DATABASE_URL: sqlite:///ci.db
+        run: |
+          python -m alembic upgrade head
+          python -m alembic check
+      - name: Run API tests
+        run: |
+          python -m pip install --require-hashes -r requirements-dev.txt
+          python -m pip check
+          python -m pytest -q
+
+  postgres:
+    name: PostgreSQL / migrations and concurrency
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: coffee_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d coffee_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:ci_only@127.0.0.1:5432/coffee_ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+      - run: python -m alembic upgrade head
+      - run: python -m alembic check
+      - run: python -m pytest -q tests/postgres_concurrency.py
+
+  javascript:
+    name: JavaScript / PWA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: node --check static/js/app.js
+      - run: node --check sw.js
+      - run: node --test tests/*.test.cjs

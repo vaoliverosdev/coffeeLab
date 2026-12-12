@@ -80,7 +80,7 @@ class User(Base):
     email_verification_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     password_reset_token_hash: Mapped[Optional[str]] = mapped_column(String(128), nullable=True)
     password_reset_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-    google_sub: Mapped[Optional[str]] = mapped_column(String(255), unique=True, nullable=True)
+    google_sub: Mapped[Optional[str]] = mapped_column(String(255), unique=True, index=True, nullable=True)
     password_login_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     coffees: Mapped[List["Coffee"]] = relationship("Coffee", back_populates="user", cascade="all, delete-orphan")

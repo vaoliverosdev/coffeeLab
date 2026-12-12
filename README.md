@@ -96,6 +96,8 @@ cd coffeeLab
 
 ### 2. Crie o ambiente virtual
 
+Use Python 3.14 (versão do Render em `.python-version`). A CI também testa 3.12.
+
 ```bash
 python -m venv .venv
 ```
@@ -115,7 +117,7 @@ source .venv/bin/activate
 ### 3. Instale as dependências
 
 ```bash
-pip install -r requirements.txt
+python -m pip install --require-hashes -r requirements.txt
 ```
 
 ### 4. Configure o ambiente
@@ -145,7 +147,9 @@ Sem `DATABASE_URL`, o ambiente local pode utilizar SQLite para desenvolvimento.
 O projeto possui testes de autenticacao, CRUD principal, isolamento por usuario, protecao contra XSS no frontend, PWA e travas de configuracao de producao.
 
 ```bash
-python -m pytest
+python -m pip install --require-hashes -r requirements-dev.txt
+python -m pytest -q
+node --test tests/guided.test.cjs
 ```
 
 Esses testes usam um banco SQLite temporario e nao alteram o banco local de desenvolvimento.
@@ -235,7 +239,7 @@ Fluxo recomendado:
 5. O Render executara:
 
 ```bash
-pip install -r requirements.txt
+python -m pip install --require-hashes -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port $PORT
 ```
 
@@ -391,3 +395,26 @@ Uma consulta simultânea por usuário. A reserva expira para fins de concorrênc
 GET /api/ai/usage retorna o resumo diário do usuário autenticado. A interface mostra o horário da renovação no fuso local. Os custos vêm de usage.cost e os tokens de usage.total_tokens. Ausência de custo é sinalizada separadamente. O limite financeiro, se configurado, bloqueia a próxima consulta depois de atingir o valor conhecido. A última chamada pode ultrapassá-lo. Para um limite financeiro global, controle também o orçamento na conta do provedor.
 
 Com DATABASE_URL configurada, o operador pode consultar o mês atual via `python ai_report.py`, ou filtrar com `python ai_report.py --month 2026-12 --user-id 42`. O relatório inclui tentativas, tokens informados, créditos conhecidos e custos ausentes por estado. Ele não substitui a fatura. O histórico começa após a instalação da versão. A tabela ai_usage não armazena perguntas nem respostas, e a exclusão de uma conversa não apaga o registro de uso.
+
+## Integração contínua
+
+[Coffee Lab CI](https://github.com/vaoliverosdev/coffeeLab/actions/workflows/ci.yml) roda em pushes, pull requests para main e disparos manuais. A configuração em `.github/workflows/ci.yml` usa permissões de leitura. Não requer credenciais de produção.
+
+- Python 3.12 e 3.14 em Linux, verificação dos pacotes, importação da aplicação antes de instalar pytest, migrações em SQLite e testes da API.
+- PostgreSQL 17 temporário com Alembic e testes de concorrência separados. Para reproduzir use DATABASE_URL de um banco vazio de testes, execute `python -m alembic upgrade head`, `python -m alembic check` e `python -m pytest -q tests/postgres_concurrency.py`.
+- Node 24 verifica a sintaxe da aplicação e do service worker e executa os testes em `tests/*.test.cjs`.
+
+O workflow não publica versões. Para condicionar a publicação no Render ao resultado dos testes, selecione **After CI Checks Pass** em **Auto-Deploy** no serviço.
+
+### Atualizar dependências
+
+Edite as versões diretas em `requirements.in` e `requirements-dev.in`. O segundo arquivo contém apenas ferramentas adicionais de teste. Recrie os dois arquivos .txt com uv 0.13.14 e revise as alterações antes de enviar.
+
+```bash
+uv pip compile requirements.in --python-version 3.12 --universal --generate-hashes --no-header --no-annotate --upgrade -o requirements.txt
+uv pip compile requirements-dev.in --python-version 3.12 --universal --generate-hashes --no-header --no-annotate --upgrade -o requirements-dev.txt
+python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+python -m pip check
+```
+
+A revisão 007 cria as tabelas de conversas quando ausentes. Em bancos anteriores já criados pela aplicação, preserva o histórico. O downgrade para 006 também mantém essas tabelas.
