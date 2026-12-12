@@ -1,10 +1,10 @@
-const CACHE_NAME = "coffee-lab-v18.12";
+const CACHE_NAME = "coffee-lab-v18.13";
 
 const APP_SHELL = [
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.12",
-    "/static/js/app.js?v=18.12",
+    "/static/css/style.css?v=18.13",
+    "/static/js/app.js?v=18.13",
     "/static/manifest.json",
     "/static/icons/icon-192.png",
     "/static/icons/icon-512.png"

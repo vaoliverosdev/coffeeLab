@@ -18,7 +18,7 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.12">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.13">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -666,16 +666,22 @@
         </div>
       </div>
 
+      <details class="ai-usage">
+        <summary id="ai-usage-summary">Consumo de hoje</summary>
+        <div id="ai-usage-detail"></div>
+        <small>As tentativas contam mesmo sem resposta. Os créditos são custos do serviço, não uma cobrança pessoal.</small>
+      </details>
       <!-- 2. CONTAINER DAS MENSAGENS (Scroll vertical) -->
       <div id="ai-chat-messages" class="ai-chat-messages">
         <!-- Balões de mensagem renderizados via JS -->
       </div>
 
       <!-- 3. RODAPÉ FIXO (Input + Botão de Enviar) -->
+      <div id="ai-feedback" role="status" aria-live="polite"></div>
       <form id="ai-chat-form" class="ai-chat-form">
         <input 
           type="text" 
-          id="ai-chat-input" 
+          id="ai-chat-input" maxlength="1200"
           placeholder="Pergunte ao Barista de IA..." 
           autocomplete="off" 
         />
@@ -1148,6 +1154,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script src="/static/js/app.js?v=18.12"></script>
+    <script src="/static/js/app.js?v=18.13"></script>
 </body>
 </html>

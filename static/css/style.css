@@ -1972,3 +1972,16 @@ button.coffee-card-img-wrapper { border: 0; padding: 0; color: inherit; }
     background: rgba(20, 15, 12, .8); color: white; font-size: 12px;
 }
 button.avatar-edit-label { opacity: 1; border: 0; width: 100%; }
+
+.ai-usage, #ai-feedback:not(:empty) {
+    flex: none;
+    padding: 8px 14px;
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.45;
+    border-bottom: 1px solid var(--border);
+}
+.ai-usage summary { cursor: pointer; color: var(--text); font-weight: 600; }
+#ai-usage-detail { margin: 6px 0; }
+#ai-feedback:not(:empty) { color: var(--text); }

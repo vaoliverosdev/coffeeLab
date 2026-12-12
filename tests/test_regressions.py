@@ -43,7 +43,6 @@ def reset_database():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     main.ensure_auth_columns()
-    main.AUTH_RATE_LIMIT.clear()
 
 
 def create_verified_user(email="barista@example.com", password="StrongPass1", **kwargs):

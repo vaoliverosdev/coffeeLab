@@ -16,7 +16,8 @@ os.environ["GOOGLE_CLIENT_ID"] = ""
 from fastapi.testclient import TestClient
 
 from core import Base, engine, get_settings, validate_runtime_settings
-from main import AUTH_RATE_LIMIT, app
+from main import app
+from usage_limits import AuthWindow
 
 
 TEST_DB_PATH = Path(tempfile.gettempdir()) / "coffee_lab_pytest.db"
@@ -26,7 +27,8 @@ def setup_module():
     if TEST_DB_PATH.exists():
         TEST_DB_PATH.unlink()
     Base.metadata.create_all(bind=engine)
-    AUTH_RATE_LIMIT.clear()
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
 
 
 def teardown_module():
@@ -205,7 +207,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
 
     assert '"display": "standalone"' in manifest
     assert '"purpose": "any maskable"' in manifest
-    assert "coffee-lab-v18.12" in sw
+    assert "coffee-lab-v18.13" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -232,7 +234,8 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
 
 def test_extraction_stock_transaction():
     from uuid import uuid4
-    AUTH_RATE_LIMIT.clear()
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
     with TestClient(app) as client:
         headers, _ = register_verify_login(client, "dose")
         client.headers.update(headers)
@@ -268,7 +271,8 @@ def test_private_images_persist_and_replace():
     from PIL import Image
     from core import StoredImage, SessionLocal
 
-    AUTH_RATE_LIMIT.clear()
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
     buf = BytesIO()
     metadata = Image.Exif()
     metadata[270] = "private description"
@@ -331,7 +335,8 @@ def test_import_legacy_avatar(tmp_path):
 
 def test_session_revocation():
     from core import create_access_token
-    AUTH_RATE_LIMIT.clear()
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
     with TestClient(app) as client:
         first, user = register_verify_login(client, "sessions")
         other, _ = register_verify_login(client, "unrelated")
@@ -368,3 +373,92 @@ def test_session_revocation():
         assert client.post("/api/auth/logout-all", headers=one).status_code == 200
         assert status(one) == status(two) == 401
         assert status(other) == status(login("FreshPass23")) == 200
+
+
+def test_shared_auth_limits():
+    from datetime import timedelta
+    from types import SimpleNamespace
+    import pytest
+    from fastapi import HTTPException
+    from core import SessionLocal, utc_now
+    from usage_limits import check_auth_rate_limit
+
+    def attempt(ip, account):
+        request = SimpleNamespace(client=SimpleNamespace(host=ip))
+        with SessionLocal() as db:
+            check_auth_rate_limit(db, request, "test-window", limit=1, account=account)
+
+    attempt("origin1", "Test@example.com")
+    for ip, email in [("origin2", "test@example.com"), ("origin1", "other@example.com")]:
+        with pytest.raises(HTTPException) as caught:
+            attempt(ip, email)
+        assert caught.value.status_code == 429
+        assert int(caught.value.headers["Retry-After"]) > 0
+    with SessionLocal.begin() as db:
+        db.query(AuthWindow).update({"expires": utc_now() - timedelta(seconds=1)})
+    attempt("origin1", "test@example.com")
+
+
+def test_barista_quotas_costs_and_outages(monkeypatch):
+    import httpx
+    from decimal import Decimal
+    from core import SessionLocal
+    from usage_limits import AIUsage
+
+    cfg = get_settings()
+    monkeypatch.setattr(cfg, "openrouter_api_key", None)
+    monkeypatch.setattr(cfg, "ai_daily_limit", 10)
+    monkeypatch.setattr(cfg, "ai_minute_limit", 10)
+    monkeypatch.setattr(cfg, "ai_daily_credit_limit", None)
+    replies = [
+        httpx.ReadTimeout("private"),
+        httpx.Response(429, headers={"Retry-After": "12"}, text="private"),
+        httpx.Response(503, text="private"),
+        httpx.Response(200, text="not json"),
+        httpx.Response(200, json={"choices": [{"message": {"content": "Teste 1"}}],
+                                  "usage": {"cost": 0.00231, "total_tokens": 73}}),
+        httpx.Response(200, json={"choices": [{"message": {"content": "Teste 2"}}]}),
+    ]
+
+    async def fake_post(self, url, json, headers):
+        assert json["messages"][-1]["content"] == "Teste"
+        response = replies.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    with TestClient(app) as client:
+        a, user = register_verify_login(client, "barista")
+        b, _ = register_verify_login(client, "second")
+        def send():
+            return client.post("/api/ai/chat", headers=a, json={"message": "Teste"})
+        def usage(headers):
+            return client.get("/api/ai/usage", headers=headers).json()
+        assert client.get("/api/ai/usage").status_code == 401
+        assert send().status_code == 503
+        assert usage(a)["used"] == 0
+        monkeypatch.setattr(cfg, "openrouter_api_key", "mock")
+        for code in (504, 503, 503, 502):
+            response = send()
+            assert response.status_code == code and "private" not in response.text
+        assert client.get("/api/ai/sessions", headers=a).json() == []
+        result = send().json()
+        assert result["response"] == "Teste 1"
+        monkeypatch.setattr(cfg, "ai_daily_credit_limit", Decimal("0.002"))
+        assert send().status_code == 429
+        monkeypatch.setattr(cfg, "ai_daily_credit_limit", None)
+        assert send().status_code == 200
+        assert client.delete(f"/api/ai/sessions/{result['session_id']}", headers=a).is_success
+        info = usage(a)
+        assert info["used"] == 6 and info["tokens"] == 73 and info["unknown_cost"] == 5
+        assert Decimal(info["credits"]) == Decimal("0.00231")
+        assert usage(b)["used"] == 0
+        monkeypatch.setattr(cfg, "ai_minute_limit", 6)
+        assert send().status_code == 429
+        monkeypatch.setattr(cfg, "ai_minute_limit", 10)
+        monkeypatch.setattr(cfg, "ai_daily_limit", 6)
+        assert send().status_code == 429
+        with SessionLocal() as db:
+            assert db.query(AIUsage).filter_by(user_id=user["id"]).count() == 6
+        assert not replies

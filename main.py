@@ -1,6 +1,8 @@
 from sqlalchemy.exc import IntegrityError
 from core import ExtractionReceipt, ExtractionResult
+import asyncio
 import hashlib
+from usage_limits import check_auth_rate_limit, reserve_ai, finish_ai, usage_summary
 import secrets
 import smtplib
 import ssl
@@ -37,7 +39,7 @@ from core import (
 import httpx
 import re
 
-AUTH_RATE_LIMIT: dict[str, list[datetime]] = {}
+
 def get_allowed_origins() -> list[str]:
     value = get_settings().allowed_origins.strip()
     if not value or value == "*":
@@ -152,30 +154,21 @@ def send_password_reset_email(user: User, token: str) -> bool:
         ),
     )
 
-def check_auth_rate_limit(request: Request, scope: str, limit: int = 8, minutes: int = 15) -> None:
-    client_ip = request.client.host if request.client else "unknown"
-    key = f"{scope}:{client_ip}"
-    now = utc_now()
-    window_start = now - timedelta(minutes=minutes)
-    attempts = [attempt for attempt in AUTH_RATE_LIMIT.get(key, []) if attempt > window_start]
-    if len(attempts) >= limit:
-        raise HTTPException(
-            status_code=429,
-            detail="Muitas tentativas. Aguarde alguns minutos e tente novamente.",
-        )
-    attempts.append(now)
-    AUTH_RATE_LIMIT[key] = attempts
-
 async def verify_google_credential(credential: str) -> dict:
     settings = get_settings()
     if not settings.google_client_id:
         raise HTTPException(status_code=400, detail="Login com Google não configurado.")
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        response = await client.get(
-            "https://oauth2.googleapis.com/tokeninfo",
-            params={"id_token": credential},
-        )
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"id_token": credential},
+            )
+    except httpx.RequestError:
+        raise HTTPException(503, "Login Google indisponível. Tente novamente mais tarde.") from None
+    if response.status_code == 429 or response.status_code >= 500:
+        raise HTTPException(503, "Login Google indisponível. Tente novamente mais tarde.")
     if response.status_code != 200:
         raise HTTPException(status_code=401, detail="Credencial do Google inválida.")
 
@@ -268,7 +261,7 @@ def auth_config():
 
 @app.post("/api/auth/register", response_model=AuthActionResponse)
 def register(user_in: UserCreate, request: Request, db: Session = Depends(get_db)):
-    check_auth_rate_limit(request, "register", limit=5, minutes=20)
+    check_auth_rate_limit(db, request, "register", account=user_in.email, limit=5, minutes=20)
     normalized_email = user_in.email.lower()
     if db.query(User).filter(User.email == normalized_email).first():
         raise HTTPException(status_code=400, detail="E-mail existente.")
@@ -298,7 +291,7 @@ def register(user_in: UserCreate, request: Request, db: Session = Depends(get_db
 
 @app.post("/api/auth/login", response_model=Token)
 def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
-    check_auth_rate_limit(request, "login", limit=10, minutes=15)
+    check_auth_rate_limit(db, request, "login", account=credentials.email, limit=10, minutes=15)
     u = db.query(User).filter(User.email == credentials.email.lower()).first()
     if not u:
         raise HTTPException(status_code=401, detail="E-mail ou senha incorretos.")
@@ -315,7 +308,7 @@ def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db
 
 @app.post("/api/auth/resend-verification", response_model=AuthActionResponse)
 def resend_verification(req: PasswordRecoveryRequest, request: Request, db: Session = Depends(get_db)):
-    check_auth_rate_limit(request, "resend-verification", limit=5, minutes=20)
+    check_auth_rate_limit(db, request, "resend-verification", account=req.email, limit=5, minutes=20)
     user = db.query(User).filter(User.email == req.email.lower()).first()
     response = {"detail": "Se este e-mail estiver cadastrado e pendente, enviaremos um novo link."}
     if not user or user.email_verified:
@@ -332,7 +325,8 @@ def resend_verification(req: PasswordRecoveryRequest, request: Request, db: Sess
     return response
 
 @app.post("/api/auth/verify-email", response_model=AuthActionResponse)
-def verify_email(req: EmailVerificationRequest, db: Session = Depends(get_db)):
+def verify_email(req: EmailVerificationRequest, request: Request, db: Session = Depends(get_db)):
+    check_auth_rate_limit(db, request, "verify-email", limit=12)
     token_hash = hash_token(req.token)
     user = db.query(User).filter(User.email_verification_token_hash == token_hash).first()
     if not user:
@@ -348,7 +342,7 @@ def verify_email(req: EmailVerificationRequest, db: Session = Depends(get_db)):
 
 @app.post("/api/auth/recover", response_model=AuthActionResponse)
 def recover_password(req: PasswordRecoveryRequest, request: Request, db: Session = Depends(get_db)):
-    check_auth_rate_limit(request, "recover", limit=5, minutes=20)
+    check_auth_rate_limit(db, request, "recover", account=req.email, limit=5, minutes=20)
     user = db.query(User).filter(User.email == req.email.lower()).first()
     response = {"detail": "Se este e-mail estiver cadastrado, as instruções de recuperação serão enviadas."}
     if not user:
@@ -366,7 +360,7 @@ def recover_password(req: PasswordRecoveryRequest, request: Request, db: Session
 
 @app.post("/api/auth/reset-password", response_model=AuthActionResponse)
 def reset_password(req: PasswordResetRequest, request: Request, db: Session = Depends(get_db)):
-    check_auth_rate_limit(request, "reset-password", limit=8, minutes=20)
+    check_auth_rate_limit(db, request, "reset-password", limit=8, minutes=20)
     token_hash = hash_token(req.token)
     valid = db.query(User).filter(User.password_reset_token_hash == token_hash,
                                   User.password_reset_expires_at > utc_now(), User.is_active.is_(True))
@@ -386,7 +380,7 @@ def reset_password(req: PasswordResetRequest, request: Request, db: Session = De
 
 @app.post("/api/auth/google", response_model=Token)
 async def google_login(req: GoogleLoginRequest, request: Request, db: Session = Depends(get_db)):
-    check_auth_rate_limit(request, "google-login", limit=12, minutes=15)
+    check_auth_rate_limit(db, request, "google-login", limit=12, minutes=15)
     profile = await verify_google_credential(req.credential)
     email = profile["email"]
     google_sub = profile["google_sub"]
@@ -440,7 +434,8 @@ async def change_password(
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
-    check_auth_rate_limit(request, f"change-password:{u.id}")
+    check_auth_rate_limit(db, request, "change-password", account=u.id)
+    u = await get_current_user(db, token=authorization)
     if u.password_login_enabled and not req.current_password:
         raise HTTPException(status_code=400, detail="Informe a senha atual.")
     if u.password_login_enabled and not verify_password(req.current_password, u.hashed_password):
@@ -463,8 +458,10 @@ async def change_password(
 
 
 @app.post("/api/auth/logout-all", response_model=AuthActionResponse)
-async def logout_all(authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
+async def logout_all(request: Request, authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
                      db: Session = Depends(get_db)):
+    user = await get_current_user(db, token=authorization)
+    check_auth_rate_limit(db, request, "logout-all", account=user.id)
     user = await get_current_user(db, token=authorization)
     changed = db.query(User).filter_by(id=user.id, session_version=user.session_version).update(
         {User.session_version: User.session_version + 1}, synchronize_session=False)
@@ -481,7 +478,8 @@ async def connect_google_account(
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
-    check_auth_rate_limit(request, "google-connect", limit=8, minutes=15)
+    u = await get_current_user(db, token=authorization)
+    check_auth_rate_limit(db, request, "google-connect", account=u.id)
     u = await get_current_user(db, token=authorization)
     profile = await verify_google_credential(req.credential)
     if profile["email"] != u.email.lower():
@@ -503,9 +501,12 @@ async def connect_google_account(
 
 @app.delete("/api/auth/me/google", response_model=UserResponse)
 async def disconnect_google_account(
+    request: Request,
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
+    u = await get_current_user(db, token=authorization)
+    check_auth_rate_limit(db, request, "google-disconnect", account=u.id)
     u = await get_current_user(db, token=authorization)
     if not u.google_sub:
         raise HTTPException(status_code=400, detail="Sua conta não está conectada ao Google.")
@@ -1025,6 +1026,13 @@ async def rename_ai_session(
 
 
 # --- ROTA UNIFICADA DE CHAT (Lida com novas sessões e histórico) ---
+@app.get("/api/ai/usage")
+async def ai_usage(authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
+                   db: Session = Depends(get_db)):
+    user = await get_current_user(db, token=authorization)
+    return usage_summary(db, user.id)
+
+
 @app.post("/api/ai/chat")
 async def ai_chat_unified(
     req: AIChatUnifiedRequest,
@@ -1033,56 +1041,22 @@ async def ai_chat_unified(
     ] = None,
     db: Session = Depends(get_db),
 ):
+    user = await get_current_user(db, token=authorization)
+    uid = user.id
+    settings = get_settings()
+    if req.session_id is not None:
+        if not db.query(AIChatSession.id).filter_by(id=req.session_id, user_id=uid).first():
+            raise HTTPException(404, "Sessão não encontrada.")
+    if not (settings.openrouter_api_key or "").strip():
+        raise HTTPException(503, "Barista indisponível no momento. Tente mais tarde.")
+
+    key = reserve_ai(db, uid)
+    usage = {}
+    outcome = "failed"
     try:
-        u = await get_current_user(db, token=authorization)
-
-        # 1. Se não enviou session_id, cria uma nova sessão automaticamente
-        if not req.session_id:
-            title = req.message[:28] + ("..." if len(req.message) > 28 else "")
-            session = AIChatSession(user_id=u.id, title=title)
-            db.add(session)
-            db.commit()
-            db.refresh(session)
-        else:
-            session = (
-                db.query(AIChatSession)
-                .filter(
-                    AIChatSession.id == req.session_id,
-                    AIChatSession.user_id == u.id,
-                )
-                .first()
-            )
-            if not session:
-                raise HTTPException(
-                    status_code=404, detail="Sessão não encontrada"
-                )
-
-            if session.title == "Nova Conversa":
-                session.title = req.message[:28] + (
-                    "..." if len(req.message) > 28 else ""
-                )
-                db.commit()
-
-        settings = get_settings()
-        if not settings.openrouter_api_key:
-            raise HTTPException(
-                status_code=400,
-                detail="Chave da API OpenRouter não configurada.",
-            )
-
-        # 2. Salva a mensagem do usuário
-        user_msg = AIChatMessage(
-            session_id=session.id, role="user", content=req.message
-        )
-        db.add(user_msg)
-        db.commit()
-
-        # 3. Contexto do usuário
-        coffees = db.query(Coffee).filter(Coffee.user_id == u.id).all()
-        recipes = db.query(Recipe).filter(Recipe.user_id == u.id).all()
-        extractions = (
-            db.query(Extraction).filter(Extraction.user_id == u.id).all()
-        )
+        coffees = db.query(Coffee).filter_by(user_id=uid).order_by(Coffee.id.desc()).limit(12).all()
+        recipes = db.query(Recipe).filter_by(user_id=uid).order_by(Recipe.id.desc()).limit(12).all()
+        extraction_count = db.query(Extraction.id).filter_by(user_id=uid).count()
 
         coffees_info = (
             ", ".join(
@@ -1099,7 +1073,7 @@ async def ai_chat_unified(
             if recipes
             else "Nenhuma receita."
         )
-        extractions_info = f"Total de extrações: {len(extractions)}"
+        extractions_info = f"Total de extrações: {extraction_count}"
 
         system_prompt = (
             f"""
@@ -1142,11 +1116,11 @@ async def ai_chat_unified(
             ════════════════════════════════════
             Os dados abaixo representam informações reais cadastradas pelo usuário no Coffee Lab.
 
-            Cafés cadastrados:
-            {coffees_info}
+            Até 12 cafés recentes:
+            {coffees_info[:3000]}
 
             Receitas cadastradas:
-            {recipes_info}
+            {recipes_info[:2000]}
 
             Histórico de extrações:
             {extractions_info}
@@ -1257,8 +1231,8 @@ async def ai_chat_unified(
 
         recent_msgs = (
             db.query(AIChatMessage)
-            .filter(AIChatMessage.session_id == session.id)
-            .order_by(AIChatMessage.created_at.desc())
+            .filter(AIChatMessage.session_id == req.session_id)
+            .order_by(AIChatMessage.id.desc())
             .limit(10)
             .all()
         )
@@ -1266,7 +1240,9 @@ async def ai_chat_unified(
 
         messages_payload = [{"role": "system", "content": system_prompt}]
         for m in recent_msgs:
-            messages_payload.append({"role": m.role, "content": m.content})
+            messages_payload.append({"role": m.role, "content": m.content[:2000]})
+        messages_payload.append({"role": "user", "content": req.message})
+        db.rollback()  # Release the connection before waiting for the provider.
 
         headers = {
             "Authorization": f"Bearer {settings.openrouter_api_key.strip()}",
@@ -1281,48 +1257,57 @@ async def ai_chat_unified(
             "max_tokens": 420,
         }
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(
-                "https://openrouter.ai/api/v1/chat/completions",
-                json=payload,
-                headers=headers,
-            )
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                response = await asyncio.wait_for(client.post(
+                    "https://openrouter.ai/api/v1/chat/completions", json=payload, headers=headers
+                ), timeout=35)
+        except (asyncio.TimeoutError, httpx.TimeoutException):
+            outcome = "timeout"
+            raise HTTPException(504, "O Barista demorou para responder. Tente novamente mais tarde.") from None
+        except httpx.RequestError:
+            raise HTTPException(503, "Não foi possível conectar ao Barista. Tente mais tarde.") from None
 
-            if response.status_code != 200:
-                print("OpenRouter error:", response.status_code, response.text[:500])
-                raise HTTPException(
-                    status_code=502,
-                    detail="O Barista de IA não conseguiu responder agora. Tente novamente em alguns segundos.",
-                )
+        if response.status_code != 200:
+            if response.status_code == 429 or response.status_code >= 500:
+                delay = response.headers.get("retry-after", "60")
+                delay = int(delay) if delay.isascii() and delay.isdigit() and len(delay) <= 5 else 60
+                raise HTTPException(503, "Barista temporariamente ocupado.",
+                                    headers={"Retry-After": str(max(1, delay))})
+            raise HTTPException(503, "Barista indisponível no momento. Tente mais tarde.")
 
+        try:
             data = response.json()
-            raw_reply = extract_openrouter_content(data)
-            reply = clean_ai_response(raw_reply)
-            if not reply:
-                print("OpenRouter retornou uma resposta vazia.")
-                raise HTTPException(
-                    status_code=502,
-                    detail="A IA retornou uma resposta vazia. Tente novamente em alguns segundos.",
-                )
+            usage = data.get("usage")
+            reply = clean_ai_response(extract_openrouter_content(data))
+        except (ValueError, AttributeError, TypeError, KeyError, IndexError):
+            reply = ""
+        if not reply or data.get("error"):
+            raise HTTPException(502, "O Barista não retornou uma resposta válida. Tente novamente.")
+        outcome = "answered"
+    finally:
+        db.rollback()
+        finish_ai(db, key, outcome, usage)
 
-            assistant_msg = AIChatMessage(
-                session_id=session.id, role="assistant", content=reply
-            )
-            db.add(assistant_msg)
-            db.commit()
+    await get_current_user(db, token=authorization)
+    title = req.message[:28] + ("..." if len(req.message) > 28 else "")
+    if req.session_id is None:
+        session = AIChatSession(user_id=uid, title=title)
+        db.add(session)
+        db.flush()
+    else:
+        session = db.query(AIChatSession).filter_by(id=req.session_id, user_id=uid).with_for_update().first()
+        if not session:
+            raise HTTPException(404, "Conversa removida durante a consulta.")
+        if session.title == "Nova Conversa":
+            session.title = title
+    session_id = session.id
+    db.add_all([AIChatMessage(session_id=session_id, role="user", content=req.message),
+                AIChatMessage(session_id=session_id, role="assistant", content=reply)])
+    db.commit()
+    return {"session_id": session_id, "response": reply}
 
-            return {"session_id": session.id, "response": reply}
 
-    except HTTPException as http_exc:
-        raise http_exc
-
-    except Exception as error:
-        print("Erro interno no Barista de IA:", repr(error))
-        raise HTTPException(
-            status_code=500,
-            detail="Erro interno ao consultar o Barista de IA.",
-        )
-        
 # --- ENDPOINT DE HISTÓRICO DE EXTRAÇÃO (FASE 8) ---
 @app.get("/api/extractions", response_model=List[ExtractionResponse])
 async def get_extractions(

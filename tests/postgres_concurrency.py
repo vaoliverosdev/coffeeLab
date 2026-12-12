@@ -37,6 +37,34 @@ def test_parallel_preparations():
             db.flush()
             version = stock.updated_at
 
+        from usage_limits import reserve_ai, finish_ai, usage_summary, check_auth_rate_limit
+        from types import SimpleNamespace
+
+        def race(operation):
+            ready = Barrier(4, timeout=20)
+
+            def worker(_):
+                with sessions() as db:
+                    ready.wait()
+                    try:
+                        return operation(db)
+                    except HTTPException as exc:
+                        assert exc.status_code == 429
+                        return "blocked"
+
+            with ThreadPoolExecutor(4) as pool:
+                return list(pool.map(worker, range(4)))
+
+        attempts = race(lambda db: reserve_ai(db, 1))
+        assert attempts.count("blocked") == 3
+        with sessions() as db:
+            key = next(value for value in attempts if value != "blocked")
+            finish_ai(db, key, "answered", {"cost": "0.001", "total_tokens": 456})
+            assert usage_summary(db, 1)["used"] == 1
+        request = SimpleNamespace(client=SimpleNamespace(host="test"))
+        attempts = race(lambda db: check_auth_rate_limit(db, request, "login", limit=2, account=email))
+        assert attempts.count("blocked") == 2
+
         def parallel(keys):
             barrier = Barrier(len(keys), timeout=15)
 

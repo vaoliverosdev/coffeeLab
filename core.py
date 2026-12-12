@@ -1,4 +1,5 @@
 from uuid import UUID
+from decimal import Decimal
 from functools import lru_cache
 from datetime import datetime, timedelta, timezone, date
 from typing import Optional, List, Any
@@ -19,6 +20,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./coffee_lab_dev.db"
     secret_key: str = DEFAULT_SECRET_KEY
     openrouter_api_key: Optional[str] = None
+    ai_daily_limit: int = Field(20, ge=1, le=10000)
+    ai_minute_limit: int = Field(4, ge=1, le=1000)
+    ai_daily_credit_limit: Optional[Decimal] = Field(None, gt=0, allow_inf_nan=False)
     app_env: str = "development"
     public_base_url: str = "http://localhost:8000"
     allowed_origins: str = "*"

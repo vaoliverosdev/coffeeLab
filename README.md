@@ -372,3 +372,22 @@ A migração 005 adiciona users.session_version. A inicialização da aplicaçã
 - POST /api/auth/logout-all requer autenticação e encerra todas as sessões do Coffee Lab. O botão Sair comum continua local.
 
 O servidor verifica a versão a cada solicitação autenticada. A revogação não apaga dados offline de outros aparelhos. A fila de alterações fica separada por conta e precisa de nova autenticação para sincronizar.
+
+## Controle de consumo e autenticação (18.13)
+
+Os contadores compartilhados usam PostgreSQL ou SQLite 3.35+ e são criados na inicialização ou com a migração 006.
+O limite de autenticação usa janelas por operação e origem. Cadastro, login, recuperação, reenvio e alterações autenticadas também têm contadores por conta. Os identificadores são derivados por HMAC, sem gravar IP ou e-mail na tabela. As janelas vencidas são removidas na próxima tentativa. Verifique a configuração do proxy para que request.client.host corresponda ao cliente real. As tentativas incluem sucessos. Ao atingir o limite, a API responde 429 com Retry-After em segundos.
+
+### Barista IA
+
+| Variável opcional | Padrão por conta |
+| --- | --- |
+| AI_MINUTE_LIMIT | 4 tentativas nos últimos 60 segundos |
+| AI_DAILY_LIMIT | 20 tentativas por dia UTC |
+| AI_DAILY_CREDIT_LIMIT | Sem teto financeiro por padrão. Defina um decimal positivo em créditos OpenRouter, com ponto decimal. |
+
+Uma consulta simultânea por usuário. A reserva expira para fins de concorrência após 90 segundos se o processo for interrompido. O tempo máximo de espera pela resposta do provedor é 35 segundos. Não há reenvio automático. Tentativas admitidas, inclusive falhas, contam na cota. Pedidos recusados pelo limite ou por ausência de chave não contam.
+
+GET /api/ai/usage retorna o resumo diário do usuário autenticado. A interface mostra o horário da renovação no fuso local. Os custos vêm de usage.cost e os tokens de usage.total_tokens. Ausência de custo é sinalizada separadamente. O limite financeiro, se configurado, bloqueia a próxima consulta depois de atingir o valor conhecido. A última chamada pode ultrapassá-lo. Para um limite financeiro global, controle também o orçamento na conta do provedor.
+
+Com DATABASE_URL configurada, o operador pode consultar o mês atual via `python ai_report.py`, ou filtrar com `python ai_report.py --month 2026-12 --user-id 42`. O relatório inclui tentativas, tokens informados, créditos conhecidos e custos ausentes por estado. Ele não substitui a fatura. O histórico começa após a instalação da versão. A tabela ai_usage não armazena perguntas nem respostas, e a exclusão de uma conversa não apaga o registro de uso.

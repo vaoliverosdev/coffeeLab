@@ -1204,7 +1204,7 @@ async function apiFetch(
                 .catch(() => ({}));
 
             throw new Error(
-                formatApiDetail(errData.detail) ||
+                (response.status === 429 ? formatApiDetail(errData.detail) + retryHint(response) : formatApiDetail(errData.detail)) ||
                 "Erro na requisição."
             );
         }
@@ -1359,6 +1359,13 @@ async function apiFetch(
     function logout() {
         state.token = null;
         state.user = null;
+        currentAiSessionId = null;
+        chatMessagesContainer?.replaceChildren();
+        sessionsListContainer?.replaceChildren();
+        if (chatInput) chatInput.value = '';
+        if (aiFeedback) aiFeedback.textContent = '';
+        document.getElementById('ai-usage-summary').textContent = 'Consumo de hoje';
+        document.getElementById('ai-usage-detail').textContent = '';
         photoObserver.disconnect();
         coffeeGrid?.replaceChildren();
         updateUserDOM(null);
@@ -2904,7 +2911,10 @@ async function apiFetch(
             if (name === 'sensory') fetchAndRenderSensoryLogs();
             if (name === 'explorer') fetchAndRenderSensoryExplorer();
             if (name === 'beverages') fetchAndRenderBeverages();
-            if (name === 'ai') loadAiSessions(true);
+            if (name === 'ai') {
+                refreshAiUsage();
+                loadAiSessions(true);
+            }
             if (name === 'stats') fetchAndRenderStats();
 
             setTimeout(() => {
@@ -3513,6 +3523,8 @@ window.editBeverage = async (id) => {
     // Botão "Novo Chat"
     if (newChatBtn) {
     newChatBtn.addEventListener('click', () => {
+        if (aiSending) return;
+        aiFeedback.textContent = '';
         currentAiSessionId = null;
         if (chatMessagesContainer) chatMessagesContainer.innerHTML = '';
         if (chatInput) chatInput.value = '';
@@ -3522,75 +3534,98 @@ window.editBeverage = async (id) => {
 
     // Função para botões de sugestão/prompt no HTML
     window.sendAiPrompt = function(promptText) {
-    if (!chatInput) return;
+    if (!chatInput || aiSending) return;
     chatInput.value = promptText;
     if (chatForm) {
         chatForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     }
     };
 
-    // Evento de Envio do Formulário de Chat (Unificado)
-    if (chatForm) {
-    chatForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const messageText = chatInput.value.trim();
-        if (!messageText) return;
+    const aiFeedback = document.getElementById('ai-feedback');
+    let aiSending = false;
+    let usageRequest = 0;
 
-        // Checagem imediata de conexão offline para a IA
-        if (!navigator.onLine) {
-        appendChatMessage('user', messageText);
-        chatInput.value = '';
-        appendChatMessage('assistant', 'Barista IA indisponível offline.');
-        return;
-        }
+    function retryHint(response) {
+        const seconds = Number(response.headers.get('Retry-After'));
+        if (!seconds) return '';
+        if (seconds < 60) return ` Tente em ${seconds} s.`;
+        return ` Tente novamente em ${Math.ceil(seconds / 60)} min.`;
+    }
 
-        appendChatMessage('user', messageText);
-        chatInput.value = '';
-
+    async function refreshAiUsage() {
+        const ticket = ++usageRequest;
+        const summary = document.getElementById('ai-usage-summary');
+        const detail = document.getElementById('ai-usage-detail');
+        const token = state.token;
+        if (!token) return;
         try {
-        const token = state.token || localStorage.getItem("coffee_lab_token");
+            const response = await fetch('/api/ai/usage', {
+                headers: { Authorization: `Bearer ${token}` }, cache: 'no-store'
+            });
+            if (!response.ok) throw new Error();
+            const info = await response.json();
+            if (token !== state.token || ticket !== usageRequest) return;
+            const reset = new Date(info.resets_at).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+            const credits = Number(info.credits).toLocaleString('pt-BR', {maximumFractionDigits:12});
+            summary.textContent = `Hoje · ${info.used}/${info.daily_limit} consultas · ${info.remaining} restantes`;
+            detail.textContent = [
+                `Renovação às ${reset} (hora local). Até ${info.minute_limit} por minuto.`,
+                `Tokens informados: ${info.tokens}. Créditos registrados: ${credits}.`,
+                info.credit_limit ? `Limite diário: ${info.credit_limit} créditos.` : '',
+                info.unknown_cost ? `Custo parcial. Consultas sem valor informado: ${info.unknown_cost}.` : ''
+            ].filter(Boolean).join(' ');
+        } catch {
+            if (ticket !== usageRequest || token !== state.token) return;
+            summary.textContent = 'Consumo indisponível no momento';
+            detail.textContent = '';
+        }
+    }
 
-        const response = await fetch('/api/ai/chat', {
-            method: 'POST',
-            headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({
-            session_id: currentAiSessionId,
-            message: messageText
-            })
-        });
-
-        if (!response.ok) {
-            let detail = "Erro ao responder mensagem.";
-            try {
-                const errorData = await response.json();
-                detail = errorData.detail || detail;
-            } catch {
-                detail = response.status >= 500
-                    ? "Barista IA indisponivel no servidor."
-                    : detail;
+    chatForm?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const text = chatInput.value.trim();
+        if (!text || aiSending) return;
+        if (!navigator.onLine) {
+            aiFeedback.textContent = 'Sem conexão. Sua pergunta está no campo de envio.';
+            return;
+        }
+        const token = state.token;
+        const session = currentAiSessionId;
+        const button = chatForm.querySelector('button[type=submit]');
+        aiSending = button.disabled = chatInput.readOnly = true;
+        aiFeedback.textContent = 'Consultando o Barista…';
+        try {
+            const response = await fetch('/api/ai/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`},
+                body: JSON.stringify({session_id: session, message: text})
+            });
+            if (state.token !== token) return;
+            if (response.status === 401) {
+                logout();
+                return;
             }
-            throw new Error(detail);
-        }
-        const data = await response.json();
-
-        if (data.session_id) {
-            currentAiSessionId = data.session_id;
-        }
-
-        appendChatMessage('assistant', data.response);
-        await loadAiSessions(true);
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.response) {
+                const message = typeof data.detail === 'string' ? data.detail : 'Barista indisponível. Tente mais tarde.';
+                throw new Error(message + retryHint(response));
+            }
+            if (currentAiSessionId === session && token === state.token) {
+                currentAiSessionId = data.session_id;
+                appendChatMessage('user', text);
+                appendChatMessage('assistant', data.response);
+                chatInput.value = '';
+            }
+            if (token === state.token) await loadAiSessions(false);
+            aiFeedback.textContent = '';
         } catch (err) {
-        const message = navigator.onLine
-            ? (err.message || 'Barista IA indisponivel no momento.')
-            : 'Barista IA indisponivel offline.';
-        appendChatMessage('assistant', message);
-        console.warn("IA indisponivel:", err.message);
+            if (state.token === token) aiFeedback.textContent = err instanceof TypeError
+                ? 'Conexão interrompida. Confira o histórico antes de reenviar.' : err.message;
+        } finally {
+            aiSending = button.disabled = chatInput.readOnly = false;
+            if (token === state.token) refreshAiUsage();
         }
     });
-    }
 
     // Desenha os balões de conversa no container
     function appendChatMessage(role, text) {
@@ -3729,6 +3764,8 @@ window.editBeverage = async (id) => {
     }
 
     async function selectAiSession(sessionId) {
+    if (aiSending) return;
+    aiFeedback.textContent = "";
     currentAiSessionId = sessionId;
     if (chatMessagesContainer) chatMessagesContainer.innerHTML = '';
     if (isAiMobileLayout()) aiChatWrapper?.classList.remove('ai-sidebar-open');

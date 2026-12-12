@@ -2,6 +2,7 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 from alembic import context
 from core import Base, get_settings
+import usage_limits  # register usage tables
 
 config = context.config
 settings = get_settings()
