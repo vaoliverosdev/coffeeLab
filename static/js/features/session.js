@@ -32,6 +32,7 @@ window.addEventListener('storage', (event) => {
 });
 
 function logout() {
+  window.dispatchEvent(new Event('coffee:signing-out'));
   state.token = null;
   state.user = null;
   resetChat();

@@ -218,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.29" in sw
+    assert "coffee-lab-v18.30" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -866,3 +866,52 @@ def test_community_visibility_and_moderation(monkeypatch):
         assert "secret" not in str(choice)
         assert client.post(posts,headers=a,json={"kind":"taste","source":taste["id"],"body":"Prova"}).is_success
         assert len(feed(b)[0]["card"]["scores"]) == 5
+
+
+def test_discovery_inbox(monkeypatch):
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        a,_=register_verify_login(client,"beans")
+        b,_=register_verify_login(client,"fan")
+        for h,name in [(a,"lab_beans"),(b,"lab_fan")]:
+            assert client.put("/api/studio/me",headers=h,json={"handle":name,"visible":True}).is_success
+        base="/api/community"
+        def search():
+            return client.get(base+"/discover?q=arara",headers=b).json()["coffees"]
+        def inbox():
+            return {n["type"] for n in client.get("/api/notifications",headers=a).json()}
+        cid=client.post("/api/coffees",headers=a,json={"name":"Arará","origin":"BR","roastery":"Estrela"}).json()["id"]
+        data=dict(kind="coffee",source=cid,body="Provei",rating=5)
+        assert not search()
+        assert client.post(base+"/posts",headers=b,json=data).status_code==422
+        for stars in [5,4]:
+            data["rating"]=stars
+            pid=client.post(base+"/posts",headers=a,json=data).json()["id"]
+        coffee,=search()
+        assert coffee["average"]==4 and coffee["votes"]==1
+        assert client.put(base+"/push",headers=a,json={"endpoint":"https://example.org/"}).status_code==422
+        assert client.get(base+"/push",headers=a).json()["key"]
+        from backend import webpush
+        sent=[]
+        def push(url,**kwargs):
+            sent.append(kwargs)
+            return webpush.httpx.Response(410)
+        monkeypatch.setattr(webpush.httpx,"post",push)
+        assert client.put(base+"/push",headers=a,json={"endpoint":"https://fcm.googleapis.com/fcm/send/demo"}).is_success
+        rid=client.post("/api/recipes",headers=a,json=recipe_payload(cid)).json()["id"]
+        assert client.post(base+"/posts",headers=a,json=dict(kind="recipe",source=rid,body="V60")).is_success
+        recipe=client.get(base+"/discover?q=V60",headers=b).json()["recipes"][0]
+        assert recipe["card"]["water"]==240 and "coffee_id" not in recipe["card"]
+        route=base+"/people/lab_beans/"
+        assert client.put(route+"follow",headers=b).is_success
+        assert len(sent)==1 and sent[0]["content"]==b"" and not sent[0]["follow_redirects"]
+        assert sent[0]["headers"]["Authorization"].startswith("vapid t=")
+        assert not client.get(base+"/push",headers=a).json()["devices"]
+        mark=base+f"/posts/{pid}/marks/like?enabled="
+        assert client.put(mark+"true",headers=b).is_success
+        assert {"like","follow","challenge"}<=inbox()
+        assert client.put(mark+"false",headers=b).is_success
+        assert "like" not in inbox()
+        assert client.put(route+"block",headers=b).is_success
+        assert not search() and "follow" not in inbox()

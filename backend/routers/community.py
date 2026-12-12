@@ -1,11 +1,13 @@
 """Signed-in community. Only explicit snapshots enter the feed."""
 
 import base64
+import hashlib
 import os
+import unicodedata
 from datetime import timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -15,17 +17,28 @@ from starlette.concurrency import run_in_threadpool
 from backend.config import utc_now
 from backend.database import get_db
 from backend.models import BaristaProfile as Profile
+from backend.models import (
+    Coffee,
+    CommunityAlert,
+    Extraction,
+    PushDevice,
+    Recipe,
+    SensoryLog,
+    User,
+)
 from backend.models import CommunityEntry as Entry
 from backend.models import CommunityMark as Mark
 from backend.models import CommunityRelation as Relation
 from backend.models import CommunityReport as Report
-from backend.models import Extraction, SensoryLog, User
 from backend.security import get_current_user, get_token_from_header
+from backend.sensory_profile import notes, profile_for
+from backend.webpush import alert, origin, public_key
 from image_storage import encode_image
 
 router = APIRouter(prefix="/api/community")
 DB = Annotated[Session, Depends(get_db)]
-Kind = Literal["brew", "taste"]
+Kind = Literal["brew", "taste", "coffee", "recipe"]
+MODELS = {"coffee": Coffee, "recipe": Recipe, "brew": Extraction, "taste": SensoryLog}
 Cursor = Annotated[int | None, Query(gt=0)]
 PAGE = 10
 
@@ -47,6 +60,7 @@ class Message(BaseModel):
 
 class Post(Message):
     kind: Kind | None = None
+    rating: int | None = Field(None, ge=1, le=5)
     source: int | None = Field(None, gt=0)
     photo: str | None = Field(None, max_length=800000)
 
@@ -106,6 +120,25 @@ def find(db, uid, eid, post_only=False):
 
 
 def snapshot(row):
+    if isinstance(row, Coffee):
+        return dict(
+            kind="coffee",
+            name=row.name,
+            roastery=row.roastery,
+            origin=row.origin,
+            roast=row.roast_level,
+            notes=(row.sensory_notes or "")[:300],
+        )
+    if isinstance(row, Recipe):
+        return dict(
+            kind="recipe",
+            name=row.name,
+            method=row.method,
+            coffee=row.coffee_weight,
+            water=row.water_weight,
+            temperature=row.water_temp,
+            grind=row.grind_size,
+        )
     if isinstance(row, Extraction):
         return {
             "kind": "brew",
@@ -128,7 +161,7 @@ def snapshot(row):
 
 @router.get("/sources/{kind}")
 def sources(kind: Kind, db: DB, user: Member, before: Cursor = None):
-    model = Extraction if kind == "brew" else SensoryLog
+    model = MODELS[kind]
     q = db.query(model).filter(model.user_id == user.id)
     if kind == "brew":
         q = q.options(joinedload(Extraction.recipe))
@@ -137,7 +170,7 @@ def sources(kind: Kind, db: DB, user: Member, before: Cursor = None):
     return [
         {
             "id": r.id,
-            "date": r.extraction_date if kind == "brew" else r.created_at,
+            "date": r.extraction_date if kind == "brew" else getattr(r, "created_at", None),
             "card": snapshot(r),
         }
         for r in q.order_by(model.id.desc()).limit(20)
@@ -163,11 +196,15 @@ async def publish(data: Post, db: DB, user: Member):
     publish_allowed(db, user)
     card = None
     if data.kind or data.source:
-        model = Extraction if data.kind == "brew" else SensoryLog
+        model = MODELS.get(data.kind, Extraction)
         row = db.query(model).filter_by(user_id=user.id, id=data.source).first()
         if not data.kind or not row:
             raise HTTPException(422, "Escolha um registro seu.")
         card = snapshot(row)
+        if data.kind == "coffee":
+            if not data.rating:
+                raise HTTPException(422, "Avalie o café de 1 a 5.")
+            card["rating"] = data.rating
     photo = None
     if data.photo:
         try:
@@ -197,6 +234,7 @@ def serialize(row, handle, uid):
 def feed(
     db: DB,
     user: Member,
+    entry_id: Cursor = None,
     mode: Literal["all", "following", "saved", "mine"] = "all",
     before: Cursor = None,
 ):
@@ -216,6 +254,8 @@ def feed(
         q = q.filter(
             Entry.id.in_(select(Mark.entry_id).where(Mark.user_id == uid, Mark.kind == "save"))
         )
+    if entry_id:
+        q = q.filter(Entry.id == entry_id)
     if before:
         q = q.filter(Entry.id < before)
     rows = q.order_by(Entry.id.desc()).limit(PAGE + 1).all()
@@ -270,21 +310,34 @@ def comments(eid: int, db: DB, user: Member, before: Cursor = None):
 
 
 @router.post("/posts/{eid}/comments", status_code=201)
-def comment(eid: int, data: Message, db: DB, user: Member):
+def comment(tasks: BackgroundTasks, eid: int, data: Message, db: DB, user: Member):
     publish_allowed(db, user)
-    find(db, user.id, eid, True)
-    db.add(Entry(author_id=user.id, parent_id=eid, body=data.body))
+    post = find(db, user.id, eid, True)
+    reply = Entry(author_id=user.id, parent_id=eid, body=data.body)
+    db.add(reply)
+    db.flush()
+    alert(db, tasks, user.id, post.author_id, "comment", reply.id)
     commit(db)
     return {"ok": True}
 
 
 @router.put("/posts/{eid}/marks/{kind}")
-def mark(eid: int, kind: Literal["like", "save"], enabled: bool, db: DB, user: Member):
-    find(db, user.id, eid, True)
+def mark(
+    tasks: BackgroundTasks,
+    eid: int,
+    kind: Literal["like", "save"],
+    enabled: bool,
+    db: DB,
+    user: Member,
+):
+    post = find(db, user.id, eid, True)
     record = db.get(Mark, (user.id, eid, kind))
     if enabled and not record:
+        if kind == "like":
+            alert(db, tasks, user.id, post.author_id, kind, eid)
         db.add(Mark(user_id=user.id, entry_id=eid, kind=kind))
     elif not enabled and record:
+        db.query(CommunityAlert).filter_by(actor=user.id, entry=eid, kind=kind).delete()
         db.delete(record)
     commit(db)
     return {"ok": True}
@@ -299,7 +352,11 @@ def blocked(db: DB, user: Member):
 
 @router.put("/people/{handle}/{action}")
 def relation(
-    handle: str, action: Literal["follow", "unfollow", "block", "unblock"], db: DB, user: Member
+    tasks: BackgroundTasks,
+    handle: str,
+    action: Literal["follow", "unfollow", "block", "unblock"],
+    db: DB,
+    user: Member,
 ):
     q = db.query(Profile).join(User, User.id == Profile.user_id).filter(Profile.handle == handle)
     if action in ("follow", "block"):
@@ -311,6 +368,12 @@ def relation(
         raise HTTPException(404, "Perfil indisponível.")
     target = person.user_id
     existing = db.get(Relation, (user.id, target))
+    if action == "unfollow":
+        db.query(CommunityAlert).filter_by(actor=user.id, owner=target, kind="follow").delete()
+    if action == "block":
+        db.query(CommunityAlert).filter(
+            CommunityAlert.actor.in_([user.id, target]), CommunityAlert.owner.in_([user.id, target])
+        ).delete()
     if action in ("unfollow", "unblock"):
         if existing and existing.kind == action[2:]:
             db.delete(existing)
@@ -318,6 +381,7 @@ def relation(
         db.query(Relation).filter_by(actor=target, target=user.id, kind="follow").delete()
         db.merge(Relation(actor=user.id, target=target, kind="block"))
     elif not existing:
+        alert(db, tasks, user.id, target, "follow")
         db.add(Relation(actor=user.id, target=target, kind="follow"))
     commit(db)
     return {"ok": True}
@@ -394,5 +458,107 @@ def resolve(eid: int, hide: bool, db: DB, user: Member):
         remove(db, row)
     else:
         db.query(Report).filter_by(entry_id=eid).update({"resolved": True})
+    commit(db)
+    return {"ok": True}
+
+
+def folded(value):
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFKD", value.casefold().strip())
+        if not unicodedata.combining(c)
+    )
+
+
+@router.get("/discover")
+def discover(db: DB, user: Member, q: str = Query("", max_length=80)):
+    uid = user.id
+    term = folded(q.lstrip("@"))
+    people = (
+        db.query(Profile.handle).join(User, User.id == Profile.user_id).filter(*accessible(uid))
+    )
+    if term:
+        people = people.filter(func.lower(Profile.handle).contains(term, autoescape=True))
+    handles = [h for (h,) in people.order_by(Profile.handle).limit(40)]
+    rows = (
+        entries(db, uid)
+        .with_entities(Entry.id, Entry.author_id, Entry.card, Profile.handle)
+        .filter(Entry.parent_id.is_(None), Entry.card["kind"].as_string().in_(["coffee", "recipe"]))
+        .order_by(Entry.id.desc())
+        .limit(500)
+        .all()
+    )
+    likes = dict(
+        db.query(Mark.entry_id, func.count())
+        .filter(Mark.kind == "like", Mark.entry_id.in_([r.id for r in rows]))
+        .group_by(Mark.entry_id)
+        .all()
+    )
+    recipes = []
+    beans = {}
+    votes = {}
+    for eid, author, card, handle in rows:
+        item = dict(id=eid, handle=handle, card=card, likes=likes.get(eid, 0))
+        if card["kind"] == "recipe":
+            if term in folded(" ".join([handle, card["name"], card["method"]])):
+                recipes.append(item)
+            continue
+        key = tuple(folded(card[k]) for k in ("name", "roastery", "origin", "roast") if card[k])
+        votes.setdefault(key, {}).setdefault(author, card["rating"])
+        if term in folded(" ".join([handle, *key, card["notes"]])):
+            beans.setdefault(key, item)
+    profile = profile_for(db, uid) if beans else None
+    for key, item in beans.items():
+        ratings = votes[key].values()
+        card = item["card"]
+        reasons = sorted(n for n in notes(card["notes"]) if profile.note_counts.get(n, 0) >= 2)
+        if profile.preferred_roast and folded(profile.preferred_roast) == folded(
+            card["roast"] or ""
+        ):
+            reasons.append("torra " + profile.preferred_roast)
+        item.update(
+            average=round(sum(ratings) / len(ratings), 2), votes=len(ratings), matches=reasons
+        )
+    return dict(
+        people=handles,
+        recipes=sorted(recipes, key=lambda r: -r["likes"]),
+        coffees=sorted(beans.values(), key=lambda r: (-r["average"], -r["votes"])),
+    )
+
+
+class Device(BaseModel):
+    endpoint: str = Field(max_length=3000)
+    followers: bool = True
+    interactions: bool = True
+    enabled: bool = True
+
+
+@router.get("/push")
+def push_config(db: DB, user: Member):
+    return dict(
+        key=public_key(),
+        devices=list(db.scalars(select(PushDevice.key).where(PushDevice.owner == user.id))),
+    )
+
+
+@router.put("/push")
+def subscribe(data: Device, db: DB, user: Member):
+    if not origin(data.endpoint):
+        raise HTTPException(422, "Serviço de push incompatível.")
+    key = hashlib.sha256(data.endpoint.encode()).hexdigest()
+    device = db.get(PushDevice, key)
+    if not data.enabled:
+        if device and device.owner == user.id:
+            db.delete(device)
+    else:
+        if device and device.owner != user.id:
+            raise HTTPException(409, "Desative a assinatura da outra conta.")
+        if not device:
+            if db.query(PushDevice).filter_by(owner=user.id).count() >= 5:
+                raise HTTPException(409, "Limite de cinco dispositivos.")
+            device = PushDevice(key=key, endpoint=data.endpoint, owner=user.id)
+            db.add(device)
+        device.followers = data.followers
+        device.interactions = data.interactions
     commit(db)
     return {"ok": True}

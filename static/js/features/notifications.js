@@ -9,6 +9,134 @@ const NOTIFICATION_DISMISSED_KEY = 'coffee_lab_notifications_dismissed';
 const NOTIFICATION_SENT_KEY = 'coffee_lab_notifications_sent';
 
 let latestNotifications = [];
+const scoped = (key) => key + ':' + (state.user?.id || state.user?.email || 'guest');
+const byId = (id) => document.getElementById(id);
+const social = (item) => ['like', 'comment', 'follow'].includes(item.type);
+let filter = 0;
+let activeSubscription = null;
+const pushUrl = '/api/community/push';
+const pushButton = byId('push-switch');
+function saveDevice(sub, enabled = true) {
+  const settings = getNotificationSettings();
+  return apiFetch(pushUrl, {
+    method: 'PUT',
+    cache: 'no-store',
+    keepalive: true,
+    body: {
+      endpoint: sub.endpoint,
+      enabled,
+      followers: settings.follow,
+      interactions: settings.interaction,
+    },
+  });
+}
+async function checkPush() {
+  const token = state.token;
+  if (!token) return;
+  pushButton.disabled = true;
+  pushButton.textContent = 'Push indisponível neste navegador';
+  if (!('PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window)) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (token !== state.token) return;
+    if (sub) {
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sub.endpoint));
+      const key = Array.from(new Uint8Array(hash), (n) => n.toString(16).padStart(2, '0')).join('');
+      const config = await apiFetch(pushUrl, { cache: 'no-store' });
+      if (token !== state.token) return;
+      activeSubscription = config.devices.includes(key) ? sub : null;
+    } else activeSubscription = null;
+    pushButton.textContent = activeSubscription
+      ? 'Desativar push da comunidade'
+      : 'Ativar push da comunidade';
+    pushButton.disabled = false;
+  } catch {
+    pushButton.textContent = 'Não foi possível verificar o push';
+  }
+}
+pushButton.onclick = async () => {
+  const token = state.token;
+  pushButton.disabled = true;
+  try {
+    if (activeSubscription) {
+      await saveDevice(activeSubscription, false);
+      await activeSubscription.unsubscribe();
+      activeSubscription = null;
+    } else {
+      if ((await Notification.requestPermission()) !== 'granted')
+        throw Error('Permita notificações no navegador.');
+      const reg = await navigator.serviceWorker.ready;
+      const config = await apiFetch(pushUrl, { cache: 'no-store' });
+      if (token !== state.token) return;
+      const old = await reg.pushManager.getSubscription();
+      if (old) await old.unsubscribe();
+      const key = atob(config.key.replace(/-/g, '+').replace(/_/g, '/'));
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: Uint8Array.from(key, (c) => c.charCodeAt(0)),
+      });
+      if (token !== state.token) {
+        await sub.unsubscribe();
+        return;
+      }
+      try {
+        await saveDevice(sub);
+      } catch (e) {
+        await sub.unsubscribe();
+        throw e;
+      }
+      activeSubscription = sub;
+    }
+  } catch (e) {
+    showToast(e.message || 'Push indisponível', 'error');
+  } finally {
+    checkPush();
+  }
+};
+window.addEventListener('coffee:signing-out', () => {
+  if (activeSubscription) {
+    saveDevice(activeSubscription, false).catch(() => {});
+    activeSubscription.unsubscribe().catch(() => {});
+    activeSubscription = null;
+  }
+});
+function startInbox() {
+  updateNotificationSettingsUI();
+  checkPush();
+  refreshNotifications();
+}
+window.addEventListener('coffee:signed-in', startInbox);
+function center(items, read) {
+  const list = byId('inbox-list');
+  const selected = items.filter((item) =>
+    filter === 1 ? !read.has(item.id) : filter === 2 ? social(item) : true,
+  );
+  list.innerHTML =
+    selected
+      .map(
+        (item) =>
+          `<a class="${read.has(item.id) ? '' : 'unread'}" href="${escapeHTML(item.action_url || '#/dashboard')}" data-notification-id="${escapeHTML(item.id)}"><small>${read.has(item.id) ? 'Lida' : 'Nova'}</small><strong>${escapeHTML(item.title)}</strong><p>${escapeHTML(item.message)}</p></a>`,
+      )
+      .join('') || '<p>Nenhum aviso nesta seleção.</p>';
+}
+byId('inbox-tabs').onclick = (e) => {
+  if (e.target.tagName !== 'BUTTON') return;
+  filter = [...e.currentTarget.children].indexOf(e.target);
+  [...e.currentTarget.children].forEach((b, i) => b.setAttribute('aria-pressed', String(filter === i)));
+  renderNotifications();
+};
+byId('read-all').onclick = () => byId('notifications-mark-read').click();
+byId('open-inbox').onclick = () => byId('notifications-panel').classList.add('hidden');
+byId('inbox-list').onclick = (e) => {
+  const item = e.target.closest('[data-notification-id]');
+  if (!item) return;
+  saveStoredIdList(NOTIFICATION_DISMISSED_KEY, [
+    ...getStoredIdList(NOTIFICATION_DISMISSED_KEY),
+    item.dataset.notificationId,
+  ]);
+  renderNotifications();
+};
 
 window.addEventListener('coffee:moderated', () => refreshNotifications());
 window.addEventListener('coffee:consumed', () => refreshNotifications({ notify: true }));
@@ -21,34 +149,40 @@ function getNotificationSettings() {
   const defaults = {
     coffeeTimeEnabled: true,
     coffeeTime: '09:00',
+    follow: true,
+    interaction: true,
+    challenge: true,
     stockEnabled: true,
     achievementsEnabled: true,
     recipesEnabled: true,
   };
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(NOTIFICATION_SETTINGS_KEY) || '{}') };
+    return { ...defaults, ...JSON.parse(localStorage.getItem(scoped(NOTIFICATION_SETTINGS_KEY)) || '{}') };
   } catch {
     return defaults;
   }
 }
 
 function saveNotificationSettings(settings) {
-  localStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(settings));
+  localStorage.setItem(scoped(NOTIFICATION_SETTINGS_KEY), JSON.stringify(settings));
 }
 
 function getStoredIdList(key) {
   try {
-    return JSON.parse(localStorage.getItem(key) || '[]');
+    return JSON.parse(localStorage.getItem(scoped(key)) || '[]');
   } catch {
     return [];
   }
 }
 
 function saveStoredIdList(key, values) {
-  localStorage.setItem(key, JSON.stringify([...new Set(values)].slice(-250)));
+  localStorage.setItem(scoped(key), JSON.stringify([...new Set(values)].slice(-250)));
 }
 
 function isNotificationAllowedBySettings(item, settings) {
+  if (item.type === 'follow') return settings.follow;
+  if (social(item)) return settings.interaction;
+  if (item.type === 'challenge') return settings.challenge;
   if (item.type === 'coffee_time') return settings.coffeeTimeEnabled;
   if (['stock_low', 'stock_critical', 'stock_forecast'].includes(item.type)) return settings.stockEnabled;
   if (item.type === 'achievement') return settings.achievementsEnabled;
@@ -84,6 +218,7 @@ function updateNotificationSettingsUI() {
   const achievementsEnabled = document.getElementById('notify-achievements-enabled');
   const recipesEnabled = document.getElementById('notify-recipes-enabled');
 
+  for (const key of ['follow', 'interaction', 'challenge']) byId('notify-' + key).checked = settings[key];
   if (permissionLabel) {
     permissionLabel.innerText =
       permission === 'granted'
@@ -106,6 +241,10 @@ function updateNotificationSettingsUI() {
 function renderNotifications() {
   const settings = getNotificationSettings();
   const dismissed = new Set(getStoredIdList(NOTIFICATION_DISMISSED_KEY));
+  center(
+    latestNotifications.filter((item) => isNotificationAllowedBySettings(item, settings)),
+    dismissed,
+  );
   const visible = latestNotifications
     .filter((item) => isNotificationAllowedBySettings(item, settings))
     .filter((item) => !dismissed.has(item.id));
@@ -167,7 +306,7 @@ async function refreshNotifications({ notify = false } = {}) {
   const token = state.token;
 
   try {
-    const remoteItems = await apiFetch('/api/notifications');
+    const remoteItems = await apiFetch('/api/notifications', { cache: 'no-store' });
     if (Array.isArray(remoteItems)) items.push(...remoteItems);
   } catch (error) {
     console.warn('[Notifications] Não foi possível carregar alertas remotos:', error.message);
@@ -184,7 +323,7 @@ async function refreshNotifications({ notify = false } = {}) {
     const dismissed = new Set(getStoredIdList(NOTIFICATION_DISMISSED_KEY));
     for (const item of items) {
       if (token !== state.token) return;
-      if (item.type === 'moderation') continue;
+      if (item.type === 'moderation' || social(item)) continue;
       if (!dismissed.has(item.id) && isNotificationAllowedBySettings(item, settings)) {
         await showNativeNotification(item);
       }
@@ -249,12 +388,18 @@ function initNotificationSystem() {
       const settings = getNotificationSettings();
       settings[key] = el.type === 'checkbox' ? el.checked : el.value;
       saveNotificationSettings(settings);
+      if (activeSubscription && ['follow', 'interaction'].includes(key))
+        saveDevice(activeSubscription).catch(() =>
+          showToast('Não foi possível atualizar o push.', 'error'),
+        );
       updateNotificationSettingsUI();
       refreshNotifications();
     });
   };
   bindSetting('notify-coffee-time-enabled', 'coffeeTimeEnabled');
   bindSetting('notify-coffee-time', 'coffeeTime');
+  for (const key of ['follow', 'interaction', 'challenge']) bindSetting('notify-' + key, key);
+  checkPush();
   bindSetting('notify-stock-enabled', 'stockEnabled');
   bindSetting('notify-achievements-enabled', 'achievementsEnabled');
   bindSetting('notify-recipes-enabled', 'recipesEnabled');

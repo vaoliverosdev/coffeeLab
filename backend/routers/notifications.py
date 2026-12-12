@@ -15,8 +15,10 @@ from backend.models import (
     Extraction,
     Recipe,
     SensoryLog,
+    User,
 )
-from backend.routers.community import moderator
+from backend.models import CommunityAlert as Alert
+from backend.routers.community import Entry, Profile, accessible, entries, moderator
 from backend.schemas import NotificationItem
 from backend.security import get_current_user, get_token_from_header
 
@@ -158,20 +160,87 @@ async def get_notifications(
         )
 
     if moderator(u):
-        count, latest = db.query(func.count(CommunityReport.entry_id), func.max(CommunityReport.created_at)).filter(
-            CommunityReport.resolved.is_(False)
-        ).one()
+        count, latest = (
+            db.query(func.count(CommunityReport.entry_id), func.max(CommunityReport.created_at))
+            .filter(CommunityReport.resolved.is_(False))
+            .one()
+        )
         if count:
-            notifications.append(NotificationItem(
-                id=f"moderation-{latest.isoformat()}",
-                type="moderation",
-                title="Moderação da comunidade",
-                message="Há uma denúncia pendente." if count == 1 else f"Há {count} denúncias pendentes.",
-                severity="warning",
-                created_at=latest,
-                action_url="#/community",
-            ))
+            notifications.append(
+                NotificationItem(
+                    id=f"moderation-{latest.isoformat()}",
+                    type="moderation",
+                    title="Moderação da comunidade",
+                    message="Há uma denúncia pendente."
+                    if count == 1
+                    else f"Há {count} denúncias pendentes.",
+                    severity="warning",
+                    created_at=latest,
+                    action_url="#/community",
+                )
+            )
 
+    monday = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=now.weekday())
+    month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    days = (
+        db.query(func.count(func.distinct(func.date(Extraction.extraction_date))))
+        .filter(Extraction.user_id == u.id, Extraction.extraction_date >= monday)
+        .scalar()
+    )
+    tastes = (
+        db.query(SensoryLog)
+        .filter(SensoryLog.user_id == u.id, SensoryLog.created_at >= month)
+        .count()
+    )
+    for start, label, goal, current, unit in [
+        (monday, "semana", 3, days, "dias de preparo"),
+        (month, "mês", 5, tastes, "degustações"),
+    ]:
+        done = current >= goal
+        notifications.append(
+            NotificationItem(
+                id=f"challenge-{label}-{start.date()}-{done}",
+                type="challenge",
+                title=("Desafio concluído" if done else "Desafio disponível") + " · " + label,
+                message=f"{min(goal, current)}/{goal} {unit}",
+                created_at=start,
+                action_url="#/profile",
+            )
+        )
+    if db.scalar(db.query(Profile.visible).filter_by(user_id=u.id).statement):
+        visible = entries(db, u.id).with_entities(Entry.id)
+        events = (
+            db.query(Alert, Profile.handle, Entry.parent_id)
+            .join(Profile, Profile.user_id == Alert.actor)
+            .join(User, User.id == Alert.actor)
+            .outerjoin(Entry, Entry.id == Alert.entry)
+            .filter(
+                Alert.owner == u.id,
+                *accessible(u.id),
+                (Alert.entry.is_(None) | Alert.entry.in_(visible.statement)),
+                (Entry.parent_id.is_(None) | Entry.parent_id.in_(visible.statement)),
+            )
+            .order_by(Alert.id.desc())
+            .limit(50)
+        )
+        for event, handle, parent in events:
+            text = {
+                "like": "curtiu sua publicação",
+                "comment": "comentou na sua publicação",
+                "follow": "começou a seguir você",
+            }[event.kind]
+            notifications.append(
+                NotificationItem(
+                    id=f"social-{event.id}-{event.created_at.isoformat()}",
+                    type=event.kind,
+                    title="Novo seguidor" if event.kind == "follow" else "Sua comunidade",
+                    message=f"@{handle} {text}.",
+                    created_at=event.created_at,
+                    action_url=f"#/community?post={parent or event.entry}"
+                    if event.entry
+                    else f"#/discover?q={handle}",
+                )
+            )
     severity_order = {"critical": 0, "warning": 1, "success": 2, "info": 3}
     notifications.sort(
         key=lambda item: (severity_order.get(item.severity, 9), -item.created_at.timestamp())

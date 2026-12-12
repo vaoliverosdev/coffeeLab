@@ -1135,3 +1135,32 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
   .social-post footer button { padding:8px 6px; font-size:.8rem; }
   .social-post footer .inline-icon { width:18px; height:18px; }
 }
+
+/* Explorar e central de notificações */
+#view-discover .community-shell,#view-inbox .community-shell {display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#view-inbox .view-header {gap:12px}
+#read-all {background:var(--surface-raised);color:var(--text);border:1px solid var(--border)}
+#discovery-search {width:100%;padding:15px 18px;border:1px solid var(--border);border-radius:18px;background:var(--surface-raised);color:var(--text);font-size:1rem}
+#discovery-tabs {display:grid;grid-template-columns:repeat(5,1fr)}
+@media(max-width:560px){
+  #discovery-tabs {grid-template-columns:repeat(6,1fr)}
+  #discovery-tabs button {grid-column:span 2}
+  #discovery-tabs button:nth-child(n+4) {grid-column:span 3}
+}
+#discover-results .social-brew,#social-preview .social-brew,#social-feed .social-brew {display:grid;gap:6px;overflow-wrap:anywhere}
+#discover-results a:not(.discovery-item),#open-inbox,#inbox-prefs a {color:var(--action)}
+#discover-results>p {color:var(--text-secondary);line-height:1.5;font-size:.92rem}
+#discovery-tabs button {white-space:nowrap;padding:10px}
+#discover-results h2 {font-size:1.08rem;margin:1.3rem 0 .7rem}
+.discovery-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin-bottom:18px}
+.discovery-item,#inbox-list a,#inbox-prefs {display:grid;gap:8px;border:1px solid var(--border);border-radius:18px;padding:16px;color:var(--text);background:var(--surface);text-decoration:none;overflow-wrap:anywhere}
+.discovery-item:hover,#inbox-list a:hover {border-color:var(--action)}
+.discovery-item>small,#inbox-list small {font-weight:700;color:var(--action)}
+.discovery-item>span,#inbox-list p {color:var(--text-secondary);font-size:.9rem}
+#inbox-list {display:grid;gap:10px}
+#inbox-list a.unread {border-inline-start:4px solid var(--action)}
+#inbox-prefs summary {cursor:pointer;font-weight:600}
+#inbox-prefs label,#inbox-prefs small {display:block;margin:14px 0}
+#inbox-prefs input {width:auto}
+#open-inbox {display:block;padding:10px 16px}
+#rating-label[hidden]{display:none}

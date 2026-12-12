@@ -1,3 +1,4 @@
+import { previewCard } from './discover.js';
 import { apiFetch } from '../shared/api.js';
 import { state } from '../shared/state.js';
 import { escapeHTML as esc, showToast, withSubmission } from '../shared/ui.js';
@@ -35,6 +36,7 @@ function error(err) {
 }
 function card(data) {
   if (!data) return '';
+  if (data.name) return previewCard(data);
   if (data.kind === 'brew')
     return `<div class="social-brew"><small>PREPARO</small>
     <strong>${esc(data.method)} · ${Math.floor(data.time / 60)}min ${String(data.time % 60).padStart(2, '0')}s</strong></div>`;
@@ -80,7 +82,7 @@ function tabs() {
 }
 
 export async function openCommunity(append = false) {
-  if (!state.token || location.hash !== '#/community') return;
+  if (!state.token || location.hash.split('?')[0] !== '#/community') return;
   const ticket = ++revision;
   tabs();
   more.hidden = true;
@@ -93,7 +95,10 @@ export async function openCommunity(append = false) {
   }
   el('community-new').disabled = true;
   try {
-    const page = await api('posts?mode=' + mode + (append ? '&before=' + last : ''));
+    const post = Number(new URLSearchParams(location.hash.split('?')[1]).get('post'));
+    const page = await api(
+      'posts?mode=' + (post ? 'all&entry_id=' + post : mode) + (append ? '&before=' + last : ''),
+    );
     if (ticket !== revision) return;
     handle = page.handle;
     el('community-mod').hidden = !page.moderator;
@@ -102,7 +107,7 @@ export async function openCommunity(append = false) {
     status.textContent = rows.length
       ? ''
       : {
-          all: 'Ainda não há publicações. Compartilhe sua primeira xícara!',
+          all: post ? 'Publicação indisponível. Toque em Recentes para voltar.' : 'Ainda não há publicações. Compartilhe sua primeira xícara!',
           mine: 'Suas publicações aparecerão aqui.',
           following: 'Siga baristas em Recentes para acompanhar suas publicações.',
           saved: 'Use Salvar para guardar as publicações que quiser rever.',
@@ -130,10 +135,11 @@ window.addEventListener('coffee:logout', () => {
   reset();
 });
 window.addEventListener('hashchange', () => {
-  if (location.hash !== '#/community') reset();
+  if (location.hash.split('?')[0] !== '#/community') reset();
 });
 window.addEventListener('offline', () => {
-  if (location.hash === '#/community') status.textContent = 'Sem conexão. Reconecte para atualizar.';
+  if (location.hash.split('?')[0] === '#/community')
+    status.textContent = 'Sem conexão. Reconecte para atualizar.';
 });
 window.addEventListener('online', () => {
   if (!dialog.open) openCommunity();
@@ -164,7 +170,8 @@ el('community-new').onclick = () => {
     <label>Foto opcional · até 5 MB<input type="file" accept="image/jpeg,image/webp,image/png"></label>
     <label>Compartilhar uma xícara<select id="social-kind">
       <option value="">Sem registro</option><option value="brew">Preparo</option><option value="taste">Degustação</option>
-    </select></label>
+    <option value="coffee">Café avaliado</option><option value="recipe">Ficha de receita</option></select></label>
+    <label id="rating-label" hidden>Sua nota pública<select id="social-rating"><option value="">Escolha</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select></label>
     <select id="social-source" hidden aria-label="Escolher registro"></select>
     ${btn('older', 'Registros anteriores', 'hidden')}
     <div id="social-preview"></div>
@@ -179,6 +186,7 @@ el('community-new').onclick = () => {
   let records = [];
   let ticket = 0;
   source.onchange = () => {
+    el('social-rating').value = '';
     preview.innerHTML = card(records[source.selectedIndex]?.card);
   };
   async function load(append) {
@@ -195,7 +203,8 @@ el('community-new').onclick = () => {
     try {
       const batch = await api('sources/' + kind.value + (append ? '?before=' + records.at(-1).id : ''));
       if (ticket !== seq || form !== el('new-post')) return;
-      for (const rec of batch) source.add(new Option('#' + rec.id + ' · ' + stamp(rec.date), rec.id));
+      for (const rec of batch)
+        source.add(new Option(rec.card.name || '#' + rec.id + ' · ' + stamp(rec.date), rec.id));
       records.push(...batch);
       older.hidden = batch.length < 20;
       if (!records.length) preview.textContent = 'Nenhum registro disponível. Escolha outra opção.';
@@ -204,13 +213,18 @@ el('community-new').onclick = () => {
       if (form === el('new-post')) error(err);
     }
   }
-  kind.onchange = () => load(false);
+  kind.onchange = () => {
+    el('rating-label').hidden = kind.value !== 'coffee';
+    el('social-rating').required = kind.value === 'coffee';
+    load(false);
+  };
   older.onclick = () => load(true);
   form.onsubmit = withSubmission(async () => {
     const token = state.token;
     try {
       const data = {
         body: form.querySelector('textarea').value,
+        rating: kind.value === 'coffee' ? Number(el('social-rating').value) : null,
         kind: kind.value || null,
         source: Number(source.value) || null,
       };
@@ -218,6 +232,7 @@ el('community-new').onclick = () => {
       if (!dialog.open || form !== el('new-post') || token !== state.token) return;
       await api('posts', { method: 'POST', body: data });
       dialog.close();
+      history.replaceState(null, '', '#/community');
       mode = 'all';
       showToast('Publicado!');
       openCommunity();
@@ -280,6 +295,7 @@ async function action(button) {
   const person = button.closest('[data-person]')?.dataset.person;
   const row = rows.find((r) => r.id === id);
   if (button.dataset.stream) {
+    history.replaceState(null, '', '#/community');
     mode = button.dataset.stream;
     return openCommunity();
   }

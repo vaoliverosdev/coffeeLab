@@ -480,3 +480,11 @@ O menu Comunidade oferece Recentes, Seguindo, Salvas e Minhas. Use uma conta con
 Cada publicação contém texto, foto opcional e, se selecionado, um cartão com método e tempo do preparo ou as cinco notas da degustação. O cartão é uma cópia. Editar ou apagar a origem não modifica o post. As notas privadas e o estoque não são copiados. O autor pode remover comentários de sua publicação. Bloquear interrompe os vínculos de seguimento e oculta o conteúdo entre as contas na comunidade. Perfis públicos e links externos de receitas mantêm suas regras de acesso.
 
 A migração 011 cria as tabelas da comunidade. Configure COMMUNITY_MODERATORS no ambiente do servidor com os e-mails de contas verificadas, separados por vírgula. Sem essa configuração a fila permanece restrita. Moderadores veem o número de denúncias no sino do aplicativo e podem manter ou remover o conteúdo em Comunidade → Moderação. Não há mensagem por e-mail. A denúncia oculta o conteúdo para quem denunciou mesmo se a moderação o mantiver. A fila não mostra a identidade do denunciante.
+
+## Explorar e notificações
+
+Em Comunidade → Publicar, escolha uma ficha de receita ou um café com avaliação de 1 a 5. A prévia indica os campos públicos. Explorar considera os últimos 500 cartões visíveis, agrupa cafés por nome, torrefação, origem e torra e usa a nota mais recente de cada autor. Receitas são ordenadas por curtidas. A afinidade usa notas recorrentes e a torra preferida do visitante.
+
+A central mantém até 50 interações recentes visíveis de perfis públicos, além de desafios e avisos do app. Leituras e filtros de notificação ficam no navegador por conta. Push de seguidores, curtidas e comentários é opcional por dispositivo e usa avisos genéricos com intervalo de dois minutos. Os demais alertas atualizam com o app aberto.
+
+Em produção, configure HTTPS, PUBLIC_BASE_URL e SECRET_KEY estável. A chave VAPID deriva de SECRET_KEY com separação de domínio. Se trocar o segredo, reative o push nos dispositivos. Trate endpoints de assinatura como dados confidenciais. A migração 012 adiciona as tabelas community_alerts e push_devices.

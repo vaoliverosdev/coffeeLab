@@ -6,6 +6,8 @@ import { fetchAndRenderExtractions } from './features/extractions.js';
 import { fetchAndRenderSensoryLogs, fetchAndRenderSensoryExplorer } from './features/sensory.js';
 import { fetchAndRenderBeverages } from './features/beverages.js';
 import { refreshAiUsage, loadAiSessions } from './features/barista.js';
+import { discover } from './features/discover.js';
+import { refreshNotifications } from './features/notifications.js';
 import { openCommunity } from './features/community.js';
 import { loadStats } from './features/theme.js';
 
@@ -35,7 +37,7 @@ let previousView;
 
 
 function route() {
-  const hash = location.hash.replace('#', '') || '/dashboard';
+  const hash = location.hash.split('?')[0].replace('#', '') || '/dashboard';
   const name = hash.replace('/', '') || 'dashboard';
   navLinks.forEach((link) => {
     const active = link.dataset.view === name;
@@ -66,6 +68,8 @@ function route() {
     refreshAiUsage();
     loadAiSessions(true);
   }
+  if (name === 'discover') discover();
+  if (name === 'inbox') refreshNotifications();
   if (name === 'community') openCommunity();
   if (name === 'profile') window.dispatchEvent(new Event('coffee:studio'));
   if (name === 'stats') loadStats();

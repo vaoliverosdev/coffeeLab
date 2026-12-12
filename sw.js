@@ -1,15 +1,15 @@
-const CACHE_NAME = "coffee-lab-v18.29";
+const CACHE_NAME = "coffee-lab-v18.30";
 
 const APP_SHELL = [
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.29",
-    "/static/css/catalog.css?v=18.29",
-    "/static/css/preparation.css?v=18.29",
-    "/static/css/barista.css?v=18.29",
-    "/static/css/components.css?v=18.29",
-    "/static/css/responsive.css?v=18.29",
-    "/static/js/app.js?v=18.29",
+    "/static/css/style.css?v=18.30",
+    "/static/css/catalog.css?v=18.30",
+    "/static/css/preparation.css?v=18.30",
+    "/static/css/barista.css?v=18.30",
+    "/static/css/components.css?v=18.30",
+    "/static/css/responsive.css?v=18.30",
+    "/static/js/app.js?v=18.30",
     "/static/js/features/auth.js",
     "/static/js/features/barista.js",
     "/static/js/features/beverages.js",
@@ -19,6 +19,7 @@ const APP_SHELL = [
     "/static/js/features/guided.js",
     "/static/js/features/studio.js",
     "/static/js/features/community.js",
+    "/static/js/features/discover.js",
     "/static/js/features/scan.js",
     "/static/js/shared/vendor.js",
     "/static/js/features/notifications.js",
@@ -98,6 +99,15 @@ self.addEventListener("fetch", (event) => {
     }
 
     event.respondWith(staleWhileRevalidate(request));
+});
+
+self.addEventListener("push", event => {
+    event.waitUntil(self.registration.showNotification("Coffee Lab", {
+        body: "Há novidades na sua comunidade.",
+        icon: "/static/icons/coffee-bean-192.png",
+        data: { action_url: "#/inbox" },
+        tag: "coffee-lab-community"
+    }));
 });
 
 self.addEventListener("notificationclick", (event) => {

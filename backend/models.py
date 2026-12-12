@@ -327,3 +327,23 @@ class CommunityReport(Base):
     reason: Mapped[str] = mapped_column(String(40))
     resolved: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class CommunityAlert(Base):
+    __tablename__ = "community_alerts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    actor: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(10))
+    entry: Mapped[Optional[int]] = mapped_column(ForeignKey("community_entries.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class PushDevice(Base):
+    __tablename__ = "push_devices"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(Text)
+    followers: Mapped[bool]
+    interactions: Mapped[bool]
+    last_sent: Mapped[Optional[datetime]]

@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.29">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.29">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.29">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.29">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.29">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.29">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.30">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.30">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.30">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.30">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.30">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.30">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -47,6 +47,8 @@
     <symbol id="lab-scale" viewBox="0 0 24 24"><path d="M4 9h16l2 11H2ZM8 9V7a4 4 0 0 1 8 0v2M12 7l2-2M9 14h6"/></symbol>
     <symbol id="lab-water" viewBox="0 0 24 24"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM9 15q0 2 2 3"/></symbol>
     <symbol id="lab-temp" viewBox="0 0 24 24"><path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0ZM12 10v8"/></symbol>
+    <symbol id="lab-discover" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></symbol>
+    <symbol id="lab-inbox" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v3l2 4H3l2-4ZM10 20q2 3 4 0"/></symbol>
     <symbol id="lab-community" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6m2 3q4 1 4 6"/></symbol>
     <symbol id="lab-like" viewBox="0 0 24 24"><path d="M12 21 3.8 13A5.6 5.6 0 0 1 12 5.4 5.6 5.6 0 0 1 20.2 13Z"/></symbol>
     <symbol id="lab-save" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5Z"/></symbol>
@@ -183,7 +185,8 @@
                             </div>
                             <button id="notifications-mark-read" type="button">Limpar</button>
                         </div>
-                        <div id="notifications-list" class="notifications-list">
+                        <a id="open-inbox" href="#/inbox">Ver central de notificações</a>
+                            <div id="notifications-list" class="notifications-list">
                             <div class="notification-empty">Nenhuma notificação por enquanto.</div>
                         </div>
                     </div>
@@ -200,6 +203,8 @@
             <nav class="nav" aria-label="Principal">
                 <a href="#/dashboard" class="nav-link" data-view="dashboard">Início</a>
                 <a href="#/community" class="nav-link" data-view="community">Comunidade</a>
+                <a href="#/discover" class="nav-link" data-view="discover">Explorar</a>
+                <a href="#/inbox" class="nav-link" data-view="inbox">Notificações</a>
                 <a href="#/coffees" class="nav-link" data-view="coffees">Cafés</a>
                 <a href="#/stock" class="nav-link" data-view="stock">Estoque</a>
                 <a href="#/recipes" class="nav-link" data-view="recipes">Receitas</a>
@@ -289,6 +294,30 @@
             </section>
 
             <!-- VIEW: MEU PERFIL (FASE 1) -->
+            <section id="view-discover" class="view">
+                <div class="community-shell">
+                    <header class="view-header"><div><h1>Explorar</h1><p>Descubra cafés, receitas e quem prepara.</p></div></header>
+                    <input type="search" id="discovery-search" maxlength="80" placeholder="Café, torrefação, método ou @barista" aria-label="Pesquisar na comunidade">
+                    <div class="social-tabs" id="discovery-tabs"></div>
+                    <div id="discover-results" aria-live="polite"></div>
+                    <small>Entre os 500 cartões de cafés e receitas mais recentes. Vale a última nota de cada autor por café.</small>
+                </div>
+            </section>
+            <section id="view-inbox" class="view">
+                <div class="community-shell">
+                    <header class="view-header"><div><h1>Notificações</h1><p>Atividade recente e desafios do seu perfil</p></div>
+                    <button class="btn" id="read-all">Marcar todas como lidas</button></header>
+                    <div class="social-tabs" id="inbox-tabs"><button aria-pressed="true">Todas</button><button>Não lidas</button><button>Comunidade</button></div>
+                    <details id="inbox-prefs"><summary>Preferências deste dispositivo</summary>
+                        <label><input type="checkbox" id="notify-follow"> Novos seguidores</label>
+                        <label><input type="checkbox" id="notify-interaction"> Curtidas e comentários</label>
+                        <label><input type="checkbox" id="notify-challenge"> Desafios</label>
+                        <button class="btn btn-primary" id="push-switch" disabled>Verificando push…</button>
+                        <small>Avisos da comunidade mesmo com o app fechado. <a href="#/profile">Outros alertas no perfil</a></small>
+                    </details>
+                    <div id="inbox-list" aria-live="polite"></div>
+                </div>
+            </section>
             <section id="view-community" class="view">
                 <div class="community-shell">
                     <header class="view-header">
@@ -1308,6 +1337,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.29"></script>
+    <script type="module" src="/static/js/app.js?v=18.30"></script>
 </body>
 </html>
