@@ -5,6 +5,7 @@ alembic>=1.13
 pydantic>=2.7
 pydantic-settings>=2.2
 psycopg2-binary>=2.9
+psycopg[binary]>=3.3,<4
 python-dotenv>=1.0
 python-multipart>=0.0.9
 bcrypt>=4.1
