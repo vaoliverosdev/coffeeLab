@@ -40,7 +40,7 @@ async function apiFetch(endpoint, options = {}) {
    * se já sabemos que estamos offline.
    */
   if (isGet && !navigator.onLine) {
-    const cachedData = await getOfflineCache(endpoint);
+    const cachedData = options.cache === 'no-store' ? null : await getOfflineCache(endpoint);
 
     if (cachedData !== null && cachedData !== undefined) {
       console.log('[Offline] Usando cache:', endpoint);
@@ -92,7 +92,7 @@ async function apiFetch(endpoint, options = {}) {
      * SALVAR GETS NO CACHE
      * ==================================
      */
-    if (isGet) {
+    if (isGet && options.cache !== 'no-store') {
       await saveOfflineCache(endpoint, data);
     }
 
@@ -162,7 +162,7 @@ async function apiFetch(endpoint, options = {}) {
        * ==================================
        */
       if (isGet) {
-        const cachedData = await getOfflineCache(endpoint);
+        const cachedData = options.cache === 'no-store' ? null : await getOfflineCache(endpoint);
 
         if (cachedData !== null && cachedData !== undefined) {
           console.log('[Offline] Usando cache após falha de rede:', endpoint);

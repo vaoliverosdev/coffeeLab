@@ -14,8 +14,9 @@ from backend.models import (
     Recipe,
     Stock,
     StockMovement,
+    SensoryLog,
 )
-from backend.schemas import ExtractionCreate, ExtractionResponse, ExtractionResult
+from backend.schemas import ExtractionCreate, ExtractionResponse, ExtractionResult, RecipeResponse
 from backend.security import get_current_user, get_token_from_header
 
 router = APIRouter()
@@ -44,6 +45,58 @@ async def get_extractions(
     return extractions
 
 
+def repeat_source(db: Session, user_id: int, source_id: int):
+    source = db.query(Extraction).filter_by(user_id=user_id, id=source_id).first()
+    if not source:
+        raise HTTPException(404, "Preparo não encontrado.")
+    if not source.recipe_id or not source.coffee_id:
+        raise HTTPException(409, "Para repetir, escolha um preparo com café e receita disponíveis.")
+    receipt = (
+        db.query(ExtractionReceipt).filter_by(user_id=user_id, extraction_id=source.id).first()
+    )
+    return source, receipt.deducted if receipt and receipt.deducted > 0 else None
+
+
+@router.get("/api/extractions/{source_id}/repeat")
+async def preview_repeat(
+    source_id: int,
+    authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
+    db: Session = Depends(get_db),
+):
+    user = await get_current_user(db, token=authorization)
+    source, recorded = repeat_source(db, user.id, source_id)
+    recipe = db.query(Recipe).filter_by(user_id=user.id, id=source.recipe_id).first()
+    coffee = db.query(Coffee).filter_by(user_id=user.id, id=source.coffee_id).first()
+    if not recipe or not coffee:
+        raise HTTPException(409, "Café ou receita indisponível.")
+    stock = db.query(Stock).filter_by(coffee_id=coffee.id).first()
+    log = (
+        db.query(SensoryLog)
+        .filter_by(user_id=user.id, extraction_id=source.id, coffee_id=coffee.id)
+        .order_by(SensoryLog.created_at.desc(), SensoryLog.id.desc())
+        .first()
+    )
+    score = None
+    if log:
+        score = (
+            log.aroma_score
+            + log.acidity_score
+            + log.body_score
+            + log.sweetness_score
+            + log.aftertaste_score
+        ) / 5
+    return {
+        "recipe": RecipeResponse.model_validate(recipe),
+        "coffee_id": coffee.id,
+        "coffee_name": coffee.name,
+        "dose": recorded or recipe.coffee_weight,
+        "recorded": recorded is not None,
+        "available": stock.current_quantity if stock else 0,
+        "previous_seconds": source.total_time,
+        "previous_score": score,
+    }
+
+
 @router.post("/api/extractions", response_model=ExtractionResult)
 async def record_extraction(
     ext_in: ExtractionCreate,
@@ -51,10 +104,14 @@ async def record_extraction(
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
-    payload = ext_in.model_dump(exclude={"operation_id"})
+    payload = ext_in.model_dump(exclude={"operation_id", "repeat_of", "repeat_dose"})
     user_id = u.id
     key = str(ext_in.operation_id) if ext_in.operation_id else None
-    fingerprint = hashlib.sha256(ext_in.model_dump_json().encode()).hexdigest()
+    if (ext_in.repeat_of is None) != (ext_in.repeat_dose is None):
+        raise HTTPException(422, "Informe o preparo de origem e a dose juntos.")
+    # Keep the original serialized payload for retries from earlier PWA versions.
+    exclude = {"repeat_of", "repeat_dose"} if ext_in.repeat_of is None else set()
+    fingerprint = hashlib.sha256(ext_in.model_dump_json(exclude=exclude).encode()).hexdigest()
 
     def result(extraction, dose):
         extraction.stock_deducted = dose
@@ -90,6 +147,13 @@ async def record_extraction(
 
     coffee_id = payload["coffee_id"]
     dose = rec.coffee_weight if rec and coffee_id is not None else 0.0
+    if ext_in.repeat_of is not None:
+        source, recorded = repeat_source(db, user_id, ext_in.repeat_of)
+        if not key or not rec or rec.id != source.recipe_id or ext_in.coffee_id != source.coffee_id:
+            raise HTTPException(409, "A receita ou o café não corresponde ao preparo selecionado.")
+        dose = recorded or rec.coffee_weight
+        if ext_in.repeat_dose != dose:
+            raise HTTPException(409, "A dose mudou. Revise o preparo antes de confirmar.")
     extraction = Extraction(**payload, user_id=user_id)
     try:
         db.add(extraction)

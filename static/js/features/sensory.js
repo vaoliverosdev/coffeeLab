@@ -63,7 +63,7 @@ function renderSensoryLogsList() {
                         <h3 style="margin: 4px 0 0 0; font-size: 18px; color: var(--text-primary);">${escapeHTML(coffeeName)}${escapeHTML(roastery)}</h3>
                     </div>
                     <span style="background: var(--accent-light, rgba(230, 81, 0, 0.1)); color: var(--accent); font-weight: bold; font-size: 14px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--accent);">
-                        <svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg> ${escapeHTML(avgScore)} / 5
+                        <svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg> ${escapeHTML(avgScore)} / 10
                     </span>
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; background: var(--surface-raised); padding: 10px; border-radius: 6px; font-size: 13px; text-align: center;">
@@ -86,6 +86,7 @@ async function populateSensoryCoffeeDropdown() {
   const select = document.getElementById('sensory-coffee-id');
   if (!select) return;
 
+  const token = state.token;
   select.innerHTML = '<option value="">Carregando estoque de cafés...</option>';
 
   try {
@@ -101,6 +102,7 @@ async function populateSensoryCoffeeDropdown() {
       console.warn('Não foi possível carregar via /api/stock, tentando state/coffees:', stockErr);
     }
 
+    if (tasting || token !== state.token) return;
     // 2. Se o estoque veio vazio da API, tenta usar o estado local do app
     if ((!stockItems || stockItems.length === 0) && state.stock && state.stock.length > 0) {
       stockItems = state.stock;
@@ -112,6 +114,7 @@ async function populateSensoryCoffeeDropdown() {
       stockItems = Array.isArray(coffeeRes) ? coffeeRes : coffeeRes.coffees || coffeeRes.data || [];
     }
 
+    if (tasting || token !== state.token) return;
     // 4. Se realmente não houver nenhum café disponível
     if (!stockItems || stockItems.length === 0) {
       select.innerHTML = '<option value="">Nenhum café em estoque no momento</option>';
@@ -142,10 +145,25 @@ async function populateSensoryCoffeeDropdown() {
 
     select.innerHTML = '<option value="">Selecione um café...</option>' + optionsHTML;
   } catch (err) {
+    if (tasting || token !== state.token) return;
     console.error('Erro ao carregar cafés para o diário:', err);
     select.innerHTML = '<option value="">Erro ao carregar lista de cafés</option>';
   }
 }
+
+let tasting = null;
+window.addEventListener('coffee:logout', () => { tasting = null; });
+window.addEventListener('coffee:taste', ({ detail }) => {
+  tasting = detail;
+  const { row } = detail;
+  const select = document.getElementById('sensory-coffee-id');
+  document.getElementById('sensory-form').reset();
+  select.replaceChildren(new Option(row.coffee.name, row.coffee.id, true, true));
+  select.disabled = true;
+  const modal = document.getElementById('sensory-modal');
+  modal.classList.remove('hidden');
+  modal.style.display = 'flex';
+});
 
 function openSensoryModal() {
   const modal = document.getElementById('sensory-modal');
@@ -153,6 +171,9 @@ function openSensoryModal() {
     modal.classList.remove('hidden');
     modal.style.display = 'flex';
   }
+  const select = document.getElementById('sensory-coffee-id');
+  select.disabled = false;
+  tasting = null;
   populateSensoryCoffeeDropdown();
 }
 
@@ -167,7 +188,10 @@ document.getElementById('sensory-form')?.addEventListener('submit', withSubmissi
       return;
     }
 
+    const token = state.token;
+    const linked = tasting;
     const body = {
+      extraction_id: linked?.row.id ?? null,
       coffee_id: parseInt(coffeeIdVal),
       aroma_score: parseInt(document.getElementById('sensory-aroma').value) || 0,
       acidity_score: parseInt(document.getElementById('sensory-acidity').value) || 0,
@@ -180,6 +204,7 @@ document.getElementById('sensory-form')?.addEventListener('submit', withSubmissi
     };
 
     const result = await apiFetch('/api/sensory-logs', { method: 'POST', body });
+    if (token !== state.token) return;
     if (!showMutationResult(result, 'Registro sensorial salvo com sucesso!')) {
       const modal = document.getElementById('sensory-modal');
       if (modal) {
@@ -190,6 +215,19 @@ document.getElementById('sensory-form')?.addEventListener('submit', withSubmissi
       return;
     }
 
+    if (linked) {
+      const score = (body.aroma_score + body.acidity_score + body.body_score +
+        body.sweetness_score + body.aftertaste_score) / 5;
+      const panel = document.getElementById('tasting-comparison');
+      panel.hidden = false;
+      panel.textContent = linked.row.coffee.name + ' · Nota: ' + score.toFixed(1) + '/10';
+      if (linked.previous != null) {
+        const delta = score - linked.previous;
+        panel.textContent += ' · Anterior: ' + linked.previous.toFixed(1) + '/10 · Variação: ' +
+          (delta > 0 ? '+' : '') + delta.toFixed(1);
+      }
+      panel.scrollIntoView({ block: 'center' });
+    }
     // Fechamento padronizado da modal
     const modal = document.getElementById('sensory-modal');
     if (modal) {

@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.22">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.22">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.22">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.22">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.22">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.22">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.23">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.23">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.23">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.23">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.23">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.23">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -539,6 +539,7 @@
                         <p>Reveja o tempo de fluxo e os parâmetros dos seus cafés passados.</p>
                     </div>
                 </div>
+                <p id="tasting-comparison" role="status" hidden></p>
                 <div id="extractions-timeline" style="margin-top: 20px; max-width: 800px;">
                     <!-- Gerado dinamicamente via JS -->
                 </div>
@@ -1072,10 +1073,11 @@
             <button class="modal-close" id="btn-close-guided" type="button">x</button>
         </div>
         <div class="modal-body" style="align-items:center; text-align:center;">
+            <div id="repeat-reference" hidden></div>
             <div id="guided-timer" style="font-size:72px; font-family:monospace; font-weight:700;">00:00</div>
-            <div id="guided-step-indicator" style="font-size:18px; color:var(--accent); margin-top:8px;">Pronto para iniciar.</div>
+            <div id="guided-step-indicator" aria-live="polite" style="font-size:18px; color:var(--accent); margin-top:8px;">Pronto para iniciar.</div>
             <div class="guided-next-step-box">
-                <strong>Proxima etapa</strong>
+                <strong>Próxima etapa</strong>
                 <p id="guided-next-step-text">-</p>
             </div>
             <div class="guided-controls">
@@ -1222,6 +1224,6 @@
     <script>
         document.getElementById('legacy-modal-sensory')?.remove();
     </script>
-    <script type="module" src="/static/js/app.js?v=18.22"></script>
+    <script type="module" src="/static/js/app.js?v=18.23"></script>
 </body>
 </html>

@@ -131,3 +131,18 @@
     transform: translateY(-2px);
     opacity: 0.9;
 }
+
+#repeat-reference, #tasting-comparison {
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--action);
+  border-radius: 14px;
+  padding: 12px 16px;
+  white-space: pre-line;
+  font-size: .9rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#guided-mode-modal .modal-body { overflow-y: auto; }
+#extractions-timeline .coffee-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }

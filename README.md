@@ -430,3 +430,11 @@ A revisão 007 cria as tabelas de conversas quando ausentes. Em bancos anteriore
 - A migracao 008 cria o indice por usuario, data e ID. A inicializacao tambem garante sua existencia em instalacoes sem migracoes automaticas.
 - Server-Timing informa os milissegundos ate a resposta da API ficar pronta para envio. Erros HTTP e chamadas a partir de 500 ms geram avisos com metodo, modelo da rota, status e tempo.
 - O cache de fotos privadas em memoria guarda ate 24 imagens ou 8 MiB por sessao. Sair da conta limpa esse cache.
+
+## Repetir preparo
+
+Em Extrações, use **Repetir preparo** quando o café e a receita ainda existirem. A prévia online consulta o saldo e recupera a dose efetivamente descontada. Registros antigos sem comprovante usam a dose atual, identificada na tela. A água, moagem e etapas são as da receita atual.
+
+Abrir ou cancelar a prévia não altera o estoque. A confirmação revalida a origem, a dose e o saldo no servidor. Cada novo preparo tem uma chave própria para permitir reenvios sem baixa duplicada.
+
+Use **Avaliar** no histórico para vincular uma degustação à extração. Após uma repetição confirmada, a comparação na mesma sessão usa a última avaliação vinculada à origem e a média dos cinco atributos de 1 a 10. O Diário guarda as avaliações. Recarregar a página encerra a comparação temporária.

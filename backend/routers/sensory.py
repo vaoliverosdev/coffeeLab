@@ -51,6 +51,8 @@ async def create_sensory_log(
         )
         if not extraction:
             raise HTTPException(status_code=400, detail="A extração selecionada é inválida.")
+        if payload.coffee_id is not None and payload.coffee_id != extraction.coffee_id:
+            raise HTTPException(400, "O café não corresponde à extração.")
     log = SensoryLog(
         user_id=u.id,
         coffee_id=payload.coffee_id,

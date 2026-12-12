@@ -173,6 +173,8 @@ def test_crud_validation_and_user_isolation():
         )
         assert extraction.status_code == 200
         extraction_id = extraction.json()["id"]
+        legacy = client.get(f"/api/extractions/{extraction_id}/repeat", headers=headers_a).json()
+        assert legacy["recorded"] is False and legacy["dose"] == 15
         assert extraction.json()["coffee_id"] == coffee_id
 
         assert client.post("/api/extractions", headers=headers_b, json={"coffee_id": coffee_id, "total_time": 120}).status_code == 400
@@ -217,7 +219,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.22" in sw
+    assert "coffee-lab-v18.23" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -504,3 +506,35 @@ def test_dashboard_and_history_pages():
         assert len(first) == 2 and len(last) == 1
         assert first + last == client.get("/api/extractions", headers=headers).json()
         assert client.get("/api/extractions?limit=101", headers=headers).status_code == 422
+
+
+def test_repeat_uses_original_dose_and_isolation():
+    from uuid import uuid4
+
+    with TestClient(app) as client:
+        auth, _ = register_verify_login(client, "repeat")
+        other, _ = register_verify_login(client, "another")
+        coffee = client.post("/api/coffees", headers=auth, json=coffee_payload()).json()["id"]
+        stock = client.get("/api/stock", headers=auth).json()[0]["id"]
+        client.put(f"/api/stock/{stock}", headers=auth, json={"current_quantity": 30})
+        recipe = client.post("/api/recipes", headers=auth, json=recipe_payload(coffee)).json()["id"]
+        url = "/api/extractions"
+        body = dict(operation_id=str(uuid4()), recipe_id=recipe, coffee_id=coffee, total_time=125)
+        first = client.post(url, headers=auth, json=body).json()["id"]
+        client.post("/api/sensory-logs", headers=auth, json={"coffee_id": coffee, "extraction_id": first, "aroma_score": 10})
+        preview = f"{url}/{first}/repeat"
+        assert client.get(preview, headers=other).status_code == 404
+        response = client.put(f"/api/recipes/{recipe}", headers=auth, json={**recipe_payload(coffee), "coffee_weight": 20})
+        assert response.is_success
+        info = client.get(preview, headers=auth).json()
+        assert info["recorded"] and info["available"] == info["dose"] == 15
+        assert info["previous_score"] == 6 and info["previous_seconds"] == 125
+        body.update(operation_id=str(uuid4()), repeat_of=first, repeat_dose=15)
+        assert client.post(url, headers=auth, json={**body, "repeat_dose": 1}).status_code == 409
+        second = client.post(url, headers=auth, json=body).json()
+        assert second["stock_deducted"] == 15 and second["id"] != first
+        assert client.post(url, headers=auth, json=body).json()["id"] == second["id"]
+        assert client.get(preview, headers=auth).json()["available"] == 0
+        body.update(operation_id=str(uuid4()))
+        assert client.post(url, headers=auth, json=body).status_code == 409
+        assert len(client.get(url, headers=auth).json()) == 2

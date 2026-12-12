@@ -258,6 +258,8 @@ class MotorCalculationResponse(BaseModel):
 
 
 class ExtractionCreate(BaseModel):
+    repeat_of: Optional[int] = Field(None, gt=0)
+    repeat_dose: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
     operation_id: Optional[UUID] = None
     recipe_id: Optional[int] = None
     coffee_id: Optional[int] = None

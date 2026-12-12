@@ -35,7 +35,11 @@ function logout() {
   state.user = null;
   resetChat();
   clearPhotos();
+  window.dispatchEvent(new Event('coffee:logout'));
   state.extractions = [];
+  const comparison = document.getElementById('tasting-comparison');
+  comparison.hidden = true;
+  comparison.textContent = '';
   document.getElementById('extractions-timeline')?.replaceChildren();
   for (const id of ['fav-coffee', 'main-metric', 'main-note', 'low-stock', 'recipes-count', 'next-copy', 'next-title', 'onboarding-steps']) {
     document.getElementById('dashboard-' + id)?.replaceChildren();

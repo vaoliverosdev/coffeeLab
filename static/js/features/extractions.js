@@ -98,6 +98,8 @@ function renderExtractionsTimeline() {
                     : ''
                 }
                 <div class="coffee-card-actions" style="margin-top:8px;">
+                    ${ext.recipe && ext.coffee ? '<button type="button" class="btn btn-primary" data-repeat="' + id + '">Repetir preparo</button>' : ''}
+                    ${ext.coffee ? '<button type="button" class="btn btn-secondary" data-taste="' + id + '">Avaliar</button>' : ''}
                     <button class="btn btn-sm btn-share" onclick="window.shareCoffeeLabItem('extraction', ${id})">Compartilhar PNG</button>
                 </div>
                 </div>
@@ -107,3 +109,51 @@ function renderExtractionsTimeline() {
 }
 
 export { fetchAndRenderExtractions };
+
+const timeline = document.getElementById('extractions-timeline');
+const comparison = document.getElementById('tasting-comparison');
+let lastRepeat;
+window.addEventListener('coffee:logout', () => { lastRepeat = null; });
+
+window.addEventListener('coffee:repeated', ({ detail }) => {
+  lastRepeat = detail;
+  if (location.hash !== '#/extractions') return;
+  comparison.hidden = false;
+  comparison.textContent = detail.previous == null
+    ? 'Preparo registrado. Avalie a nova xícara para criar uma referência.'
+    : 'Nota anterior: ' + detail.previous + '/10. Avalie o novo preparo para comparar.';
+  fetchAndRenderExtractions();
+  comparison.scrollIntoView({ block: 'center' });
+});
+
+timeline.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-repeat],button[data-taste]');
+  if (!button) return;
+  const id = Number(button.dataset.repeat || button.dataset.taste);
+  const row = state.extractions.find(item => item.id === id);
+  if (!row?.coffee) return;
+  if (button.dataset.taste) {
+    window.dispatchEvent(new CustomEvent('coffee:taste', {
+      detail: { row, previous: lastRepeat?.id === id ? lastRepeat.previous : null },
+    }));
+    return;
+  }
+  const token = state.token;
+  button.disabled = true;
+  button.textContent = 'Verificando estoque…';
+  try {
+    const preview = await apiFetch('/api/extractions/' + id + '/repeat', { cache: 'no-store' });
+    if (!button.isConnected || state.token !== token || location.hash !== '#/extractions') return;
+    if (preview.available < preview.dose) {
+      showToast('Disponível: ' + preview.available + ' g. Reponha o estoque para usar ' + preview.dose + ' g.', 'error');
+      return;
+    }
+    window.recipeActions.repeatExtraction(id, preview);
+  } catch (err) {
+    if (token === state.token) showToast(err.message === 'OFFLINE_NO_CACHE'
+      ? 'Conecte-se para consultar a dose e o saldo deste preparo.' : err.message, 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Repetir preparo';
+  }
+});

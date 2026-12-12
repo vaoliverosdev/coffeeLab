@@ -25,8 +25,34 @@ window.recipeActions = window.recipeActions || {};
 
 window.recipeActions.startExtraction = (id) => {
   const r = state.recipes.find((item) => item.id === id);
-  if (!r) return;
+  if (r) openGuided(r);
+};
+
+window.recipeActions.repeatExtraction = (sourceId, preview) => {
+  openGuided({
+    ...preview.recipe,
+    coffee_id: preview.coffee_id,
+    coffee_weight: preview.dose,
+    repeatOf: sourceId,
+    preview,
+  });
+};
+
+function openGuided(r) {
   if (savingExtraction) return;
+  const reference = document.getElementById('repeat-reference');
+  reference.hidden = !r.preview;
+  if (r.preview) {
+    const p = r.preview;
+    const time = Math.floor(p.previous_seconds / 60) + ':' + String(p.previous_seconds % 60).padStart(2, '0');
+    reference.textContent = [
+      p.coffee_name + ' · ' + p.dose + ' g · ' + p.available + ' g em estoque',
+      'Anterior: ' + time + (p.previous_score == null ? ' · sem avaliação' : ' · nota ' + p.previous_score + '/10'),
+      p.recorded ? 'Dose anterior. Água e etapas da receita atual.' : 'Dose anterior desconhecida. Usando a receita atual.',
+      'Água: ' + r.water_weight + ' g · Moagem: ' + (r.grind_size || 'não informada'),
+    ].join('\n');
+  }
+  document.getElementById('btn-guided-playpause').innerText = 'Iniciar';
   clearInterval(timerInterval);
   preparationId = null;
   accumulatedMs = 0;
@@ -39,12 +65,14 @@ window.recipeActions.startExtraction = (id) => {
   document.getElementById('guided-timer').innerText = '00:00';
   updateGuidedStepsDisplay();
   document.getElementById('guided-mode-modal').classList.remove('hidden');
-};
+}
 
 function updateGuidedStepsDisplay() {
   const r = activeRecipeForExtraction;
   if (!r) return;
   const steps = r.steps || [];
+  document.getElementById('btn-guided-next').innerText =
+    currentStepIndex >= steps.length - 1 ? 'Finalizar' : 'Próxima';
   if (currentStepIndex < steps.length) {
     document.getElementById('guided-step-indicator').innerText = steps[currentStepIndex];
     if (currentStepIndex + 1 < steps.length) {
@@ -130,6 +158,7 @@ async function finalizeExtractionProcess() {
       method: 'POST',
       body: {
         operation_id: preparationId,
+        ...(recipe.repeatOf ? { repeat_of: recipe.repeatOf, repeat_dose: recipe.coffee_weight } : {}),
         recipe_id: recipe.id,
         coffee_id: recipe.coffee_id,
         total_time: secondsElapsed,
@@ -142,6 +171,11 @@ async function finalizeExtractionProcess() {
           ? `Preparo registrado. Baixa de ${result.stock_deducted} g confirmada.`
           : 'Preparo registrado sem baixa de estoque.',
       );
+      if (recipe.repeatOf) {
+        window.dispatchEvent(new CustomEvent('coffee:repeated', {
+          detail: { id: result.id, previous: recipe.preview.previous_score },
+        }));
+      }
       if (typeof fetchAndRenderStock === 'function') fetchAndRenderStock();
     }
     activeRecipeForExtraction = null;
