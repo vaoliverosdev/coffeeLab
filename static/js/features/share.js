@@ -359,6 +359,18 @@ function fillStrip(id, names) {
   }
 }
 
+function showTool(tool) {
+  const editor = document.getElementById('share-editor-modal');
+  for (const pane of editor.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== tool;
+  for (const tab of editor.querySelectorAll('[data-tool]'))
+    tab.setAttribute('aria-pressed', String(tab.dataset.tool === tool));
+  const selected = editor.querySelector('[data-pane]:not([hidden]) [aria-pressed="true"]');
+  if (selected) {
+    const strip = selected.parentElement;
+    strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
+  }
+}
+
 function initShareStoryEditor() {
   const modal = document.getElementById('share-editor-modal');
   if (!modal) return;
@@ -379,6 +391,8 @@ function initShareStoryEditor() {
       showToast('Nao foi possivel exportar o card.', 'error');
     });
   });
+  for (const tab of modal.querySelectorAll('[data-tool]'))
+    tab.onclick = () => showTool(tab.dataset.tool);
   fillStrip('share-colors', colorNames);
   fillStrip('share-fonts', fontNames);
   document.getElementById('share-camera').onclick = () => photoInput.click();
@@ -447,6 +461,7 @@ async function shareCoffeeLabStoryItem(kind, id) {
   if (photoInput) photoInput.value = '';
   modal?.classList.remove('hidden');
   if (modal) modal.style.display = 'flex';
+  showTool('color');
   scheduleShareStoryPreview();
 }
 

@@ -38,6 +38,15 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
         for (const [key, value] of Object.entries(mocks[name])) this.setExport(key, value);
     }, {context}));
     await guided.evaluate();
+    const helpers = new vm.SourceTextModule(code.slice(code.indexOf('function stepWater'),code.indexOf('let waterStep')) + '\nexport {stepWater, scaledStep};', {context});
+    await helpers.link(()=>{});
+    await helpers.evaluate();
+    const {stepWater, scaledStep} = helpers.namespace;
+    assert.equal(stepWater('Despeje 2 vezes 50 g',0,250),100);
+    assert.equal(stepWater('3 ataques de 50 ml',20,250),170);
+    assert.equal(stepWater('50 g x 2',0,250),100);
+    assert.equal(stepWater('Enxágue o filtro com 100 ml',0,250),0);
+    assert.equal(scaledStep('Despeje 2 vezes 50 g em 20 s',{baseWater:250,water_weight:125}),'Despeje 2 vezes 25 g em 20 s');
     context.window.recipeActions.startExtraction(1);
     const click = id => controls['btn-guided-' + id].click();
     const decide=async value=>{

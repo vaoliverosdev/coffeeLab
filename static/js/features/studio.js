@@ -35,11 +35,13 @@ window.recipeActions.plan = async id => {
   if (!r) return;
   popup(r.name, `<p>${esc(r.method)} · ${esc(r.grind_size || 'Moagem livre')} ${r.water_temp ? '· '+r.water_temp+' °C' : ''}</p>
     <form id="brew-plan">
-      <label>Grão do estoque<select id="brew-bean" required><option value="">Buscando cafés…</option></select></label>
+      <div class="bean-picker"><strong>Escolha o café</strong>
+        <div id="brew-bean" role="group" aria-label="Cafés disponíveis">Buscando cafés…</div>
+      </div>
       <div class="studio-row">${input('brew-grams','Café (g)',`type="number" step="0.1" min="0.1" max="1000" required value="${r.coffee_weight}"`)}
       ${input('brew-water','Água (g)',`type="number" step="0.1" min="0.1" max="10000" required value="${r.water_weight}"`)}</div>
       <output id="brew-total"></output>
-      <small>Proporção fixa. Se mudar a dose, adapte as quantidades escritas nas etapas.</small>
+      <small>A água acompanha a dose. Confira os volumes de cada etapa.</small>
       <button class="btn btn-primary" id="brew-confirm" disabled>Confirmar e preparar</button>
     </form>`);
   const form = el('brew-plan');
@@ -51,18 +53,39 @@ window.recipeActions.plan = async id => {
     const stock = await apiFetch('/api/stock');
     if (form !== el('brew-plan') || !dialog.open) return;
     const options = stock.filter(i => i.current_quantity > 0 && i.coffee);
-    select.replaceChildren(...options.map(i => new Option(`${i.coffee.name} · ${i.current_quantity} g`,i.coffee_id)));
+    let chosen = null;
+    select.replaceChildren(...options.map(item => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'bean-choice';
+      card.setAttribute('aria-pressed', 'false');
+      card.innerHTML = '<strong>' + esc(item.coffee.name) + '</strong><small>' +
+        esc(item.coffee.roastery || '') + '</small><span>' +
+        item.current_quantity.toLocaleString('pt-BR') + ' g · ' + (item.is_opened ? 'Aberto' : 'Lacrado') + '</span>';
+      card.onclick = () => {
+        chosen = item;
+        for (const option of select.children) option.setAttribute('aria-pressed', String(option === card));
+        card.scrollIntoView({block:'nearest',inline:'center',behavior: 'auto'});
+        update();
+      };
+      return card;
+    }));
     if (!options.length) {
       el('lab-status').innerHTML = 'Sem grãos disponíveis. <a href="#/stock">Registrar compra</a>';
       el('lab-status').querySelector('a').onclick = () => dialog.close();
       return;
     }
-    const bean = () => options[select.selectedIndex];
+    const bean = () => chosen;
     function update(event) {
       if (event?.target === water) dose.value = (+water.value / ratio).toFixed(1);
       if (event?.target === dose) water.value = (+dose.value * ratio).toFixed(1);
+      if (!chosen) {
+        el('brew-total').textContent = options.length > 1 ? 'Deslize e toque no café que vai usar.' : 'Toque para selecionar o café.';
+        el('brew-confirm').disabled = true;
+        return;
+      }
       const left = bean().current_quantity - Number(dose.value);
-      el('brew-total').textContent = `1:${ratio.toFixed(1).replace('.',',')} · ${left < 0 ? 'Estoque insuficiente' : 'Restarão ' + left.toFixed(1).replace('.',',') + ' g'}`;
+      el('brew-total').textContent = `${chosen.coffee.name} · 1:${ratio.toFixed(1).replace('.',',')} · ${left < 0 ? 'Estoque insuficiente' : 'Restarão ' + left.toFixed(1).replace('.',',') + ' g'}`;
       el('brew-confirm').disabled = left < 0 || !form.checkValidity();
     }
     form.oninput = update;
@@ -73,7 +96,7 @@ window.recipeActions.plan = async id => {
     update();
     form.onsubmit = event => {
       event.preventDefault();
-      if (el('brew-confirm').disabled) return;
+      if (!chosen || el('brew-confirm').disabled) return;
       dialog.close();
       window.recipeActions.startExtraction(id, {
         coffee_id: bean().coffee_id, selectedName: bean().coffee.name,

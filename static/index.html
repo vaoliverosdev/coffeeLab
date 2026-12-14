@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.36">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.36">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.36">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.36">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.36">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.36">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.37">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.37">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.37">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.37">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.37">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.37">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -1197,16 +1197,16 @@
             <button class="modal-close" id="btn-close-guided" aria-label="Pausar e fechar preparo" type="button">×</button>
         </div>
         <div class="modal-body" style="align-items:center; text-align:center;">
-            <div id="repeat-reference" hidden></div>
             <div id="guided-timer" style="font-size:72px; font-family:monospace; font-weight:700;">00:00</div>
             <progress id="guided-progress" aria-label="Progresso das etapas"></progress>
             <strong id="guided-stage"></strong>
+            <div id="repeat-reference" hidden></div>
             <div id="guided-step-indicator" aria-live="polite" style="font-size:18px; color:var(--accent); margin-top:8px;">Pronto para iniciar.</div>
-            <div class="guided-next-step-box">
+            <div class="guided-next-step-box" id="next-step-box">
                 <strong>Próxima etapa</strong>
                 <p id="guided-next-step-text">-</p>
             </div>
-            <div class="brew-water"><label>Água acumulada (g) <input type="number" min="0" max="10000" step="any" id="guided-water" value="0"></label><span id="guided-target"></span>
+            <div class="brew-water"><label>Água prevista (g) <input type="number" min="0" max="10000" step="any" id="guided-water" value="0"></label><span id="guided-target"></span>
                 <button type="button" class="btn" id="water-add">+50 g</button><small id="water-hint" aria-live="polite"></small></div>
             <div class="brew-options"><label><input type="checkbox" id="guided-sound"> Som</label>
             <label><input type="checkbox" id="guided-haptic"> Vibração</label></div>
@@ -1335,22 +1335,28 @@
                 </div>
             </div>
             <div class="share-controls">
-                <label class="form-group">
+                <div class="story-tabs" role="group" aria-label="Editar cartão">
+                    <button type="button" data-tool="color">Cor</button>
+                    <button type="button" data-tool="font">Fonte</button>
+                    <button type="button" data-tool="title">Texto</button>
+                    <button type="button" data-tool="format">Formato</button>
+                </div>
+                <label class="form-group" data-pane="format">
                     <span>Formato</span>
                     <select id="share-format" class="input-field">
                         <option value="story">Story · 9:16</option>
                         <option value="feed">Feed · 4:5</option>
                     </select>
                 </label>
-                <label class="form-group">
+                <label class="form-group" data-pane="title">
                     <span>Título</span>
                     <input id="share-title-input" class="input-field" type="text" maxlength="70">
                 </label>
-                <div class="story-picker">
+                <div class="story-picker" data-pane="color">
                     <div class="story-picker-heading"><span>Tema</span><small id="share-theme-name"></small></div>
                     <div id="share-colors" class="story-strip" role="group" aria-label="Tema"></div>
                 </div>
-                <div class="story-picker">
+                <div class="story-picker" data-pane="font">
                     <div class="story-picker-heading"><span>Fonte</span><small id="share-font-name"></small></div>
                     <div id="share-fonts" class="story-strip" role="group" aria-label="Fonte"></div>
                 </div>
@@ -1368,6 +1374,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.36"></script>
+    <script type="module" src="/static/js/app.js?v=18.37"></script>
 </body>
 </html>

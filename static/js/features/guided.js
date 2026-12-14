@@ -127,6 +127,7 @@ window.recipeActions.repeatExtraction = (sourceId, preview) => {
     ...preview.recipe,
     coffee_id: preview.coffee_id,
     coffee_weight: preview.dose,
+    baseWater: preview.recipe.water_weight,
     water_weight: preview.water ?? preview.recipe.water_weight,
     repeatOf: sourceId,
     preview,
@@ -134,7 +135,7 @@ window.recipeActions.repeatExtraction = (sourceId, preview) => {
 };
 
 // An amount describes this pour unless an explicit target overrides it.
-function stepWater(step, current, target, scale = 1) {
+function stepWater(step, current, target, scale = 1, labels = []) {
   const text = String(step || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/\b(enxagu\w*|escald\w*|pre-?aquec\w*|descart\w*|sem agua)\b/.test(text)) return current;
   if (/\d+\s*(?:g|ml)?\s*(?:a|ou|-|–)\s*\d+\s*(g|ml)\b/.test(text)) return current;
@@ -150,13 +151,28 @@ function stepWater(step, current, target, scale = 1) {
         /^\s*\/\s*(?:s|seg|min)\b/.test(after)) continue;
     const goal = /(?:\bate\b|ating\w*|complet\w*|total\w*|acumulad\w*|balanca)\D*$/.test(before) ||
       /^\s*(?:de agua\s*)?(?:no total|ao todo|totais|acumulad[oa]s?)\b/.test(after);
-    const pour = /agua|despej|vert[ae]|adicione|adicionar|derram|jogu|ataque|aporte|despejo|bloom|pre[- ]?infus|hidrata|molh|satur|mais\s*$|\+\s*$/.test(before);
+    const multiple = before.match(/\b(\d{1,2})\s*(?:x|×|vezes|despejos?|ataques?|pulsos?|adi[cç]oes|etapas?)\s*(?:de\s*)?$/) ||
+      after.match(/^\s*(?:de agua\s*)?(?:x|×)\s*(\d{1,2})\b/);
+    const pour = multiple || /agua|despej|vert[ae]|adicione|adicionar|derram|jogu|ataque|aporte|despejo|bloom|pre[- ]?infus|hidrata|molh|satur|mais\s*$|\+\s*$/.test(before);
     if (!goal && !pour && !/^\s*(?:de\s+)?agua\b/.test(after) &&
         !/^\s*(?:\d+[.:)]\s*)?$/.test(before) && !match[2].startsWith('ml')) continue;
     const grams = Number(match[1].replace(',', '.')) * (match[2].startsWith('l') ? 1000 : 1) * scale;
-    if (grams > 0 && grams <= 10000) total = goal ? Math.max(current, grams) : total + grams;
+    if (grams > 0 && grams <= 10000) {
+      total = goal ? Math.max(current, grams) : total + grams * Number(multiple?.[1] || 1);
+      if (scale !== 1) labels.push([match.index, last, (Math.round(grams * 10) / 10).toLocaleString('pt-BR') + ' g']);
+    }
   }
   return Math.max(current, Math.min(Number(target) || 10000, Math.round(total * 10) / 10));
+}
+
+function scaledStep(step, recipe) {
+  if (!recipe.baseWater || !step) return step;
+  const labels = [];
+  stepWater(step, 0, recipe.water_weight, recipe.water_weight / recipe.baseWater, labels);
+  let text = step.normalize('NFC');
+  for (const [start, end, amount] of labels.reverse())
+    text = text.slice(0, start) + amount + text.slice(end);
+  return text;
 }
 
 let waterStep = -1;
@@ -238,6 +254,7 @@ function updateGuidedStepsDisplay() {
   const r = activeRecipeForExtraction;
   if (!r) return;
   const steps = r.steps || [];
+  el('next-step-box').hidden = currentStepIndex + 1 >= steps.length;
   const count = Math.max(steps.length, 1);
   el('guided-progress').max = count;
   el('guided-progress').value = currentStepIndex + 1;
@@ -246,9 +263,9 @@ function updateGuidedStepsDisplay() {
     currentStepIndex >= steps.length - 1 ? 'Finalizar' : 'Próximo passo';
   syncBrewControls();
   if (currentStepIndex < steps.length) {
-    document.getElementById('guided-step-indicator').innerText = steps[currentStepIndex];
+    document.getElementById('guided-step-indicator').innerText = scaledStep(steps[currentStepIndex], r);
     if (currentStepIndex + 1 < steps.length) {
-      document.getElementById('guided-next-step-text').innerText = steps[currentStepIndex + 1];
+      document.getElementById('guided-next-step-text').innerText = scaledStep(steps[currentStepIndex + 1], r);
     } else {
       document.getElementById('guided-next-step-text').innerText = 'Finalizar Extração';
     }
