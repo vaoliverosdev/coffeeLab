@@ -359,9 +359,20 @@ function initNotificationSystem() {
   const markRead = document.getElementById('notifications-mark-read');
   const enableBtn = document.getElementById('enable-notifications-btn');
 
+  function fitPanel() {
+    if (!panel || panel.classList.contains('hidden')) return;
+    panel.style.right = '0px';
+    const box = panel.getBoundingClientRect();
+    const gutter = 12;
+    const left = Math.max(gutter, Math.min(box.left, document.documentElement.clientWidth - box.width - gutter));
+    panel.style.right = (box.left - left) + 'px';
+    panel.style.maxHeight = Math.max(0, Math.min(500, window.innerHeight - box.top - gutter)) + 'px';
+  }
+  window.addEventListener('resize', fitPanel);
   toggle?.addEventListener('click', (event) => {
     event.stopPropagation();
     panel?.classList.toggle('hidden');
+    fitPanel();
     toggle.setAttribute('aria-expanded', String(!panel?.classList.contains('hidden')));
     refreshNotifications();
   });
@@ -379,6 +390,7 @@ function initNotificationSystem() {
     dismissed.push(item.dataset.notificationId);
     saveStoredIdList(NOTIFICATION_DISMISSED_KEY, dismissed);
     panel?.classList.add('hidden');
+    toggle?.setAttribute('aria-expanded', 'false');
     renderNotifications();
   });
   markRead?.addEventListener('click', () => {

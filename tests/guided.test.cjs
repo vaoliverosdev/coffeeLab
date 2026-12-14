@@ -28,7 +28,8 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     });
     const guided = new vm.SourceTextModule(code, {context});
     const mocks = {
-        '../shared/state.js': {state: {recipes: [{id: 1, coffee_id: 1, coffee_weight: 15}]}},
+        '../shared/state.js': {state: {recipes: [{id: 1, coffee_id: 1, coffee_weight: 15, water_weight: 250,
+          steps: ['Pré-infusão com 50 g de água', 'Aguarde 30 segundos', 'Verta mais 80 ml', 'Complete até 250 g']}]}},
         '../shared/ui.js': {showToast: context.showToast, isQueuedResponse: context.isQueuedResponse},
         '../shared/api.js': {apiFetch: context.apiFetch},
         './stock.js': {fetchAndRenderStock: () => assert.fail('offline queue is pending')},
@@ -54,6 +55,14 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     assert.equal(controls['btn-guided-next'].classList['btn-primary'], true);
     assert.equal(controls['btn-guided-next'].disabled, false);
     assert.equal(controls['btn-guided-playpause'].classList['btn-primary'], false);
+    assert.equal(+controls['guided-water'].value, 50);
+    click('next');
+    assert.equal(+controls['guided-water'].value, 50);
+    controls['guided-water'].value = '55';
+    click('next');
+    assert.equal(+controls['guided-water'].value, 135);
+    click('next');
+    assert.equal(+controls['guided-water'].value, 250);
     now = 60100;
     click('next');
     await decide('cancel');
@@ -73,8 +82,12 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     assert.equal(calls, 1);
     assert.deepEqual(messages, []);
     assert.equal(controls['guided-mode-modal'].classList.hidden, true);
-    context.window.recipeActions.startExtraction(1);
+    context.window.recipeActions.startExtraction(1, {water_weight: 125});
     click('playpause');
+    assert.equal(+controls['guided-water'].value, 25);
+    click('playpause');
+    click('playpause');
+    assert.equal(+controls['guided-water'].value, 25);
     context.window['coffee:logout']();
     assert.equal(controls['guided-mode-modal'].classList.hidden, true);
 });

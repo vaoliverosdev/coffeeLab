@@ -120,7 +120,7 @@ async function fetchAndRenderDashboard() {
         ? 'Avalie sua última xícara no Diário Sensorial.'
         : 'Escolha uma receita para começar o preparo guiado.',
     );
-    setText('dashboard-fav-coffee', summary.favorite ? summary.favorite : 'Cadastre seu primeiro grão');
+    setText('dashboard-fav-coffee', summary.favorite || (summary.coffees ? 'Nenhum favorito. Toque para escolher.' : 'Cadastre seu primeiro grão'));
     setText('dashboard-low-stock', summary.low_stock === 1 ? '1 item' : summary.low_stock + ' itens');
     setText('dashboard-recipes-count', String(summary.recipes));
 

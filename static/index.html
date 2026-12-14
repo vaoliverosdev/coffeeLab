@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.35">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.35">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.35">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.35">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.35">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.35">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.36">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.36">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.36">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.36">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.36">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.36">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -1207,7 +1207,7 @@
                 <p id="guided-next-step-text">-</p>
             </div>
             <div class="brew-water"><label>Água acumulada (g) <input type="number" min="0" max="10000" step="any" id="guided-water" value="0"></label><span id="guided-target"></span>
-                <button type="button" class="btn" id="water-add">+50 g</button></div>
+                <button type="button" class="btn" id="water-add">+50 g</button><small id="water-hint" aria-live="polite"></small></div>
             <div class="brew-options"><label><input type="checkbox" id="guided-sound"> Som</label>
             <label><input type="checkbox" id="guided-haptic"> Vibração</label></div>
             <div class="guided-controls">
@@ -1325,7 +1325,14 @@
         </div>
         <div class="modal-body share-editor-body">
             <div class="share-preview-wrap">
+                <div class="story-frame">
                 <canvas id="share-preview-canvas" width="324" height="576" aria-label="Prévia do compartilhamento"></canvas>
+                <div class="story-photo-tools">
+                    <button id="share-camera" type="button" aria-label="Adicionar ou trocar foto" title="Adicionar ou trocar foto"><svg class="inline-icon" aria-hidden="true"><use href="#lab-camera"></use></svg></button>
+                    <input id="share-photo-input" hidden type="file" accept="image/*">
+                    <button id="share-remove" type="button" hidden aria-label="Remover foto">×</button>
+                </div>
+                </div>
             </div>
             <div class="share-controls">
                 <label class="form-group">
@@ -1339,31 +1346,14 @@
                     <span>Título</span>
                     <input id="share-title-input" class="input-field" type="text" maxlength="70">
                 </label>
-                <label class="form-group">
-                    <span>Tema</span>
-                    <select id="share-theme-select" class="input-field">
-                        <option value="espresso">Espresso Glow</option>
-                        <option value="citrus">Citrus Pop</option>
-                        <option value="forest">Mata Atlântica</option>
-                        <option value="lavender">Lavanda</option>
-                        <option value="sunset">Pôr do sol</option>
-                        <option value="berry">Berry Neon</option>
-                        <option value="ocean">Cold Brew Azul</option>
-                    </select>
-                </label>
-                <label class="form-group">
-                    <span>Fonte</span>
-                    <select id="share-font-select" class="input-field">
-                        <option value="Inter">Inter Bold</option>
-                        <option value="Georgia">Editorial Serif</option>
-                        <option value="Trebuchet MS">Social Rounded</option>
-                        <option value="Courier New">Lab Mono</option>
-                    </select>
-                </label>
-                <label class="form-group">
-                    <span>Foto opcional</span>
-                    <input id="share-photo-input" class="input-field" type="file" accept="image/*">
-                </label>
+                <div class="story-picker">
+                    <div class="story-picker-heading"><span>Tema</span><small id="share-theme-name"></small></div>
+                    <div id="share-colors" class="story-strip" role="group" aria-label="Tema"></div>
+                </div>
+                <div class="story-picker">
+                    <div class="story-picker-heading"><span>Fonte</span><small id="share-font-name"></small></div>
+                    <div id="share-fonts" class="story-strip" role="group" aria-label="Fonte"></div>
+                </div>
             </div>
         </div>
         <div class="modal-footer">
@@ -1378,6 +1368,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.35"></script>
+    <script type="module" src="/static/js/app.js?v=18.36"></script>
 </body>
 </html>

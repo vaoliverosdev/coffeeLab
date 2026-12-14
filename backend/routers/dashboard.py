@@ -32,8 +32,8 @@ async def dashboard(
     stmt = select(
         select(func.count(Coffee.id)).where(owner).scalar_subquery().label("coffees"),
         select(Coffee.name)
-        .where(owner)
-        .order_by(Coffee.is_favorite.desc(), Coffee.name)
+        .where(owner, Coffee.is_favorite.is_(True))
+        .order_by(Coffee.name, Coffee.id)
         .limit(1)
         .scalar_subquery()
         .label("favorite"),

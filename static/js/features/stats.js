@@ -165,7 +165,7 @@ async function fetchAndRenderStats() {
     6px;">${escapeHTML(favMethod)}</div>
                     </div>
                     <div class="card" style="padding: 16px;">
-                        <div style="font-size: 12px; color: var(--text-secondary);">Café Favorito</div>
+                        <div style="font-size: 12px; color: var(--text-secondary);">Café mais preparado</div>
                         <div style="font-size: 18px; font-weight: 700; color: var(--text); margin-top: 6px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHTML(favCoffeeName)}</div>
                     </div>

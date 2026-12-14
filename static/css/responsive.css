@@ -1299,3 +1299,40 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 @media(max-width:640px) {
   #share-editor-modal #share-preview-canvas { max-height:40dvh }
 }
+
+#notifications-panel:not(.hidden) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+}
+#notifications-panel .notifications-header, #open-inbox { flex: none }
+#notifications-list { min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain }
+#water-hint { flex-basis: 100%; color: var(--text-secondary); font-size: .84rem }
+.share-controls, .story-picker, .share-preview-wrap { min-width: 0 }
+.story-frame { position: relative; max-width: 100%; margin: auto }
+.story-photo-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px }
+.story-photo-tools button {
+  background: #17120edf; border: 1px solid #ffffff80; color: white;
+  width: 44px; height: 44px; border-radius: 50%; font-size: 24px; cursor: pointer;
+}
+.story-photo-tools button:not([hidden]) { display: grid; place-items: center }
+.story-photo-tools button[hidden] { display: none }
+.story-photo-tools svg { width: 23px; height: 23px }
+.story-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.story-picker-heading small { color: var(--text-secondary) }
+.story-strip {
+  display: flex; overflow-x: auto; gap: 12px; padding: 9px 5px;
+  scroll-snap-type: x proximity; scrollbar-width: thin; overscroll-behavior-x: contain;
+}
+.story-strip button {
+  flex: 0 0 46px; height: 46px; border-radius: 50%; border: 1px solid var(--border);
+  background-color: var(--surface-raised); color: var(--text); scroll-snap-align: center;
+  cursor: pointer; font-weight: 900; font-size: 22px; padding: 0;
+}
+#share-fonts button { flex-basis: 62px; border-radius: 14px }
+.story-strip button[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 2px }
+.story-strip button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+.story-strip button[aria-pressed="true"]::after { content: '✓'; color: white; text-shadow: 0 1px 4px #000 }
+#share-fonts button[aria-pressed="true"]::after { content: none }

@@ -240,8 +240,8 @@ async function createShareStoryImage(kind, item, options = {}) {
 function getShareStoryOptions() {
   return {
     title: document.getElementById('share-title-input')?.value?.trim(),
-    theme: document.getElementById('share-theme-select')?.value || 'espresso',
-    font: document.getElementById('share-font-select')?.value || 'Inter',
+    theme: document.getElementById('share-colors').dataset.value || 'espresso',
+    font: document.getElementById('share-fonts').dataset.value || 'Inter',
     format: document.getElementById('share-format').value,
     photoDataUrl: sharePhotoDataUrl,
   };
@@ -316,6 +316,49 @@ async function exportShareStory() {
   showToast('Imagem PNG exportada.');
 }
 
+const colorNames = {
+  espresso: 'Espresso Glow', citrus: 'Citrus Pop', forest: 'Mata Atlântica',
+  lavender: 'Lavanda', sunset: 'Pôr do sol', berry: 'Berry Neon', ocean: 'Cold Brew Azul',
+};
+const fontNames = {
+  Inter: 'Clássica', Georgia: 'Editorial', 'Trebuchet MS': 'Redonda',
+  'Courier New': 'Mono', 'Arial Black': 'Impacto', 'Times New Roman': 'Romana',
+};
+function selectStyle(id, value) {
+  const strip = document.getElementById(id);
+  strip.dataset.value = value;
+  for (const button of strip.children) {
+    const selected = button.value === value;
+    button.setAttribute('aria-pressed', String(selected));
+    if (selected) {
+      document.getElementById(id === 'share-colors' ? 'share-theme-name' : 'share-font-name').textContent = button.title;
+    }
+  }
+}
+
+function fillStrip(id, names) {
+  const strip = document.getElementById(id);
+  for (const [value, label] of Object.entries(names)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.title = label;
+    button.value = value;
+    button.setAttribute('aria-label', label);
+    if (id === 'share-colors') {
+      button.style.backgroundImage = 'linear-gradient(135deg,' + SHARE_THEMES[value].join(',') + ')';
+    } else {
+      button.style.fontFamily = '"' + value + '", ' + (/Georgia|Times/.test(value) ? 'serif' : 'sans-serif');
+      button.textContent = 'Aa';
+    }
+    button.onclick = () => {
+      selectStyle(id, value);
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      scheduleShareStoryPreview();
+    };
+    strip.append(button);
+  }
+}
+
 function initShareStoryEditor() {
   const modal = document.getElementById('share-editor-modal');
   if (!modal) return;
@@ -323,8 +366,6 @@ function initShareStoryEditor() {
   const cancelButton = document.getElementById('share-editor-cancel');
   const exportButton = document.getElementById('share-editor-export');
   const titleInput = document.getElementById('share-title-input');
-  const themeSelect = document.getElementById('share-theme-select');
-  const fontSelect = document.getElementById('share-font-select');
   const photoInput = document.getElementById('share-photo-input');
 
   closeButton?.addEventListener('click', closeShareStoryEditor);
@@ -338,17 +379,23 @@ function initShareStoryEditor() {
       showToast('Nao foi possivel exportar o card.', 'error');
     });
   });
-  [titleInput, themeSelect, fontSelect, document.getElementById('share-format')].forEach((control) => {
+  fillStrip('share-colors', colorNames);
+  fillStrip('share-fonts', fontNames);
+  document.getElementById('share-camera').onclick = () => photoInput.click();
+  const remove = document.getElementById('share-remove');
+  remove.onclick = () => {
+    photoInput.value = '';
+    sharePhotoDataUrl = null;
+    remove.hidden = true;
+    scheduleShareStoryPreview();
+  };
+  [titleInput, document.getElementById('share-format')].forEach((control) => {
     control?.addEventListener('input', scheduleShareStoryPreview);
     control?.addEventListener('change', scheduleShareStoryPreview);
   });
   photoInput?.addEventListener('change', (event) => {
     const file = event.target.files?.[0];
-    if (!file) {
-      sharePhotoDataUrl = null;
-      scheduleShareStoryPreview();
-      return;
-    }
+    if (!file) return;
     if (!file.type.startsWith('image/')) {
       showToast('Escolha um arquivo de imagem.', 'error');
       photoInput.value = '';
@@ -361,6 +408,8 @@ function initShareStoryEditor() {
     }
     const reader = new FileReader();
     reader.onload = () => {
+      if (!pendingShare || photoInput.files[0] !== file) return;
+      remove.hidden = false;
       sharePhotoDataUrl = String(reader.result || '');
       scheduleShareStoryPreview();
     };
@@ -389,12 +438,12 @@ async function shareCoffeeLabStoryItem(kind, id) {
   sharePhotoDataUrl = null;
   const modal = document.getElementById('share-editor-modal');
   const titleInput = document.getElementById('share-title-input');
-  const themeSelect = document.getElementById('share-theme-select');
-  const fontSelect = document.getElementById('share-font-select');
   const photoInput = document.getElementById('share-photo-input');
   if (titleInput) titleInput.value = item.name || item.recipe?.name || item.recipe_name || 'Meu Coffee Lab';
-  if (themeSelect) themeSelect.value = SHARE_KIND_THEME[kind] || 'espresso';
-  if (fontSelect) fontSelect.value = 'Inter';
+  selectStyle('share-colors', SHARE_KIND_THEME[kind] || 'espresso');
+  selectStyle('share-fonts', 'Inter');
+  document.getElementById('share-remove').hidden = true;
+  for (const id of ['share-colors', 'share-fonts']) document.getElementById(id).scrollLeft = 0;
   if (photoInput) photoInput.value = '';
   modal?.classList.remove('hidden');
   if (modal) modal.style.display = 'flex';
