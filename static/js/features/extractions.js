@@ -1,3 +1,4 @@
+import { brewInstant, brewZone } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML, safeId, emptyStateHTML } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -18,7 +19,7 @@ let searchTimer;
 
 const scoreLabel = score => score == null ? 'Sem nota' : score.toFixed(1).replace('.', ',') + '/10';
 const brewName = row => row.recipe?.name || row.coffee?.name || 'Preparo manual';
-const brewDate = row => new Date(row.extraction_date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const brewDate = row => brewInstant(row.extraction_date).toLocaleString('pt-BR', { timeZone: brewZone, dateStyle: 'short', timeStyle: 'short' });
 
 function filters() {
   const params = new URLSearchParams();
@@ -159,7 +160,7 @@ function renderExtractionsTimeline() {
       const mins = String(Math.floor((ext.total_time || 0) / 60)).padStart(2, '0');
       const secs = String((ext.total_time || 0) % 60).padStart(2, '0');
       const date = ext.extraction_date
-        ? new Date(ext.extraction_date).toLocaleDateString('pt-BR', {
+        ? brewInstant(ext.extraction_date).toLocaleDateString('pt-BR', { timeZone: brewZone,
             day: '2-digit',
             month: '2-digit',
             year: 'numeric',

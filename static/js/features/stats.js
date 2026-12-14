@@ -1,3 +1,4 @@
+import { brewDay } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -38,11 +39,11 @@ async function fetchAndRenderStats() {
       });
     }
 
-    const now = new Date();
+    const now = new Date(brewDay());
 
     // --- APLICAR OS FILTROS ---
     let extractions = extractionsRaw.filter((ext) => {
-      const extDate = new Date(ext.extraction_date || ext.created_at || Date.now());
+      const extDate = new Date(brewDay(ext.extraction_date || ext.created_at || Date.now()));
       const method = ext.method || (ext.recipe ? ext.recipe.method : 'Outro');
       const coffeeId = ext.coffee_id || (ext.recipe ? ext.recipe.coffee_id : null);
       const coffeeObj = coffees.find((c) => c.id == coffeeId);
@@ -50,12 +51,12 @@ async function fetchAndRenderStats() {
       // Filtro de Tempo
       let passTime = true;
       if (timeFilter === 'year') {
-        passTime = extDate.getFullYear() === now.getFullYear();
+        passTime = extDate.getUTCFullYear() === now.getUTCFullYear();
       } else if (timeFilter !== 'all') {
         const days = parseInt(timeFilter);
         const diffTime = Math.abs(now - extDate);
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        passTime = diffDays <= days;
+        passTime = diffDays < days;
       }
 
       // Filtro de Método
@@ -87,16 +88,16 @@ async function fetchAndRenderStats() {
     // Estrutura para os últimos 6 meses (Gráfico de Consumo)
     const monthlyData = {};
     for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      monthlyData[`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`] = 0;
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      monthlyData[`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`] = 0;
     }
 
     extractions.forEach((ext) => {
       const weight = ext.coffee_weight || (ext.recipe ? ext.recipe.coffee_weight : 0) || 15;
       totalConsumption += weight;
 
-      const extDate = new Date(ext.extraction_date || ext.created_at || Date.now());
-      const monthKey = `${extDate.getFullYear()}-${String(extDate.getMonth() + 1).padStart(2, '0')}`;
+      const extDate = new Date(brewDay(ext.extraction_date || ext.created_at || Date.now()));
+      const monthKey = `${extDate.getUTCFullYear()}-${String(extDate.getUTCMonth() + 1).padStart(2, '0')}`;
 
       // Só soma no gráfico se o mês estiver na janela dos últimos 6 meses
       if (monthlyData[monthKey] !== undefined) {
@@ -186,16 +187,16 @@ function renderCoffeeActivityCalendar(extractions) {
 
   const countsByDay = {};
   extractions.forEach((ext) => {
-    const date = new Date(ext.extraction_date || ext.created_at || Date.now());
+    const date = new Date(brewDay(ext.extraction_date || ext.created_at || Date.now()));
     const key = date.toISOString().slice(0, 10);
     countsByDay[key] = (countsByDay[key] || 0) + 1;
   });
 
-  const today = new Date();
+  const today = new Date(brewDay());
   const days = [];
   for (let i = 41; i >= 0; i--) {
     const d = new Date(today);
-    d.setDate(today.getDate() - i);
+    d.setUTCDate(today.getUTCDate() - i);
     const key = d.toISOString().slice(0, 10);
     const count = countsByDay[key] || 0;
     const level = count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count === 3 ? 3 : 4;
@@ -212,9 +213,9 @@ function renderCoffeeActivityCalendar(extractions) {
 
   container.innerHTML = days
     .map((day) => {
-      const label = day.date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+      const label = day.date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', timeZone: 'UTC' });
       const title = `${label}: ${day.count} café(s)`;
-      return `<div class="coffee-day-cell ${day.count ? `level-${day.level}` : 'empty'}" data-count="${day.count || ''}" title="${title}">${day.date.getDate()}</div>`;
+      return `<div class="coffee-day-cell ${day.count ? `level-${day.level}` : 'empty'}" data-count="${day.count || ''}" title="${title}">${day.date.getUTCDate()}</div>`;
     })
     .join('');
 }

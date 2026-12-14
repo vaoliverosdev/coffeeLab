@@ -1,3 +1,4 @@
+import { brewInstant, brewZone } from '../shared/ui.js';
 import { refreshNotifications } from './notifications.js';
 import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
@@ -172,8 +173,8 @@ window.stockActions = {
                         <div class="history-log-meta">
                         <b>${escapeHTML(String(h.action_type || 'movimento').toUpperCase())}</b>
                         <span>${escapeHTML(h.notes || '')}</span>
-                        <span class="history-log-date">${new Date(h.created_at).toLocaleString(
-                          'pt-BR',
+                        <span class="history-log-date">${brewInstant(h.created_at).toLocaleString(
+                          'pt-BR', { timeZone: brewZone },
                         )}</span>
                         </div>
                         <div class="qty-change-tag ${qtyClass}">${prefix}${escapeHTML(qty)}g</div>

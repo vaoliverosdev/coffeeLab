@@ -260,6 +260,7 @@ def test_extraction_stock_transaction():
         assert client.put(path, json={"current_quantity": 5}).is_success
         assert client.post(url, json=data).status_code == 409
         assert client.get(url).json() == []
+        assert not any(s["is_opened"] for s in client.get("/api/stock").json())
         assert client.put(path, json={"current_quantity": None}).status_code == 422
         assert client.put(path, json={"current_quantity": 15}).is_success
         version = next(s["updated_at"] for s in client.get("/api/stock").json() if s["coffee_id"] == b)
@@ -270,6 +271,7 @@ def test_extraction_stock_transaction():
         assert client.post(url, json={**data, "total_time": 61}).status_code == 409
         assert len(client.get(url).json()) == 1
         assert all(s["current_quantity"] == 0 for s in client.get("/api/stock").json())
+        assert {s["coffee_id"] for s in client.get("/api/stock").json() if s["is_opened"]} == {b}
         stale = client.put(path, json={"expected_updated_at": version, "current_quantity": 99})
         assert stale.status_code == 409
         history = client.get(path + "/movements").json()
@@ -483,6 +485,16 @@ def test_barista_quotas_costs_and_outages(monkeypatch):
         with SessionLocal() as db:
             assert db.query(AIUsage).filter_by(user_id=user["id"]).count() == 6
         assert not replies
+
+
+def test_brasilia_calendar_boundaries():
+    from datetime import date, datetime
+    from backend.calendar_days import brew_day, midnight_utc
+
+    assert brew_day(datetime(2027, 1, 1, 1)) == date(2026, 12, 31)
+    assert brew_day(datetime(2027, 1, 1, 2, 59, 59)) == date(2026, 12, 31)
+    assert midnight_utc(date(2027, 1, 1)) == datetime(2027, 1, 1, 3)
+    assert brew_day(datetime(2027, 1, 1, 3)) == date(2027, 1, 1)
 
 
 def test_dashboard_and_history_pages():

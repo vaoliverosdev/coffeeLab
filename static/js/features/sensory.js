@@ -1,3 +1,4 @@
+import { brewInstant, brewZone } from '../shared/ui.js';
 import { withSubmission, safeId } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML, emptyStateHTML, showMutationResult } from '../shared/ui.js';
@@ -38,7 +39,7 @@ function renderSensoryLogsList() {
       const coffeeName = log.coffee ? log.coffee.name : log.coffee_name || 'Café não identificado';
       const roastery = log.coffee && log.coffee.roastery ? ` (${log.coffee.roastery})` : '';
       const date = log.created_at
-        ? new Date(log.created_at).toLocaleDateString('pt-BR', {
+        ? brewInstant(log.created_at).toLocaleDateString('pt-BR', { timeZone: brewZone,
             day: '2-digit',
             month: '2-digit',
             year: 'numeric',

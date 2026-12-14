@@ -1,3 +1,4 @@
+import { brewDay } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { escapeHTML, showToast } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -80,7 +81,7 @@ function showRitual({ recent = [], pick, week = [], grams }, token) {
       ...recent.map((r) => {
         const a = document.createElement('a');
         a.href = '#/extractions';
-        a.textContent = r.extraction_date.slice(0, 10).split('-').reverse().join('/') + ' · ' + describe(r);
+        a.textContent = brewDay(r.extraction_date).split('-').reverse().join('/') + ' · ' + describe(r);
         return a;
       }),
     );

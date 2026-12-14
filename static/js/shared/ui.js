@@ -177,6 +177,21 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+export const brewZone = 'America/Sao_Paulo';
+const dayFormatter = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: brewZone, year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+// The API stores UTC but older responses omit the offset.
+export function brewInstant(value) {
+  return new Date(typeof value === 'string' && /T/.test(value) && !/(Z|[+-]\d\d:?\d\d)$/i.test(value)
+    ? value + 'Z' : value);
+}
+
+export function brewDay(value = Date.now()) {
+  return dayFormatter.format(brewInstant(value));
+}
+
 export {
   withSubmission,
   showToast,

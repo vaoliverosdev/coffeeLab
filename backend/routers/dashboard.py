@@ -1,8 +1,10 @@
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
+from backend.calendar_days import brew_day, midnight_utc
+from backend.config import utc_now
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -19,9 +21,10 @@ async def dashboard(
     db: Session = Depends(get_db),
 ):
     user = await get_current_user(db, token=authorization)
-    start = datetime.now(timezone.utc).replace(
-        hour=0, minute=0, second=0, microsecond=0, tzinfo=None
-    )
+    now = utc_now()
+    today = brew_day(now)
+    start = midnight_utc(today)
+    tomorrow = midnight_utc(today + timedelta(days=1))
     owner = Coffee.user_id == user.id
     stocks = select(func.count()).select_from(Stock).join(Coffee).where(owner)
     low = Stock.current_quantity <= Stock.min_quantity
@@ -51,7 +54,7 @@ async def dashboard(
         history.with_only_columns(func.count(Extraction.id))
         .where(
             Extraction.extraction_date >= start,
-            Extraction.extraction_date < start + timedelta(days=1),
+            Extraction.extraction_date < tomorrow,
         )
         .scalar_subquery()
         .label("today"),
@@ -73,24 +76,14 @@ async def dashboard(
         .limit(3)
     )
     result["recent"] = [row._asdict() for row in recent]
-    first = start - timedelta(days=6)
-    counts = {
-        str(day): n
-        for day, n in db.query(func.date(Extraction.extraction_date), func.count())
-        .filter(
-            Extraction.user_id == user.id,
-            Extraction.extraction_date >= first,
-            Extraction.extraction_date < start + timedelta(days=1),
-        )
-        .group_by(func.date(Extraction.extraction_date))
-    }
-    result["week"] = [
-        dict(
-            day=(first + timedelta(days=i)).date(),
-            count=counts.get(str((first + timedelta(days=i)).date()), 0),
-        )
-        for i in range(7)
-    ]
+    days = [today - timedelta(days=i) for i in range(6, -1, -1)]
+    boundaries = [midnight_utc(day) for day in days] + [tomorrow]
+    stamp = Extraction.extraction_date
+    totals = db.query(*[
+        func.count(case(((stamp >= left) & (stamp < right), 1)))
+        for left, right in zip(boundaries, boundaries[1:])
+    ]).filter(Extraction.user_id == user.id, stamp >= boundaries[0], stamp < tomorrow).one()
+    result["week"] = [dict(day=day, count=n) for day, n in zip(days, totals)]
     balances = [
         dict(
             name=item.coffee.name,
@@ -99,7 +92,7 @@ async def dashboard(
             favorite=item.coffee.is_favorite,
         )
         for item, forecast, _ in stock_forecasts(
-            db, user.id, datetime.now(timezone.utc).replace(tzinfo=None)
+            db, user.id, now
         )
     ]
     result["grams"] = round(sum(b["grams"] for b in balances), 1)

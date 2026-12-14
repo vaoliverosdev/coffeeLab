@@ -1,4 +1,5 @@
-from datetime import date, datetime, time
+from datetime import date, timedelta
+from backend.calendar_days import midnight_utc
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -147,9 +148,9 @@ async def history(
     if minimum:
         query = query.filter(score >= minimum)
     if start:
-        query = query.filter(Extraction.extraction_date >= datetime.combine(start, time.min))
-    if end:
-        query = query.filter(Extraction.extraction_date <= datetime.combine(end, time.max))
+        query = query.filter(Extraction.extraction_date >= midnight_utc(start))
+    if end and end < date.max:
+        query = query.filter(Extraction.extraction_date < midnight_utc(end + timedelta(days=1)))
     if order == "best":
         query = query.order_by(score.desc().nullslast())
     if order == "oldest":

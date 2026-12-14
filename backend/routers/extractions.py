@@ -195,7 +195,7 @@ async def record_extraction(
         if dose:
             stock = db.query(Stock).filter_by(coffee_id=coffee_id)
             changed = stock.filter(Stock.current_quantity >= dose).update(
-                {Stock.current_quantity: Stock.current_quantity - dose},
+                {Stock.current_quantity: Stock.current_quantity - dose, Stock.is_opened: True},
                 synchronize_session=False,
             )
             if not changed:
@@ -209,6 +209,11 @@ async def record_extraction(
                     action_type="consumo",
                     notes=f"Preparo da receita: {rec.name}",
                 )
+            )
+        elif coffee_id is not None:
+            # A manual brew records use even when its dose is unknown.
+            db.query(Stock).filter_by(coffee_id=coffee_id, is_opened=False).update(
+                {Stock.is_opened: True}, synchronize_session=False
             )
         db.commit()
     except IntegrityError:

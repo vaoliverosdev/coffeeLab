@@ -1,3 +1,4 @@
+import { brewDay } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -198,7 +199,7 @@ function isNotificationAllowedBySettings(item, settings) {
 function buildCoffeeTimeNotification(settings) {
   if (!settings.coffeeTimeEnabled) return null;
   const now = new Date();
-  const todayKey = now.toISOString().slice(0, 10);
+  const todayKey = brewDay(now);
   const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   if (currentTime !== settings.coffeeTime) return null;
   return {

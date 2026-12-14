@@ -1,4 +1,4 @@
-"""Stock projections use confirmed consumption only, in UTC calendar days."""
+"""Stock projections use confirmed consumption only, in São Paulo calendar days."""
 
 from datetime import datetime, timedelta
 from math import ceil
@@ -6,6 +6,7 @@ from math import ceil
 from sqlalchemy import and_, case, distinct, func
 from sqlalchemy.orm import Session, contains_eager
 
+from backend.calendar_days import brew_day, midnight_utc
 from backend.models import Coffee, Stock, StockMovement
 from backend.schemas import StockForecast
 
@@ -15,7 +16,7 @@ LEAD = 7
 
 
 def project(now, balance, minimum, first, active, grams):
-    days = min(WINDOW, (now.date() - first.date()).days + 1) if first else 0
+    days = min(WINDOW, (brew_day(now) - brew_day(first)).days + 1) if first else 0
     rate = grams / days if active >= MIN_ACTIVE and days and grams > 0 else None
 
     def duration(amount):
@@ -25,7 +26,7 @@ def project(now, balance, minimum, first, active, grams):
 
     until_min = duration(balance - minimum)
     return StockForecast(
-        as_of=now.date(),
+        as_of=brew_day(now),
         observed_days=days,
         active_days=active,
         consumed_g=round(grams, 2),
@@ -38,16 +39,24 @@ def project(now, balance, minimum, first, active, grams):
 
 
 def stock_forecasts(db: Session, uid: int, now: datetime):
-    start = datetime.combine(now.date() - timedelta(days=WINDOW - 1), datetime.min.time())
+    start = midnight_utc(brew_day(now) - timedelta(days=WINDOW - 1))
     movement = StockMovement
     used = and_(movement.action_type == "consumo", movement.quantity_changed < 0)
     recent = and_(used, movement.created_at >= start)
+    stamp = movement.created_at
+    if db.get_bind().dialect.name == "postgresql":
+        local_day = func.date(func.timezone("America/Sao_Paulo", func.timezone("UTC", stamp)))
+    else:
+        # SQLite has no IANA database. Use the offset of the current forecast window.
+        minutes = int((datetime.combine(brew_day(now), datetime.min.time()) -
+                       midnight_utc(brew_day(now))).total_seconds() / 60)
+        local_day = func.date(stamp, f"{minutes:+d} minutes")
     # A refill starts a new alert cycle, even when the new balance matches a prior cycle.
     stats = (
         db.query(
             movement.stock_id,
             func.min(case((used, movement.created_at))).label("first_use"),
-            func.count(distinct(case((recent, func.date(movement.created_at))))).label("active"),
+            func.count(distinct(case((recent, local_day)))).label("active"),
             func.sum(case((recent, -movement.quantity_changed), else_=0)).label("grams"),
             func.max(case((movement.quantity_changed > 0, movement.id))).label("cycle"),
         )

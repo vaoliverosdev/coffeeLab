@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from backend.config import utc_now
+from backend.calendar_days import brew_day
 from backend.database import get_db
 from backend.models import (
     BaristaProfile,
@@ -90,13 +91,13 @@ def public(handle: str, db: Database, response: Response):
 @router.get("/me")
 async def dashboard(db: Database, token: Token):
     uid = (await get_current_user(db, token=token)).id
-    today = utc_now().date()
+    today = brew_day(utc_now())
     week = today - timedelta(days=today.weekday())
     month = today.replace(day=1)
     dates = Counter(
-        d.date() for (d,) in db.query(Extraction.extraction_date).filter_by(user_id=uid)
+        brew_day(d) for (d,) in db.query(Extraction.extraction_date).filter_by(user_id=uid)
     )
-    tastes = [d.date() for (d,) in db.query(SensoryLog.created_at).filter_by(user_id=uid)]
+    tastes = [brew_day(d) for (d,) in db.query(SensoryLog.created_at).filter_by(user_id=uid)]
     count = sum(dates.values())
     streak = 0
     day = today if today in dates else today - timedelta(days=1)
