@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.34">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.34">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.34">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.34">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.34">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.34">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.35">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.35">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.35">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.35">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.35">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.35">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -1212,7 +1212,7 @@
             <label><input type="checkbox" id="guided-haptic"> Vibração</label></div>
             <div class="guided-controls">
                 <button type="button" class="btn btn-primary btn-auto" id="btn-guided-playpause">Iniciar</button>
-                <button type="button" class="btn btn-secondary btn-auto" id="btn-guided-next">Proxima</button>
+                <button type="button" class="btn btn-secondary btn-auto" id="btn-guided-next">Próximo passo</button>
                 <button type="button" class="btn btn-secondary btn-auto" id="btn-guided-reset">Reiniciar</button>
             </div>
         </div>
@@ -1318,16 +1318,23 @@
     <div class="modal-card share-editor-card">
         <div class="modal-header">
             <div>
-                <h2>Compartilhar Story</h2>
+                <h2>Criar compartilhamento</h2>
                 <p style="margin:4px 0 0; color:var(--text-secondary); font-size:13px;">Personalize o card antes de exportar.</p>
             </div>
             <button type="button" class="modal-close" id="share-editor-close">x</button>
         </div>
         <div class="modal-body share-editor-body">
             <div class="share-preview-wrap">
-                <canvas id="share-preview-canvas" width="324" height="405" aria-label="Prévia do compartilhamento"></canvas>
+                <canvas id="share-preview-canvas" width="324" height="576" aria-label="Prévia do compartilhamento"></canvas>
             </div>
             <div class="share-controls">
+                <label class="form-group">
+                    <span>Formato</span>
+                    <select id="share-format" class="input-field">
+                        <option value="story">Story · 9:16</option>
+                        <option value="feed">Feed · 4:5</option>
+                    </select>
+                </label>
                 <label class="form-group">
                     <span>Título</span>
                     <input id="share-title-input" class="input-field" type="text" maxlength="70">
@@ -1371,6 +1378,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.34"></script>
+    <script type="module" src="/static/js/app.js?v=18.35"></script>
 </body>
 </html>

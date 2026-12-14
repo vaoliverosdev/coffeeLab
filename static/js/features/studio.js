@@ -306,7 +306,7 @@ function avatar() {
 }
 
 function recap(d,k) {
-  const c = artwork('Retrospectiva',true,(ctx,z) => {
+  const c = artwork('Retrospectiva',true,(ctx,z,ink) => {
     const m = d[k];
     const period = k === 'year' ? d.today.slice(0,4) : d.today.slice(5,7)+' / '+d.today.slice(0,4);
     function line(text,y,size,color=z) {
@@ -314,17 +314,40 @@ function recap(d,k) {
       ctx.font=`bold ${size}px sans-serif`;
       ctx.fillText(text,540,y,940);
     }
-    line('COFFEE LAB    /    '+period,234,47);
-    line('Minha jornada',408,100,'white');
-    ctx.strokeStyle=z; ctx.lineWidth=8;
-    for(const radius of [285,310,335]) {
-      ctx.beginPath(); ctx.arc(540,880,radius,.27,Math.PI*1.9); ctx.stroke();
+    line('Coffee Lab   /   '+period,256,48);
+    line(k === 'year' ? 'Meu ano em café' : 'Meu mês em café',405,101,'#fff9ed');
+    ctx.save();
+    ctx.translate(540,850);
+    for(let i=0;i<18;i++) {
+      ctx.rotate(.125);
+      ctx.strokeStyle = i%3 ? z : '#fff9ed';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.ellipse(0,0,630-i*14,194+i*7,0,Math.PI*2);
+      ctx.stroke();
     }
-    line(m.brews,943,230,'white');
-    line(m.brews === 1 ? 'PREPARO' : 'PREPAROS',1030,44);
-    line(m.days+(m.days === 1 ? ' dia de preparo' : ' dias de preparo'),1390,74,'white');
-    line(m.tastes+(m.tastes === 1 ? ' degustação' : ' degustações'),1510,74,'white');
-    line((10*m.brews+5*m.tastes)+' XP NO PERÍODO',1710,50);
+    ctx.restore();
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.arc(540,850,292,0,Math.PI*2);
+    ctx.fill();
+    ctx.font='900 224px system-ui';
+    ctx.fillStyle=z;
+    ctx.fillText(String(m.brews),540,893,477);
+    line(m.brews === 1 ? 'PREPARO' : 'PREPAROS',990,42,'#fff9ed');
+    for(const [i,value,caption] of [
+      [0,m.days,m.days === 1 ? 'DIA ATIVO' : 'DIAS ATIVOS'],
+      [1,m.tastes,m.tastes === 1 ? 'DEGUSTAÇÃO' : 'DEGUSTAÇÕES']
+    ]) {
+      ctx.fillStyle=i ? z : '#fff9ed';
+      ctx.fillRect(80+i*470,1330,450,205);
+      ctx.fillStyle=ink;
+      ctx.font='900 97px system-ui';
+      ctx.fillText(value,305+i*470,1440,398);
+      ctx.font='bold 31px system-ui';
+      ctx.fillText(caption,305+i*470,1500,396);
+    }
+    line('+'+(10*m.brews+5*m.tastes)+' XP NO PERÍODO',1650,48);
   });
   el('lab-use').onclick = () => {
     const a = document.createElement('a');

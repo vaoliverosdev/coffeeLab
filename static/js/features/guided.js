@@ -200,7 +200,8 @@ function updateGuidedStepsDisplay() {
   el('guided-progress').value = currentStepIndex + 1;
   el('guided-stage').textContent = 'Etapa ' + (currentStepIndex + 1) + ' de ' + count;
   document.getElementById('btn-guided-next').innerText =
-    currentStepIndex >= steps.length - 1 ? 'Finalizar' : 'Próxima';
+    currentStepIndex >= steps.length - 1 ? 'Finalizar' : 'Próximo passo';
+  syncBrewControls();
   if (currentStepIndex < steps.length) {
     document.getElementById('guided-step-indicator').innerText = steps[currentStepIndex];
     if (currentStepIndex + 1 < steps.length) {
@@ -235,7 +236,19 @@ function toggleGuidedTimer() {
   screen();
   remember();
   renderGuidedTime();
-  document.getElementById('btn-guided-playpause').innerText = isTimerRunning ? 'Pausar' : 'Iniciar';
+  syncBrewControls();
+}
+
+function syncBrewControls() {
+  const play = el('btn-guided-playpause');
+  const next = el('btn-guided-next');
+  play.textContent = isTimerRunning ? 'Pausar' : accumulatedMs ? 'Retomar' : 'Iniciar';
+  for (const button of [play, next]) {
+    const primary = button === (isTimerRunning ? next : play);
+    button.classList.toggle('btn-primary', primary);
+    button.classList.toggle('btn-secondary', !primary);
+  }
+  next.disabled = savingExtraction || (!isTimerRunning && !accumulatedMs);
 }
 
 document.addEventListener('visibilitychange', () => {

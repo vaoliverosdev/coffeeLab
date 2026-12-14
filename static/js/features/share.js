@@ -52,140 +52,6 @@ function buildShareText(kind, item) {
   return `Coffee Lab | ${item.name || item.title || 'Compartilhamento'}`;
 }
 
-function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 8) {
-  const words = sanitizeShareText(text).split(' ');
-  let line = '';
-  let lines = 0;
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      ctx.fillText(line, x, y);
-      y += lineHeight;
-      line = word;
-      lines++;
-      if (lines >= maxLines - 1) break;
-    } else {
-      line = test;
-    }
-  }
-  if (line && lines < maxLines) ctx.fillText(line, x, y);
-  return y + lineHeight;
-}
-
-async function createShareImage(kind, item) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1080;
-  canvas.height = 1350;
-  const ctx = canvas.getContext('2d');
-  const gradients = {
-    coffee: ['#3b2418', '#8a4a2d', '#d39a5d'],
-    recipe: ['#12231f', '#3d7d5a', '#d1a85b'],
-    beverage: ['#16192e', '#3b82f6', '#f97345'],
-    extraction: ['#211827', '#7c3aed', '#f59e0b'],
-  };
-  const [a, b, c] = gradients[kind] || gradients.coffee;
-  const bg = ctx.createLinearGradient(0, 0, 1080, 1350);
-  bg.addColorStop(0, a);
-  bg.addColorStop(0.58, b);
-  bg.addColorStop(1, c);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1080, 1350);
-
-  ctx.fillStyle = 'rgba(255,255,255,.13)';
-  ctx.beginPath();
-  ctx.arc(160, 140, 260, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(920, 1180, 340, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(255,255,255,.12)';
-  ctx.roundRect(74, 74, 932, 1202, 42);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.28)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = '#fff';
-  ctx.font = '700 44px Inter, system-ui, sans-serif';
-  ctx.fillText('Coffee Lab', 120, 150);
-  ctx.font = '600 24px Inter, system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,.72)';
-  ctx.fillText(
-    kind === 'coffee'
-      ? 'Café especial'
-      : kind === 'recipe'
-        ? 'Receita de preparo'
-        : kind === 'beverage'
-          ? 'Bebida autoral'
-          : 'Registro de extração',
-    120,
-    190,
-  );
-
-  const title = item.name || item.recipe?.name || item.recipe_name || 'Meu café';
-  ctx.fillStyle = '#fff';
-  ctx.font = '800 76px Inter, system-ui, sans-serif';
-  let y = drawWrappedText(ctx, title, 120, 360, 840, 84, 3);
-
-  ctx.font = '500 34px Inter, system-ui, sans-serif';
-  ctx.fillStyle = 'rgba(255,255,255,.86)';
-  y += 34;
-  drawWrappedText(ctx, buildShareText(kind, item).split('\n').slice(1).join('  •  '), 120, y, 840, 46, 7);
-
-  ctx.fillStyle = 'rgba(255,255,255,.22)';
-  ctx.roundRect(120, 1120, 840, 92, 24);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.font = '700 30px Inter, system-ui, sans-serif';
-  ctx.fillText('Feito no Coffee Lab', 154, 1176);
-
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 0.95));
-}
-
-async function shareCoffeeLabItem(kind, id) {
-  const collections = {
-    coffee: state.coffees,
-    recipe: state.recipes,
-    extraction: state.extractions,
-  };
-  let item = collections[kind]?.find((entry) => entry.id === id);
-  if (kind === 'beverage') {
-    const beverages = await apiFetch('/api/beverages');
-    item = Array.isArray(beverages) ? beverages.find((entry) => entry.id === id) : null;
-  }
-  if (!item) {
-    showToast('Item não encontrado para compartilhar.', 'error');
-    return;
-  }
-
-  const title = `Coffee Lab - ${item.name || item.recipe?.name || 'Compartilhamento'}`;
-  const text = buildShareText(kind, item);
-  const blob = await createShareImage(kind, item);
-  const file = new File([blob], `${kind}-${id}-coffee-lab.png`, { type: 'image/png' });
-
-  try {
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ title, text, files: [file] });
-      return;
-    }
-    if (navigator.share) {
-      await navigator.share({ title, text });
-      return;
-    }
-  } catch (error) {
-    if (error.name === 'AbortError') return;
-  }
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${kind}-${id}-coffee-lab.png`;
-  link.click();
-  URL.revokeObjectURL(url);
-  showToast('Imagem PNG exportada.');
-}
-
 function drawShareRoundRect(ctx, x, y, width, height, radius) {
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') {
@@ -222,90 +88,153 @@ function drawShareCoverImage(ctx, image, x, y, width, height) {
   ctx.drawImage(image, sx, sy, sw, sh, x, y, width, height);
 }
 
+function storyFacts(kind, item) {
+  const grams = n => n ? n + ' g' : '';
+  const ratio = item.water_weight && item.coffee_weight
+    ? '1:' + (item.water_weight / item.coffee_weight).toFixed(1).replace('.', ',') : '';
+  const time = Number(item.total_time);
+  const duration = time > 0 ? Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0') : '';
+  const facts = {
+    coffee: [['Torrefação', item.roastery], ['Origem', item.region || item.origin],
+      ['Notas', item.sensory_notes], ['Processo', item.process], ['Variedade', item.variety]],
+    recipe: [['Método', item.method], ['Proporção', ratio],
+      ['Na balança', [grams(item.coffee_weight), grams(item.water_weight)].filter(Boolean).join(' café  /  ') + (item.water_weight ? ' água' : '')]],
+    extraction: [['Tempo', duration], ['Método', item.recipe?.method || item.method],
+      ['Café', item.coffee?.name || item.coffee_name], ['Receita', item.recipe?.name || item.recipe_name]],
+    beverage: [['Servir', item.is_cold ? 'Gelada' : 'Quente'], ['Ingredientes', item.ingredients],
+      ['Sobre', item.description]],
+  };
+  return facts[kind].filter(([, value]) => sanitizeShareText(value)).slice(0, 3);
+}
+
 async function createShareStoryImage(kind, item, options = {}) {
   const canvas = document.createElement('canvas');
+  const tall = options.format !== 'feed';
   canvas.width = 1080;
-  canvas.height = 1350;
+  canvas.height = tall ? 1920 : 1350;
   const ctx = canvas.getContext('2d');
-  const themeKey = options.theme || SHARE_KIND_THEME[kind] || 'espresso';
-  const [a, b, c] = SHARE_THEMES[themeKey] || SHARE_THEMES.espresso;
-  const fontFamily = options.font || 'Inter';
-  const titleText = sanitizeShareText(
-    options.title || item.name || item.recipe?.name || item.recipe_name || 'Meu Coffee Lab',
-  );
-  const bg = ctx.createLinearGradient(0, 0, 1080, 1350);
-  bg.addColorStop(0, a);
-  bg.addColorStop(0.55, b);
-  bg.addColorStop(1, c);
+  const [ink, mid, pop] = SHARE_THEMES[options.theme || SHARE_KIND_THEME[kind]] || SHARE_THEMES.espresso;
+  const cream = '#fff6e7';
+  const title = sanitizeShareText(options.title || item.name || item.recipe?.name || item.recipe_name || 'Meu preparo');
+  const label = {coffee:'MEUS GRÃOS', recipe:'MINHA RECEITA', beverage:'MINHA BEBIDA', extraction:'NA XÍCARA'}[kind];
+  const facts = storyFacts(kind, item);
+  const top = tall ? 226 : 84;
+  const center = tall ? 655 : 429;
+  const size = tall ? 570 : 434;
+  const bg = ctx.createLinearGradient(0, 0, 760, canvas.height);
+  bg.addColorStop(0, ink);
+  bg.addColorStop(.4, mid);
+  bg.addColorStop(.79, ink);
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1080, 1350);
+  ctx.fillRect(0, 0, 1080, canvas.height);
 
-  ctx.fillStyle = 'rgba(255,255,255,.14)';
-  ctx.beginPath();
-  ctx.arc(150, 140, 270, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(930, 1170, 360, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(255,255,255,.12)';
-  drawShareRoundRect(ctx, 74, 74, 932, 1202, 42);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.3)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = '#fff';
-  ctx.font = `700 44px ${fontFamily}, Inter, system-ui, sans-serif`;
-  ctx.fillText('Coffee Lab', 120, 150);
-  ctx.font = `600 24px ${fontFamily}, Inter, system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(255,255,255,.72)';
-  ctx.fillText(
-    kind === 'coffee'
-      ? 'Cafe especial'
-      : kind === 'recipe'
-        ? 'Receita de preparo'
-        : kind === 'beverage'
-          ? 'Bebida autoral'
-          : 'Registro de extracao',
-    120,
-    190,
-  );
-
-  if (options.photoDataUrl) {
-    try {
-      const photo = await loadShareAsset(options.photoDataUrl);
-      ctx.save();
-      drawShareRoundRect(ctx, 646, 252, 270, 270, 34);
-      ctx.clip();
-      drawShareCoverImage(ctx, photo, 646, 252, 270, 270);
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(255,255,255,.55)';
-      ctx.lineWidth = 3;
-      drawShareRoundRect(ctx, 646, 252, 270, 270, 34);
-      ctx.stroke();
-    } catch (error) {
-      console.warn('[Share] Foto ignorada no card:', error);
+  function line(value, x, y, px, width, color = cream, family = 'Inter') {
+    let str = sanitizeShareText(value);
+    ctx.fillStyle = color;
+    const floor = Math.ceil(px * .67);
+    do {
+      ctx.font = '900 ' + px + 'px "' + family + '", system-ui, sans-serif';
+    } while (ctx.measureText(str).width > width && px-- > floor);
+    if (ctx.measureText(str).width > width) {
+      const chars = Array.from(str);
+      while (chars.length && ctx.measureText(chars.join('') + '…').width > width) chars.pop();
+      str = chars.join('') + '…';
+    }
+    ctx.fillText(str, x, y);
+  }
+  function disc(r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  line('Coffee Lab', 76, top + 40, 52, 455);
+  ctx.textAlign = 'right';
+  line(label, 1004, top + 35, 32, 435, pop);
+  ctx.save();
+  ctx.translate(540, center);
+  ctx.rotate(tall ? -.23 : -.1);
+  // Offset grooves echo a record and the ripples in a pour-over.
+  for (let i = 0; i < 12; i++) {
+    ctx.strokeStyle = i % 4 === 0 ? cream : pop;
+    ctx.lineWidth = i % 4 === 0 ? 6 : 14;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size * .6 + 39*i, size * .38 + (tall ? 9 : 5)*i, 0, 0, 2*Math.PI);
+    ctx.stroke();
+  }
+  ctx.rotate(tall ? .23 : .1);
+  let photo;
+  if (options.photoDataUrl) photo = await loadShareAsset(options.photoDataUrl);
+  if (photo) {
+    ctx.rotate(-.075);
+    const half = size / 2;
+    ctx.fillStyle = cream;
+    drawShareRoundRect(ctx, -half-15, -half-15, size+30, size+30, 44);
+    ctx.fill();
+    drawShareRoundRect(ctx, -half, -half, size, size, 32);
+    ctx.clip();
+    drawShareCoverImage(ctx, photo, -half, -half, size, size);
+  } else {
+    ctx.scale(size / 480, size / 480);
+    disc(238, ink);
+    disc(222, pop);
+    ctx.rotate(-.5);
+    ctx.strokeStyle = cream;
+    ctx.lineWidth = 28;
+    ctx.beginPath();
+    ctx.arc(169, 0, 49, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    disc(174, cream);
+    disc(153, '#481e15');
+    disc(143, '#cc7038');
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = cream;
+      ctx.beginPath();
+      ctx.moveTo(0, 108 - i * 34);
+      ctx.bezierCurveTo(-140, 27-i*27, -82, -28-i*21, 0, 21-i*26);
+      ctx.bezierCurveTo(82, -28-i*21, 140, 27-i*27, 0, 108-i*34);
+      ctx.fill();
+    }
+    ctx.strokeStyle = cream;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(0, -75);
+    ctx.lineTo(0, 128);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.textAlign = 'center';
+  const titleY = tall ? 1112 : 784;
+  const family = options.font || 'Inter';
+  const words = title.split(' ');
+  let split = 0;
+  if (title.length > 16 && words.length > 1) {
+    for (let i = 1; i < words.length; i++) {
+      if (Math.abs(words.slice(0,i).join(' ').length - title.length/2) <
+          Math.abs(words.slice(0,split).join(' ').length - title.length/2)) split = i;
     }
   }
+  if (split) {
+    line(words.slice(0,split).join(' '),540,titleY-35,97,930,cream,family);
+    line(words.slice(split).join(' '),540,titleY+65,97,930,pop,family);
+  } else line(title,540,titleY+14,125,945,cream,family);
 
-  ctx.fillStyle = '#fff';
-  ctx.font = `800 76px ${fontFamily}, Inter, system-ui, sans-serif`;
-  let y = drawWrappedText(ctx, titleText, 120, 360, options.photoDataUrl ? 490 : 840, 84, 3);
-
-  ctx.font = `500 34px ${fontFamily}, Inter, system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(255,255,255,.88)';
-  y += 34;
-  drawWrappedText(ctx, buildShareText(kind, item).split('\n').slice(1).join('  -  '), 120, y, 840, 46, 7);
-
-  ctx.fillStyle = 'rgba(255,255,255,.23)';
-  drawShareRoundRect(ctx, 120, 1120, 840, 92, 24);
-  ctx.fill();
-  ctx.fillStyle = '#fff';
-  ctx.font = `700 30px ${fontFamily}, Inter, system-ui, sans-serif`;
-  ctx.fillText('Feito no Coffee Lab', 154, 1176);
-
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 0.95));
+  const base = tall ? 1268 : 898;
+  const count = Math.min(2, facts.length);
+  facts.forEach(([key,value],i) => {
+    const wide = count === 1 || i === 2;
+    const x = wide ? 72 : 72 + i * 478;
+    const y = base + (i === 2 ? 182 : 0);
+    const width = wide ? 936 : 458;
+    ctx.fillStyle = i === 0 ? pop : cream;
+    drawShareRoundRect(ctx,x,y,width,162,38);
+    ctx.fill();
+    line(key.toUpperCase(),x+width/2,y+49,25,width-48,ink);
+    line(value,x+width/2,y+119,wide ? 49 : 60,width-48,ink);
+  });
+  if (!facts.length) line('FEITO NO COFFEE LAB',540,base+94,34,910,pop);
+  return new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) :
+    reject(new Error('Falha ao gerar PNG')), 'image/png'));
 }
 
 function getShareStoryOptions() {
@@ -313,11 +242,14 @@ function getShareStoryOptions() {
     title: document.getElementById('share-title-input')?.value?.trim(),
     theme: document.getElementById('share-theme-select')?.value || 'espresso',
     font: document.getElementById('share-font-select')?.value || 'Inter',
+    format: document.getElementById('share-format').value,
     photoDataUrl: sharePhotoDataUrl,
   };
 }
 
+let previewVersion = 0;
 async function renderShareStoryPreview() {
+  const version = ++previewVersion;
   if (!pendingShare) return;
   const preview = document.getElementById('share-preview-canvas');
   if (!preview) return;
@@ -325,6 +257,8 @@ async function renderShareStoryPreview() {
   const url = URL.createObjectURL(blob);
   try {
     const image = await loadShareAsset(url);
+    if (version !== previewVersion || !pendingShare) return;
+    preview.height = Math.round(preview.width * image.height / image.width);
     const ctx = preview.getContext('2d');
     ctx.clearRect(0, 0, preview.width, preview.height);
     ctx.drawImage(image, 0, 0, preview.width, preview.height);
@@ -357,8 +291,9 @@ async function exportShareStory() {
   const { kind, item } = pendingShare;
   const title = `Coffee Lab - ${item.name || item.recipe?.name || 'Compartilhamento'}`;
   const text = buildShareText(kind, item);
-  const blob = await createShareStoryImage(kind, item, getShareStoryOptions());
-  const file = new File([blob], `${kind}-${item.id || 'coffee-lab'}-story.png`, { type: 'image/png' });
+  const options = getShareStoryOptions();
+  const blob = await createShareStoryImage(kind, item, options);
+  const file = new File([blob], `${kind}-${item.id || 'coffee-lab'}-${options.format}.png`, { type: 'image/png' });
 
   try {
     if (navigator.canShare?.({ files: [file] })) {
@@ -366,11 +301,7 @@ async function exportShareStory() {
       closeShareStoryEditor();
       return;
     }
-    if (navigator.share) {
-      await navigator.share({ title, text });
-      closeShareStoryEditor();
-      return;
-    }
+
   } catch (error) {
     if (error.name === 'AbortError') return;
   }
@@ -378,7 +309,7 @@ async function exportShareStory() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${kind}-${item.id || 'coffee-lab'}-story.png`;
+  link.download = `${kind}-${item.id || 'coffee-lab'}-${options.format}.png`;
   link.click();
   URL.revokeObjectURL(url);
   closeShareStoryEditor();
@@ -407,7 +338,7 @@ function initShareStoryEditor() {
       showToast('Nao foi possivel exportar o card.', 'error');
     });
   });
-  [titleInput, themeSelect, fontSelect].forEach((control) => {
+  [titleInput, themeSelect, fontSelect, document.getElementById('share-format')].forEach((control) => {
     control?.addEventListener('input', scheduleShareStoryPreview);
     control?.addEventListener('change', scheduleShareStoryPreview);
   });

@@ -218,7 +218,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.34" in sw
+    assert "coffee-lab-v18.35" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -497,7 +497,7 @@ def test_brasilia_calendar_boundaries():
     assert brew_day(datetime(2027, 1, 1, 3)) == date(2027, 1, 1)
 
 
-def test_dashboard_and_history_pages():
+def test_dashboard_and_history_pages(monkeypatch):
     from sqlalchemy import event
 
     with TestClient(app) as client:
@@ -528,6 +528,20 @@ def test_dashboard_and_history_pages():
         assert len(first) == 2 and len(last) == 1
         assert first + last == client.get("/api/extractions", headers=headers).json()
         assert client.get("/api/extractions?limit=101", headers=headers).status_code == 422
+        from datetime import datetime
+        from backend.database import SessionLocal
+        from backend.models import Extraction
+
+        assert all(s["is_opened"] for s in client.get("/api/stock", headers=headers).json())
+        with SessionLocal.begin() as db:
+            for row, hour in zip(first + last, (1, 2, 3)):
+                db.get(Extraction, row["id"]).extraction_date = datetime(2027, 1, 1, hour)
+        monkeypatch.setattr("backend.routers.dashboard.utc_now", lambda: datetime(2027, 1, 1, 4))
+        summary = client.get("/api/dashboard", headers=headers).json()
+        assert summary["today"] == 1
+        assert [day["count"] for day in summary["week"][-2:]] == [2, 1]
+        evening = client.get("/api/history?start=2026-12-31&end=2026-12-31", headers=headers)
+        assert len(evening.json()["items"]) == 2
 
 
 def test_repeat_uses_original_dose_and_isolation():

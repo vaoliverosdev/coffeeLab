@@ -1264,3 +1264,38 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 .moka-test small {display:block;margin-bottom:3px;color:var(--text-secondary);font-size:.8rem;font-weight:500}
 .moka-test span:last-child {margin-left:auto;color:var(--action);font-size:1.3rem}
 @media(max-height:650px){#view-ai .moka-welcome .moka-wave{width:64px}}
+
+/* Keep the main action in thumb reach and leave full tap targets for secondary actions. */
+#guided-mode-modal .guided-controls {
+  gap: 10px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+#guided-mode-modal .guided-controls .btn.btn-primary {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 72px !important;
+  font-size: 1.23rem !important;
+  font-weight: 800;
+  border-radius: 22px;
+}
+#guided-mode-modal .guided-controls .btn.btn-secondary,
+#guided-mode-modal .guided-controls #btn-guided-reset {
+  grid-column: auto;
+  min-height: 48px !important;
+  font-size: .94rem !important;
+}
+#guided-mode-modal .guided-controls button:disabled { opacity: .48 }
+#share-editor-modal .share-preview-wrap {display:grid;place-items:center;align-content:center}
+#share-editor-modal #share-preview-canvas {
+  display:block;
+  width:auto;
+  max-width:100%;
+  height:auto;
+  max-height: min(54dvh, 580px);
+  aspect-ratio:auto;
+  border-radius:18px;
+  box-shadow:0 14px 35px #10061845;
+}
+@media(max-width:640px) {
+  #share-editor-modal #share-preview-canvas { max-height:40dvh }
+}
