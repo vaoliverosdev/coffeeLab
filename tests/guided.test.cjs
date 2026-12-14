@@ -12,7 +12,7 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
         navigator: {vibrate(){}}, Event, window: {dispatchEvent(){},addEventListener(name, fn) { this[name] = fn; }}, Date: {now: () => now},
         document: {
             addEventListener() {},
-            getElementById: id => controls[id] ??= {focus(){}, showModal(){this.open=true}, classList: {add() {this.hidden = true}, remove() {this.hidden = false}}, addEventListener(name, fn) {this[name] = fn}}
+            getElementById: id => controls[id] ??= {focus(){}, showModal(){this.open=true}, classList: {toggle(name, on) {this[name] = on}, add() {this.hidden = true}, remove() {this.hidden = false}}, addEventListener(name, fn) {this[name] = fn}}
         },
         setInterval() {}, clearInterval() {},
         crypto: {randomUUID: () => 'test-id'},
@@ -48,13 +48,20 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
         dialog.close();
         await new Promise(resolve=>setImmediate(resolve));
     };
+    assert.equal(controls['btn-guided-playpause'].classList['btn-primary'], true);
+    assert.equal(controls['btn-guided-next'].disabled, true);
     click('playpause');
+    assert.equal(controls['btn-guided-next'].classList['btn-primary'], true);
+    assert.equal(controls['btn-guided-next'].disabled, false);
+    assert.equal(controls['btn-guided-playpause'].classList['btn-primary'], false);
     now = 60100;
     click('next');
     await decide('cancel');
     assert.equal(controls['btn-guided-playpause'].innerText, 'Pausar');
     assert.equal(controls['guided-timer'].innerText, '01:00');
     click('playpause');
+    assert.equal(controls['btn-guided-playpause'].innerText, 'Retomar');
+    assert.equal(controls['btn-guided-playpause'].classList['btn-primary'], true);
     now += 10000;
     click('playpause');
     now += 5000;

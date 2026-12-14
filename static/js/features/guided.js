@@ -242,7 +242,7 @@ function toggleGuidedTimer() {
 function syncBrewControls() {
   const play = el('btn-guided-playpause');
   const next = el('btn-guided-next');
-  play.textContent = isTimerRunning ? 'Pausar' : accumulatedMs ? 'Retomar' : 'Iniciar';
+  play.innerText = isTimerRunning ? 'Pausar' : accumulatedMs ? 'Retomar' : 'Iniciar';
   for (const button of [play, next]) {
     const primary = button === (isTimerRunning ? next : play);
     button.classList.toggle('btn-primary', primary);
