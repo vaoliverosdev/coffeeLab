@@ -14,6 +14,7 @@ from sqlalchemy import (
     LargeBinary,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -102,6 +103,23 @@ class Stock(Base):
     movements: Mapped[List["StockMovement"]] = relationship(
         "StockMovement", back_populates="stock", cascade="all, delete-orphan"
     )
+
+
+class StockAudit(Base):
+    __tablename__ = "stock_audits"
+    __table_args__ = (UniqueConstraint("user_id", "purchase_key", name="uq_purchase_key"),)
+
+    movement_id: Mapped[int] = mapped_column(
+        ForeignKey("stock_movements.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    purchase_key: Mapped[Optional[str]] = mapped_column(String(36))
+    extraction_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("extractions.id", ondelete="SET NULL")
+    )
+    before_g: Mapped[float] = mapped_column(Float)
+    after_g: Mapped[float] = mapped_column(Float)
+    opened: Mapped[bool] = mapped_column(Boolean)
 
 
 class StockMovement(Base):

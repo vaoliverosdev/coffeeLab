@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from backend.database import get_db
+from backend.inventory import record_movement
 from backend.models import (
     BrewComparison,
     Coffee,
@@ -15,7 +16,6 @@ from backend.models import (
     Recipe,
     SensoryLog,
     Stock,
-    StockMovement,
 )
 from backend.schemas import (
     ExtractionCreate,
@@ -202,19 +202,18 @@ async def record_extraction(
                 raise HTTPException(
                     409, "Estoque insuficiente ou indisponível. Confira o saldo e tente novamente."
                 )
-            db.add(
-                StockMovement(
-                    stock_id=stock.one().id,
-                    quantity_changed=-dose,
-                    action_type="consumo",
-                    notes=f"Preparo da receita: {rec.name}",
-                )
-            )
+            balance = stock.populate_existing().one()
+            record_movement(db, user_id, balance, -dose, "consumo",
+                            f"Preparo #{extraction.id}: {rec.name}", extraction=extraction.id)
         elif coffee_id is not None:
-            # A manual brew records use even when its dose is unknown.
-            db.query(Stock).filter_by(coffee_id=coffee_id, is_opened=False).update(
+            # Manual brews can open a package without recording a dose.
+            stock = db.query(Stock).filter_by(coffee_id=coffee_id)
+            changed = stock.filter_by(is_opened=False).update(
                 {Stock.is_opened: True}, synchronize_session=False
             )
+            if changed:
+                record_movement(db, user_id, stock.populate_existing().one(), 0, "abertura",
+                                f"Preparo manual #{extraction.id}", extraction=extraction.id)
         db.commit()
     except IntegrityError:
         db.rollback()

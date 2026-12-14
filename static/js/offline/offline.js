@@ -105,7 +105,12 @@ async function processOfflineQueue() {
           continue;
         }
 
-        const endpoint = action.endpoint || action.url;
+        let endpoint = action.endpoint || action.url;
+        // Queued purchases from older clients already have a stable queue UUID.
+        if (action.method === 'POST' && /^\/api\/stock\/\d+\/refill\?/.test(endpoint) &&
+            !new URLSearchParams(endpoint.split('?')[1]).has('operation_id') && action.id) {
+          endpoint += '&operation_id=' + encodeURIComponent(action.id);
+        }
         const headers = action.headers || {};
 
         if (state.token && !headers.Authorization) {

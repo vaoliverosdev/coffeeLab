@@ -1,5 +1,6 @@
 import os
 import tempfile
+from uuid import uuid4
 from pathlib import Path
 
 os.environ["APP_ENV"] = "development"
@@ -275,6 +276,16 @@ def test_extraction_stock_transaction():
         stale = client.put(path, json={"expected_updated_at": version, "current_quantity": 99})
         assert stale.status_code == 409
         history = client.get(path + "/movements").json()
+        assert history[0]["extraction_id"] == first.json()["id"]
+        assert (history[0]["before_g"], history[0]["after_g"]) == (15, 0)
+        purchase = path + "/refill"
+        params = dict(quantity_added=250, operation_id=str(uuid4()), notes="Lote A")
+        assert client.post(purchase, params=params).json()["current_quantity"] == 250
+        assert client.post(purchase, params=params).json()["current_quantity"] == 250
+        assert client.post(purchase, params={**params,"quantity_added":300}).status_code == 409
+        assert client.post(purchase, params={**params,"operation_id":str(uuid4())}).json()["current_quantity"] == 500
+        purchases = [m for m in client.get(path + "/movements").json() if m["action_type"] == "compra"]
+        assert [(m["before_g"], m["after_g"]) for m in purchases] == [(250,500),(0,250)]
         assert [m["quantity_changed"] for m in history if m["action_type"] == "consumo"] == [-15]
         assert client.post(url, json={"total_time": 30}).json()["stock_deducted"] == 0
 
@@ -682,7 +693,7 @@ def test_stock_forecast():
         assert not alerts(auth)
         adjust(120)
         assert alerts(auth)[0]["id"] != warning["id"]
-        client.post(f"{url}/{stock}/refill?quantity_added=250", headers=auth)
+        client.post(f"{url}/{stock}/refill?quantity_added=250&operation_id={uuid4()}", headers=auth)
         assert not alerts(auth)
 
 
@@ -709,7 +720,7 @@ def test_sensory_recommendations(monkeypatch):
         data = dict(coffee_payload(), sensory_notes="Mel, cacau", roast_level="Clara")
         coffee = client.post("/api/coffees", headers=auth, json=data).json()["id"]
         stock = client.get("/api/stock", headers=auth).json()[0]["id"]
-        client.post(f"/api/stock/{stock}/refill?quantity_added=250", headers=auth)
+        client.post(f"/api/stock/{stock}/refill?quantity_added=250&operation_id={uuid4()}", headers=auth)
         for i in range(2):
             body = dict(coffee_id=coffee, perceived_notes="mel; MEL, Cacau",
                         comments="privado", unperceived_notes="abacaxi", aroma_score=7+i)

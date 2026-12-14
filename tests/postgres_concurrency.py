@@ -99,6 +99,19 @@ def test_parallel_preparations():
             assert db.query(Extraction).count() == 4
             assert db.query(StockMovement).count() == 4
             assert sum(m.quantity_changed for m in db.query(StockMovement)) == -72
+
+        def purchase(db, key):
+            return asyncio.run(stock_routes.register_coffee_purchase(
+                stock_id=1, operation_id=key, quantity_added=100, notes="Lote",
+                authorization=token, db=db)).current_quantity
+
+        shared = uuid4()
+        assert race(lambda db: purchase(db, shared)) == [100] * 4
+        assert all(value >= 200 for value in race(lambda db: purchase(db, uuid4())))
+        with sessions() as db:
+            assert db.get(Stock, 1).current_quantity == 500
+            assert db.query(StockMovement).filter_by(action_type="compra").count() == 5
+            assert sum(m.quantity_changed for m in db.query(StockMovement)) == 428
     finally:
         with engine.begin() as conn:
             conn.execute(DropSchema(schema, cascade=True))

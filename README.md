@@ -425,7 +425,7 @@ A revisão 007 cria as tabelas de conversas quando ausentes. Em bancos anteriore
 
 ## Desempenho
 
-- O painel usa GET /api/dashboard com contagem do dia em UTC e dados da conta autenticada.
+- O painel usa GET /api/dashboard com contagem do dia em America/Sao_Paulo e dados da conta autenticada.
 - GET /api/extractions aceita limit de 1 a 100 e offset a partir de zero. Sem limite, devolve o historico completo para clientes antigos e estatisticas. A linha do tempo pede 21 registros para exibir 20 e detectar a proxima pagina.
 - A migracao 008 cria o indice por usuario, data e ID. A inicializacao tambem garante sua existencia em instalacoes sem migracoes automaticas.
 - Server-Timing informa os milissegundos ate a resposta da API ficar pronta para envio. Erros HTTP e chamadas a partir de 500 ms geram avisos com metodo, modelo da rota, status e tempo.
@@ -443,13 +443,13 @@ Use **Avaliar** no histórico para vincular uma degustação à extração. As e
 
 Em **Extrações**, marque preparos como favoritos ou salve a receita de destaque no livro de receitas. Os destaques não alteram seus favoritos. O melhor preparo é o de maior média sensorial, com preferência pelo mais recente em caso de empate. A melhor receita usa a média das últimas degustações vinculadas a cada preparo avaliado. Em caso de empate, a receita com mais preparos avaliados tem prioridade.
 
-Busque por café, receita, método, observações ou notas percebidas. Combine datas inclusivas em UTC, método, nota mínima e ordenação. A busca e os favoritos precisam de conexão. A linha do tempo sem filtros e as comparações já consultadas usam o cache offline por conta.
+Busque por café, receita, método, observações ou notas percebidas. Combine datas inclusivas em America/Sao_Paulo, método, nota mínima e ordenação. A busca e os favoritos precisam de conexão. A linha do tempo sem filtros e as comparações já consultadas usam o cache offline por conta.
 
 Marque dois preparos em **Comparar** e escolha **Salvar comparação**. Os pares ficam na conta e mostram as avaliações mais recentes, o tempo medido e a dose registrada quando disponível. Nome e método acompanham a receita atual. Remover uma comparação mantém os preparos. A migração 009 cria as tabelas de favoritos e comparações. Repetições anteriores à migração podem ser vinculadas manualmente.
 
 ## Estoque inteligente
 
-O app soma as baixas de consumo confirmadas de cada café nos últimos 30 dias (datas UTC, incluindo hoje). Divide pelo número de dias desde o primeiro consumo, limitado a 30, incluindo dias sem preparo. Compras e ajustes alteram o saldo, sem entrar na média. Após três dias distintos com consumo na janela, o app projeta a demanda semanal e arredonda para cima os dias de duração e de chegada ao mínimo. A demanda pode superar o saldo disponível.
+O app soma as baixas de consumo confirmadas de cada café nos últimos 30 dias (datas de São Paulo, incluindo hoje). Divide pelo número de dias desde o primeiro consumo, limitado a 30, incluindo dias sem preparo. Compras e ajustes alteram o saldo, sem entrar na média. Após três dias distintos com consumo na janela, o app projeta a demanda semanal e arredonda para cima os dias de duração e de chegada ao mínimo. A demanda pode superar o saldo disponível.
 
 Em Estoque → Ajustar, defina o mínimo em gramas. Com até sete dias para atingir esse valor, aparece o aviso de reposição. Ao atingir o limite, o alerta de estoque baixo ou crítico tem prioridade mesmo sem histórico. Zero desativa os alertas daquele café. O sino respeita as preferências de estoque. Notificações do sistema dependem de permissão e do app em execução. Offline, a previsão corresponde à última consulta salva.
 
@@ -465,9 +465,9 @@ Consultar o Barista IA prepara uma pergunta editável com a opção de resumo ma
 
 Use a migração Alembic 010. Perfis começam privados. Nome de usuário exclusivo, bio pública, métodos e capa são os únicos dados de identidade exibidos pelo link público. O avatar e as notas da conta continuam privados. A capa é reprocessada e os metadados são descartados. O editor local cria avatares sem enviar o desenho a um serviço de IA.
 
-O progresso usa todos os registros atuais, com 10 XP por preparo e 5 por degustação. Níveis em 0, 50, 150, 350, 750 e 1500 XP. A sequência inclui ontem quando ainda não houve preparo hoje. As metas são três dias de preparo na semana e cinco degustações no mês, em UTC. A retrospectiva exporta um PNG de 1080 × 1920 do mês ou ano corrente.
+O progresso usa todos os registros atuais, com 10 XP por preparo e 5 por degustação. Níveis em 0, 50, 150, 350, 750 e 1500 XP. A sequência inclui ontem quando ainda não houve preparo hoje. As metas são três dias de preparo na semana e cinco degustações no mês, no horário de São Paulo. A retrospectiva exporta um PNG de 1080 × 1920 do mês ou ano corrente.
 
-O formulário de receita não vincula grão. A API preserva a compatibilidade com clientes anteriores. Em Preparar, escolha um café com saldo e ajuste a dose. A água segue a proporção da receita. As instruções escritas não são redimensionadas. A dose confirmada é registrada para a repetição, as estatísticas e a baixa idempotente. A água da repetição usa a proporção atual.
+O formulário de receita não vincula grão. A API preserva a compatibilidade com clientes anteriores. Em Preparar, escolha um café com saldo e ajuste a dose. A água segue a proporção da receita. O preparo ajusta as quantidades de água reconhecidas nas instruções. Revise passos ambíguos. A dose confirmada é registrada para a repetição, as estatísticas e a baixa idempotente. A água da repetição usa a proporção atual.
 
 Link e QR criam uma cópia acessível a qualquer pessoa com o link. Revogue o link antes de gerar uma nova versão. Revogar não apaga cópias já importadas. A importação requer uma conta. O editor Story continua disponível para imagens.
 
@@ -490,3 +490,11 @@ Em Comunidade → Publicar, escolha uma ficha de receita ou um café com avalia�
 A central mantém até 50 interações recentes visíveis de perfis públicos, além de desafios e avisos do app. Leituras e filtros de notificação ficam no navegador por conta. Push de seguidores, curtidas e comentários é opcional por dispositivo e usa avisos genéricos com intervalo de dois minutos. Os demais alertas atualizam com o app aberto.
 
 Em produção, configure HTTPS, PUBLIC_BASE_URL e SECRET_KEY estável. A chave VAPID deriva de SECRET_KEY com separação de domínio. Se trocar o segredo, reative o push nos dispositivos. Trate endpoints de assinatura como dados confidenciais. A migração 012 adiciona as tabelas community_alerts e push_devices.
+
+## Estoque e preparo mobile (18.37)
+
+Aplique a migração Alembic 013 antes de publicar a API. Os novos registros de saldo e estado do pacote ficam em stock_audits, vinculados à movimentação e, quando aplicável, à extração. Registros anteriores continuam disponíveis sem saldos reconstruídos. O histórico pertence ao pacote e é removido junto com ele.
+
+O POST /api/stock/{stock_id}/refill exige operation_id (UUID) na query. Mantenha o mesmo UUID em cada tentativa da mesma compra. Uma nova compra requer outro UUID mesmo se o peso for igual. Uma repetição retorna o saldo atual sem fazer nova entrada. Alterar o pacote, peso ou observação da mesma operação gera conflito. Clientes anteriores precisam atualizar a PWA. A fila antiga usa o UUID da ação para reenvios.
+
+Para preparar, deslize entre os cafés com saldo e toque no pacote desejado. A seleção é explícita mesmo com apenas uma opção. O volume indicado é uma meta editável. Não representa uma leitura de balança.

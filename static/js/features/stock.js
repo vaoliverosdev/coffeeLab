@@ -126,7 +126,9 @@ function renderStockTable() {
 
 window.stockActions = {
   openRefill: (id) => {
-    document.getElementById('stock-refill-form').reset();
+    const refill = document.getElementById('stock-refill-form');
+    refill.reset();
+    refill.dataset.operation = crypto.randomUUID();
     document.getElementById('refill-stock-id').value = id;
     document.getElementById('stock-refill-modal').classList.remove('hidden');
   },
@@ -173,6 +175,10 @@ window.stockActions = {
                         <div class="history-log-meta">
                         <b>${escapeHTML(String(h.action_type || 'movimento').toUpperCase())}</b>
                         <span>${escapeHTML(h.notes || '')}</span>
+                        ${h.before_g != null && h.after_g != null ? '<small>Saldo: ' +
+                          Number(h.before_g).toLocaleString('pt-BR') + ' g → ' +
+                          Number(h.after_g).toLocaleString('pt-BR') + ' g · ' +
+                          (h.opened ? 'Aberto' : 'Lacrado') + '</small>' : ''}
                         <span class="history-log-date">${brewInstant(h.created_at).toLocaleString(
                           'pt-BR', { timeZone: brewZone },
                         )}</span>
@@ -195,9 +201,10 @@ document.getElementById('stock-refill-form')?.addEventListener('submit', withSub
   const id = document.getElementById('refill-stock-id').value;
   const qty = document.getElementById('refill-qty-input').value;
   const notes = document.getElementById('refill-notes-input').value;
+  const operation = document.getElementById('stock-refill-form').dataset.operation;
   try {
     const result = await apiFetch(
-      `/api/stock/${id}/refill?quantity_added=${qty}&notes=${encodeURIComponent(notes)}`,
+      `/api/stock/${id}/refill?operation_id=${operation}&quantity_added=${qty}&notes=${encodeURIComponent(notes)}`,
       { method: 'POST' },
     );
     if (!isQueuedResponse(result)) showToast('Estoque reabastecido!');
