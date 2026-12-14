@@ -19,6 +19,10 @@ test('Mobile review of 18.36',async()=>{
  return route.abort();
  });
  const shots=[];
+ try {
+ const r=await fetch('https://coffee-lab.onrender.com/sw.js',{signal:AbortSignal.timeout(12000)});
+ console.log('MOBILE published',r.status,(await r.text()).match(/coffee-lab-v[\d.]+/)?.[0]);
+ } catch {console.log('MOBILE published unavailable')}
  for(const [width,height] of [[375,812],[320,568],[390,844],[430,932]]){
  await p.setViewportSize({width,height});
  await p.goto('http://localhost/?w='+width+'#/dashboard');
@@ -39,7 +43,7 @@ test('Mobile review of 18.36',async()=>{
  await p.waitForTimeout(350);
  const boxes=await p.evaluate(s=>s.map(sel=>{const el=document.querySelector(sel);if(!el)return [sel,'missing'];const r=el.getBoundingClientRect();return [sel,...[r.x,r.y,r.width,r.height,el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight].map(Math.round)]}),selectors);
  console.log('MOBILE',width,tag,JSON.stringify(boxes));
- if(width===375)shots.push([tag,await p.screenshot({type:'jpeg',quality:48})]);
+ if((width===390 || width===320) && tag!=="home")shots.push([tag+width,await p.screenshot({type:'jpeg',quality:48})]);
  }
  await p.locator('#dashboard-fav-coffee').scrollIntoViewIfNeeded();
  await audit('home',['#dashboard-fav-coffee','.main']);
@@ -47,6 +51,9 @@ test('Mobile review of 18.36',async()=>{
  await audit('bell',['#notifications-panel','#notifications-list','.notifications-header']);
  await p.locator('#notifications-toggle').click();
  await p.evaluate(()=>window.shareCoffeeLabItem('recipe',1));
+ await p.selectOption('#share-format','feed');
+ const picture=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=480;c.height=320;const ctx=c.getContext('2d');ctx.fillStyle='#c47945';ctx.fillRect(0,0,480,320);for(const [r,color] of [[126,'#f9e7cd'],[103,'#703621'],[87,'#3a1709']]){ctx.beginPath();ctx.arc(240,160,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}return c.toDataURL().split(',')[1]});
+ await p.locator('#share-photo-input').setInputFiles({name:'mock.png',mimeType:'image/png',buffer:Buffer.from(picture,'base64')});
  await audit('share',['.share-editor-card','#share-preview-canvas','#share-camera','#share-colors','#share-fonts','#share-editor-export']);
  await p.locator('#share-fonts button').last().click();
  await p.locator('#share-colors button').last().click();
@@ -54,6 +61,7 @@ test('Mobile review of 18.36',async()=>{
  await p.locator('#share-editor-close').click();
  await p.evaluate(()=>{localStorage.clear();window.recipeActions.startExtraction(1)});
  await p.locator('#btn-guided-playpause').click();
+ await p.locator('#btn-guided-next').click();
  await p.locator('#btn-guided-next').click();
  await audit('brew',['.guided-controls','#guided-water','#water-hint','#btn-guided-next','#btn-guided-reset','#btn-guided-playpause']);
  console.log('MOBILE water',await p.locator('#guided-water').inputValue());
