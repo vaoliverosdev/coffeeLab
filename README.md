@@ -304,7 +304,7 @@ Antes de publicar:
   - `SMTP_FROM_EMAIL`
   - `SMTP_FROM_NAME`
 - Configure `GOOGLE_CLIENT_ID` para ativar login com Google.
-- Configure migracoes Alembic reais para o schema atual.
+- Confira a revisão do Alembic e o último teste de recuperação antes da publicação.
 - Uploads de imagem ja possuem limite de tamanho, formato e resolucao.
 - O backend envia headers basicos de seguranca e evita expor detalhes internos em erros da IA.
 - Teste PWA em Chrome desktop, Android e iOS/Safari.
@@ -348,7 +348,7 @@ Victor Oliveros
 ## Fotos e avatares (18.11)
 
 Os novos uploads são privados e ficam na tabela `stored_images` do mesmo banco da aplicação.
-Em produção, use PostgreSQL persistente com backups. A aplicação cria a tabela ao iniciar
+Em produção, use PostgreSQL persistente com backups. A aplicação executa o Alembic ao iniciar
 e a migração Alembic 004 atende instalações versionadas. O downgrade remove as imagens.
 Monitore a cota do banco, incluindo índices e backups.
 
@@ -427,7 +427,7 @@ A revisão 007 cria as tabelas de conversas quando ausentes. Em bancos anteriore
 
 - O painel usa GET /api/dashboard com contagem do dia em America/Sao_Paulo e dados da conta autenticada.
 - GET /api/extractions aceita limit de 1 a 100 e offset a partir de zero. Sem limite, devolve o historico completo para clientes antigos e estatisticas. A linha do tempo pede 21 registros para exibir 20 e detectar a proxima pagina.
-- A migracao 008 cria o indice por usuario, data e ID. A inicializacao tambem garante sua existencia em instalacoes sem migracoes automaticas.
+- A migracao 008 cria o indice por usuario, data e ID. O servidor aplica a revisão pelo Alembic.
 - Server-Timing informa os milissegundos ate a resposta da API ficar pronta para envio. Erros HTTP e chamadas a partir de 500 ms geram avisos com metodo, modelo da rota, status e tempo.
 - O cache de fotos privadas em memoria guarda ate 24 imagens ou 8 MiB por sessao. Sair da conta limpa esse cache.
 
@@ -539,3 +539,33 @@ O job Playwright em `.github/workflows/ci.yml` inicia a API em loopback com SQLi
 ## Arquitetura (18.42)
 
 Consulte as [decisões do backend e frontend](docs/architecture.md) e o [OpenAPI v1](https://coffee-lab.onrender.com/api/v1/openapi.json).
+
+
+## Banco de dados (18.44)
+
+O servidor aplica `alembic upgrade head` antes de aceitar tráfego. No PostgreSQL um bloqueio transacional serializa as inicializações. A migração 016 só acrescenta índices. Para uma instalação antiga sem versão, inicie a aplicação antes de usar a CLI. Ela verifica a presença das tabelas e colunas da versão 18.43 antes de registrar a revisão 015. Bancos incompletos exigem revisão manual. Não use stamp para ignorar divergências.
+
+O histórico aceita `cursor` retornado em `next_cursor`, mantendo filtros e ordenação. Recomece da primeira página ao alterar filtros ou notas. O parâmetro offset continua disponível para clientes anteriores e comparações. A rota autenticada `/api/v1/stats` aceita period, method e profile. Os dias seguem America/Sao_Paulo. O serviço lê os campos necessários em lotes de 256 e agrega no servidor.
+
+### Cópia diária opcional
+
+O workflow backup.yml fica desativado até configurar o destino. Para PostgreSQL com acesso direto via TLS, use uma conta com leitura de todas as tabelas e sequências necessárias. Crie um bucket S3 privado com versionamento, política de retenção e uma credencial de escrita limitada ao prefixo coffee-lab/. Guarde a chave privada de age fora do GitHub, em local recuperável e com acesso restrito.
+
+1. Gere o par com `age-keygen -o coffee.key` em máquina segura e obtenha o destinatário público com `age-keygen -y coffee.key`.
+2. Restrinja o ambiente GitHub database-backup à main. Cadastre PGHOST, PGDATABASE, PGUSER, PGPASSWORD, AWS_ACCESS_KEY_ID e AWS_SECRET_ACCESS_KEY como secrets do ambiente. Use o host direto do Neon. Cadastre AGE_RECIPIENT (público), BACKUP_BUCKET e AWS_DEFAULT_REGION como variáveis do ambiente.
+3. Defina a variável **do repositório** BACKUPS_ENABLED como true. Execute manualmente e valide a primeira recuperação isolada. O agendamento diário é às 06h17 UTC. Monitore as falhas do workflow e a idade da última cópia no destino. Remova a variável para suspender novas cópias.
+
+### Recuperação
+
+O CI gera uma chave efêmera, cifra o dump de teste, restaura em outro PostgreSQL lógico no mesmo serviço descartável e verifica dados, revisão e metadados. Repita periodicamente com uma cópia real em ambiente isolado, sem envio de e-mails ou notificações. Use cliente e servidor PostgreSQL compatíveis com a versão de pg_dump. O arquivo inclui os dados do banco e as imagens nele armazenadas. Credenciais externas, papéis e permissões do cluster exigem gestão separada.
+
+```bash
+# Configure PGHOST, PGUSER e autenticação do destino isolado antes de continuar.
+set -eo pipefail
+createdb coffee_recovery
+age -d -i /secure/coffee.key backup.dump.age | pg_restore --exit-on-error --single-transaction --no-owner --no-acl -d coffee_recovery
+psql -d coffee_recovery -c 'SELECT version_num FROM alembic_version'
+psql -d coffee_recovery -c 'SELECT count(*) FROM users'
+```
+
+Confira as contagens e amostras de saldo, histórico, fotos e preparos em andamento. Registre o tempo de restauração e a data da cópia. Valide a aplicação isolada antes de decidir qualquer troca de banco.

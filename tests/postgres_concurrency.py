@@ -155,6 +155,10 @@ def test_parallel_preparations():
         with sessions() as db:
             assert db.get(Stock, 1).current_quantity == 450
             assert db.query(Extraction).filter_by(recipe_id=2).count() == 1
+            from backend.services.statistics import statistics
+            report = statistics(db, 1, "7", "Cold Brew", "all")
+            assert report["totalExtractions"] == 1 and report["cold"]["volume"] == 520
+            assert report["water"] == 500 and report["totalConsumption"] == 50
     finally:
         with engine.begin() as conn:
             conn.execute(DropSchema(schema, cascade=True))

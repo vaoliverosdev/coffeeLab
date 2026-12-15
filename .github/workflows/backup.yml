@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y age postgresql-client-18
+          sudo apt-get install -y age
       - name: Encrypt and upload
         env:
           PGHOST: ${{ secrets.PGHOST }}
@@ -32,6 +32,6 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         run: |
-          export PATH="/usr/lib/postgresql/18/bin:$PATH"
+          export PG_IMAGE=postgres:18
           export PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt
           bash ops/backup.sh

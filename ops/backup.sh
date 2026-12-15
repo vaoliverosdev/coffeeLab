@@ -6,7 +6,8 @@ umask 077
 export PGSSLMODE="${PGSSLMODE:-verify-full}"
 dir=$(mktemp -d)
 trap 'rm -f "$dir/backup.age"; rmdir "$dir"' EXIT
-pg_dump -w -Fc --no-owner --no-acl | age -r "$AGE_RECIPIENT" -o "$dir/backup.age"
+source "$(dirname "$0")/pg-client.sh"
+pg_client pg_dump -w -Fc --no-owner --no-acl | age -r "$AGE_RECIPIENT" -o "$dir/backup.age"
 test -s "$dir/backup.age"
 if [[ ${1:-} == --local ]]; then
     : "${2:?encrypted output path}"

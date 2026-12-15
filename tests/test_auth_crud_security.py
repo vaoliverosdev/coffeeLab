@@ -224,7 +224,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.43" in sw
+    assert "coffee-lab-v18.44" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -761,7 +761,7 @@ def test_repeat_uses_original_dose_and_isolation():
         assert [item["id"] for item in day.json()["items"]] == [offline["id"]]
 
 
-def test_history_filters_highlights_and_saved_pairs():
+def test_history_filters_highlights_and_saved_pairs(monkeypatch):
     with engine.begin() as conn:
         conn.execute(AuthWindow.__table__.delete())
     with TestClient(app) as client:
@@ -784,6 +784,14 @@ def test_history_filters_highlights_and_saved_pairs():
         assert highlights["best"]["id"] == ids[0]
         assert highlights["recipe"]["score"] == 7 and highlights["recipe"]["count"] == 2
         assert [i["id"] for i in get("?order=best")["items"]] == ids
+        with monkeypatch.context() as m:
+            m.setattr("backend.routers.history.PAGE", 1)
+            params = {"order": "best"}
+            for ident in ids:
+                part = client.get(root, headers=auth, params=params).json()
+                assert [item["id"] for item in part["items"]] == [ident]
+                params["cursor"] = part["next_cursor"]
+            assert params["cursor"] is None
         assert len(get("?method=V60&q=cacau&minimum=8")["items"]) == 1
         assert len(get("?q=bourbon&start=2000-01-01")["items"]) == 3
         assert get("?end=2000-01-01")["items"] == []
