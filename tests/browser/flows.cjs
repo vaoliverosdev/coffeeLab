@@ -1,0 +1,91 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright-core');
+
+const base = 'http://127.0.0.1:8100';
+const password = 'StrongPass42';
+
+async function account(page, name) {
+  const email = name + '@example.com';
+  const request = page.request;
+  const fresh = await request.post(base + '/api/auth/register', {data:{name, email, password}});
+  assert.equal(fresh.status(), 200);
+  const token = new URL((await fresh.json()).dev_verification_url).searchParams.get('token');
+  assert.ok((await request.post(base + '/api/auth/verify-email', {data:{token}})).ok());
+  await page.goto(base + '/#/dashboard');
+  await page.fill('#login-email', email);
+  await page.fill('#login-password', password);
+  await page.click('#login-form button[type=submit]');
+  await page.waitForSelector('#app');
+  const auth = await page.evaluate(() => localStorage.getItem('coffee_lab_token'));
+  return async (path, method='GET', data) => {
+    const result = await request.fetch(base + '/api/' + path, {
+      method, data, headers:{Authorization:'Bearer ' + auth}
+    });
+    assert.ok(result.ok(), method + ' ' + path + ' ' + result.status());
+    return result.json();
+  };
+}
+
+test('Cold Brew overnight, offline finish, two tabs and account isolation', async t => {
+  const browser = await chromium.launch({channel:'chrome'});
+  t.after(() => browser.close());
+  const errors = [];
+  async function mobile(width) {
+    const context = await browser.newContext({isMobile:true,hasTouch:true,
+      viewport:{width,height:760},timezoneId:'America/Sao_Paulo'});
+    await context.route('**/*', route => route.request().url().startsWith(base + '/') ?
+      route.continue() : route.abort());
+    const page = await context.newPage();
+    page.on('pageerror', err => errors.push(err.message));
+    page.setDefaultTimeout(9000);
+    return page;
+  }
+  const page = await mobile(320), other = await mobile(390);
+  const [api, reader] = await Promise.all([account(page,'barista'),account(other,'reader')]);
+  await api('coffees','POST',{name:'Arara',origin:'BR',roastery:'Lab'});
+  const [stock] = await api('stock');
+  await api('stock/'+stock.id,'PUT',{current_quantity:200});
+  await page.goto(base + '/#/recipes');
+  await page.click('#cold-template');
+  assert.equal(await page.inputValue('#recipe-method-input'),'Cold Brew');
+  assert.equal(await page.locator('.step-seconds').first().inputValue(),'12');
+  await page.click('#recipe-form button[type=submit]');
+  await page.selectOption('#filter-recipe-method','Cold Brew');
+  await page.click('#recipe-grid .btn-prepare');
+  await page.click('.bean-choice');
+  await page.click('#brew-confirm');
+  await page.clock.setFixedTime(new Date(Date.now() - 12 * 3600000));
+  await page.click('#btn-guided-playpause');
+  await page.click('#btn-close-guided');
+  await page.close();
+
+  const resume = await page.context().newPage();
+  resume.setDefaultTimeout(9000);
+  resume.on('pageerror', err => errors.push(err.message));
+  await resume.goto(base + '/#/dashboard');
+  await resume.click('#resume-brew');
+  assert.match(await resume.innerText('#guided-timer'),/^12:00:/);
+  assert.equal(await resume.inputValue('#guided-water'),'500');
+  assert.ok(await resume.locator('#guided-timer').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  const tab = await resume.context().newPage();
+  await tab.goto(base+'/#/dashboard');
+  await resume.context().setOffline(true);
+  await resume.click('#btn-guided-next');
+  await resume.click('#btn-guided-next');
+  await resume.fill('#actual-water','498');
+  await resume.click('#guided-review button[value=save]');
+  await resume.waitForSelector('#review-adjustment');
+  await resume.context().setOffline(false);
+  await resume.waitForSelector('#review-adjustment',{state:'hidden'});
+  const rows = await api('extractions');
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].actual_water,498);
+  assert.ok(rows[0].total_time>=43200 && rows[0].total_time<43320);
+  const [after] = await api('stock');
+  assert.equal(after.current_quantity,150);
+  assert.ok(after.is_opened);
+  assert.deepEqual(await reader('extractions'),[]);
+  assert.deepEqual(await reader('stock'),[]);
+  assert.deepEqual(errors,[]);
+});
