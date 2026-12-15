@@ -64,6 +64,10 @@ function controls(r, ownThread = false) {
     </div></details>`;
 }
 function postHTML(r) {
+  if (r.comment)
+    return `<article class="social-post" data-entry="${r.id}">
+      <small>Meu comentário · ${esc(stamp(r.created))}</small>
+      ${content(r)}${btn('remove', 'Excluir comentário')}</article>`;
   if (!handle && r.mine)
     return `<article class="social-post" data-entry="${r.id}">
     <small>Oculta · seu perfil está privado</small>${content(r)}${btn('remove', 'Excluir')}</article>`;
@@ -96,6 +100,7 @@ export async function openCommunity(append = false) {
   el('community-new').disabled = true;
   try {
     const post = Number(new URLSearchParams(location.hash.split('?')[1]).get('post'));
+    if (post) { mode = 'all'; tabs(); }
     const page = await api(
       'posts?mode=' + (post ? 'all&entry_id=' + post : mode) + (append ? '&before=' + last : ''),
     );
@@ -109,6 +114,7 @@ export async function openCommunity(append = false) {
       : {
           all: post ? 'Publicação indisponível. Toque em Recentes para voltar.' : 'Ainda não há publicações. Compartilhe sua primeira xícara!',
           mine: 'Suas publicações aparecerão aqui.',
+          comments: 'Você ainda não tem comentários na comunidade.',
           following: 'Siga baristas em Recentes para acompanhar suas publicações.',
           saved: 'Use Salvar para guardar as publicações que quiser rever.',
         }[mode];

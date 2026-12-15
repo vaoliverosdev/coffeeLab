@@ -157,9 +157,12 @@ async function visit() {
   sessionStorage.removeItem('lab-import');
   try {
     const url = handle ? 'public/'+encodeURIComponent(handle) : 'copy/'+encodeURIComponent(code);
-    const res = await fetch('/api/studio/'+url,{cache:'no-store'});
+    const viewer = state.token;
+    const headers = handle && viewer ? {Authorization:'Bearer '+viewer} : {};
+    const res = await fetch('/api/studio/'+url,{cache:'no-store',headers});
     if (!res.ok) throw new Error('Link indisponível ou revogado.');
     const data = await res.json();
+    if (handle && state.token !== viewer) return;
     if (handle) {
       popup('@'+data.handle, `${cover(data)}<p>${esc(data.bio)}</p><b>${esc(data.methods)}</b>`);
       return;
@@ -256,6 +259,7 @@ async function refresh() {
         }
         if (token !== state.token) return;
         await apiFetch('/api/studio/me',{method:'PUT',body});
+        window.dispatchEvent(new Event('coffee:moderated'));
         showToast('Perfil de barista atualizado!');
         refresh();
       } catch (err) { fail(err); }

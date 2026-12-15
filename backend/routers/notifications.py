@@ -1,10 +1,11 @@
 from datetime import timedelta
 from typing import Annotated, List
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
+from backend.calendar_days import brew_day, midnight_utc
 from backend.config import utc_now
 from backend.database import get_db
 from backend.forecast import stock_forecasts
@@ -27,9 +28,11 @@ router = APIRouter()
 
 @router.get("/api/notifications", response_model=List[NotificationItem])
 async def get_notifications(
+    response: Response,
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
+    response.headers["Cache-Control"] = "private, no-store"
     u = await get_current_user(db, token=authorization)
     now = utc_now()
     notifications: list[NotificationItem] = []
@@ -180,13 +183,14 @@ async def get_notifications(
                 )
             )
 
-    monday = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=now.weekday())
-    month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    days = (
-        db.query(func.count(func.distinct(func.date(Extraction.extraction_date))))
-        .filter(Extraction.user_id == u.id, Extraction.extraction_date >= monday)
-        .scalar()
+    today = brew_day(now)
+    monday = midnight_utc(today - timedelta(days=today.weekday()))
+    month = midnight_utc(today.replace(day=1))
+    times = db.query(Extraction.extraction_date).filter(
+        Extraction.user_id == u.id, Extraction.extraction_date >= monday,
+        Extraction.extraction_date <= now,
     )
+    days = len({brew_day(value) for (value,) in times})
     tastes = (
         db.query(SensoryLog)
         .filter(SensoryLog.user_id == u.id, SensoryLog.created_at >= month)

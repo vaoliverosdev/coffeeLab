@@ -97,6 +97,48 @@ def accessible(uid):
     )
 
 
+def lock_members(db, first, second):
+    # Stable order for simultaneous follows, blocks and interactions.
+    db.execute(
+        select(User.id).where(User.id.in_([first, second])).order_by(User.id)
+        .with_for_update(key_share=True)
+    ).all()
+
+
+def locked_entry(db, eid):
+    # Serialize replies, reports and removal on the root before the comment.
+    parent = db.scalar(select(Entry.parent_id).where(Entry.id == eid))
+    query = db.query(Entry).populate_existing().with_for_update(key_share=True)
+    if parent is not None:
+        query.filter(Entry.id == parent).first()
+    row = query.filter(Entry.id == eid).first()
+    if not row or row.hidden:
+        raise HTTPException(404, "Conteúdo indisponível.")
+    return row
+
+
+def interaction(db, uid, eid):
+    row = locked_entry(db, eid)
+    lock_members(db, uid, row.author_id)
+    return find(db, uid, eid, True)
+
+
+def like_counts(db, uid, ids):
+    return dict(
+        db.query(Mark.entry_id, func.count())
+        .join(User, User.id == Mark.user_id)
+        .filter(
+            Mark.kind == "like", Mark.entry_id.in_(ids), User.is_active.is_(True),
+            Mark.user_id.notin_(targets(uid, "block")),
+            Mark.user_id.notin_(select(Relation.actor).where(
+                Relation.target == uid, Relation.kind == "block"
+            )),
+        )
+        .group_by(Mark.entry_id)
+        .all()
+    )
+
+
 def entries(db, uid):
     return (
         db.query(Entry, Profile.handle)
@@ -140,12 +182,13 @@ def snapshot(row):
             grind=row.grind_size,
         )
     if isinstance(row, Extraction):
+        method = row.snapshot.method if row.snapshot else None
+        if not row.snapshot and row.recipe and row.recipe.user_id == row.user_id:
+            method = row.recipe.method
         return {
             "kind": "brew",
             "time": row.total_time,
-            "method": row.recipe.method
-            if row.recipe and row.recipe.user_id == row.user_id
-            else "Manual",
+            "method": method or "Manual",
         }
     return {
         "kind": "taste",
@@ -164,7 +207,7 @@ def sources(kind: Kind, db: DB, user: Member, before: Cursor = None):
     model = MODELS[kind]
     q = db.query(model).filter(model.user_id == user.id)
     if kind == "brew":
-        q = q.options(joinedload(Extraction.recipe))
+        q = q.options(joinedload(Extraction.recipe), joinedload(Extraction.snapshot))
     if before:
         q = q.filter(model.id < before)
     return [
@@ -235,7 +278,7 @@ def feed(
     db: DB,
     user: Member,
     entry_id: Cursor = None,
-    mode: Literal["all", "following", "saved", "mine"] = "all",
+    mode: Literal["all", "following", "saved", "mine", "comments"] = "all",
     before: Cursor = None,
 ):
     uid = user.id
@@ -243,12 +286,13 @@ def feed(
     q = entries(db, uid).filter(Entry.parent_id.is_(None))
     if mode == "following":
         q = q.filter(Entry.author_id.in_(targets(uid, "follow")))
-    elif mode == "mine":
+    elif mode in ("mine", "comments"):
         # Private authors can still review and delete their own posts.
         q = (
             db.query(Entry, Profile.handle)
             .join(Profile, Profile.user_id == Entry.author_id)
-            .filter(Entry.author_id == uid, Entry.hidden.is_(False), Entry.parent_id.is_(None))
+            .filter(Entry.author_id == uid, Entry.hidden.is_(False))
+            .filter(Entry.parent_id.is_(None) if mode == "mine" else Entry.parent_id.is_not(None))
         )
     elif mode == "saved":
         q = q.filter(
@@ -259,16 +303,17 @@ def feed(
     if before:
         q = q.filter(Entry.id < before)
     rows = q.order_by(Entry.id.desc()).limit(PAGE + 1).all()
+    if mode == "comments":
+        return dict(
+            items=[dict(**serialize(r, h, uid), comment=True) for r, h in rows[:PAGE]],
+            more=len(rows) > PAGE, handle=p.handle if p and p.visible else None,
+            moderator=moderator(user),
+        )
     ids = [r.id for r, _ in rows[:PAGE]]
     marks = set(
         db.query(Mark.entry_id, Mark.kind).filter(Mark.user_id == uid, Mark.entry_id.in_(ids))
     )
-    likes = dict(
-        db.query(Mark.entry_id, func.count())
-        .filter(Mark.kind == "like", Mark.entry_id.in_(ids))
-        .group_by(Mark.entry_id)
-        .all()
-    )
+    likes = like_counts(db, uid, ids)
     counts = dict(
         entries(db, uid)
         .with_entities(Entry.parent_id, func.count())
@@ -312,7 +357,7 @@ def comments(eid: int, db: DB, user: Member, before: Cursor = None):
 @router.post("/posts/{eid}/comments", status_code=201)
 def comment(tasks: BackgroundTasks, eid: int, data: Message, db: DB, user: Member):
     publish_allowed(db, user)
-    post = find(db, user.id, eid, True)
+    post = interaction(db, user.id, eid)
     reply = Entry(author_id=user.id, parent_id=eid, body=data.body)
     db.add(reply)
     db.flush()
@@ -330,7 +375,7 @@ def mark(
     db: DB,
     user: Member,
 ):
-    post = find(db, user.id, eid, True)
+    post = interaction(db, user.id, eid)
     record = db.get(Mark, (user.id, eid, kind))
     if enabled and not record:
         if kind == "like":
@@ -363,7 +408,11 @@ def relation(
         q = q.filter(*accessible(user.id))
     else:
         q = q.filter(Profile.user_id.in_(targets(user.id, action[2:])))
-    person = q.first()
+    target_id = db.scalar(select(Profile.user_id).where(Profile.handle == handle))
+    if not target_id or target_id == user.id:
+        raise HTTPException(404, "Perfil indisponível.")
+    lock_members(db, user.id, target_id)
+    person = q.filter(Profile.user_id == target_id).first()
     if not person or person.user_id == user.id:
         raise HTTPException(404, "Perfil indisponível.")
     target = person.user_id
@@ -388,8 +437,12 @@ def relation(
 
 
 def remove(db, row):
+    db.query(CommunityAlert).filter_by(entry=row.id).delete()
     if row.parent_id is None:
         children = select(Entry.id).where(Entry.parent_id == row.id)
+        db.query(CommunityAlert).filter(CommunityAlert.entry.in_(children)).delete(
+            synchronize_session=False
+        )
         db.query(Report).filter(Report.entry_id.in_(children)).update(
             {"resolved": True}, synchronize_session=False
         )
@@ -406,7 +459,7 @@ def remove(db, row):
 
 @router.delete("/entries/{eid}")
 def delete(eid: int, db: DB, user: Member):
-    entry = db.get(Entry, eid)
+    entry = locked_entry(db, eid)
     if not entry or (
         entry.author_id != user.id
         and (not entry.parent_id or db.get(Entry, entry.parent_id).author_id != user.id)
@@ -419,6 +472,7 @@ def delete(eid: int, db: DB, user: Member):
 
 @router.post("/entries/{eid}/report")
 def report(eid: int, data: Flag, db: DB, user: Member):
+    locked_entry(db, eid)
     row = find(db, user.id, eid)
     if row.author_id == user.id:
         raise HTTPException(422, "Não é possível denunciar o próprio conteúdo.")
@@ -446,6 +500,7 @@ def reports(db: DB, user: Member):
 def resolve(eid: int, hide: bool, db: DB, user: Member):
     if not moderator(user):
         raise HTTPException(403, "Acesso restrito.")
+    locked_entry(db, eid)
     row = (
         db.query(Entry)
         .join(Report, Entry.id == Report.entry_id)
@@ -488,12 +543,7 @@ def discover(db: DB, user: Member, q: str = Query("", max_length=80)):
         .limit(500)
         .all()
     )
-    likes = dict(
-        db.query(Mark.entry_id, func.count())
-        .filter(Mark.kind == "like", Mark.entry_id.in_([r.id for r in rows]))
-        .group_by(Mark.entry_id)
-        .all()
-    )
+    likes = like_counts(db, uid, [r.id for r in rows])
     recipes = []
     beans = {}
     votes = {}

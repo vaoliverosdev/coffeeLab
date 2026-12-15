@@ -24,6 +24,7 @@ from backend.models import (
     SensoryLog,
     User,
 )
+from backend.routers.community import accessible
 from backend.security import get_current_user, get_token_from_header
 from image_storage import encode_image
 
@@ -75,12 +76,15 @@ async def save_profile(data: Profile, db: Database, token: Token):
 
 
 @router.get("/public/{handle}")
-def public(handle: str, db: Database, response: Response):
+async def public(handle: str, db: Database, response: Response, token: Token):
+    # Public cards stay shareable outside the app. Signed-in readers respect blocks.
+    viewer = await get_current_user(db, token=token) if token else None
     response.headers["Cache-Control"] = "no-store"
     p = (
         db.query(BaristaProfile)
         .join(User, User.id == BaristaProfile.user_id)
         .filter(BaristaProfile.handle == handle, BaristaProfile.visible.is_(True), User.is_active.is_(True))
+        .filter(*(accessible(viewer.id) if viewer else ()))
         .first()
     )
     if not p:

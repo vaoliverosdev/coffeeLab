@@ -224,7 +224,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.39" in sw
+    assert "coffee-lab-v18.40" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -894,7 +894,15 @@ def test_community_visibility_and_moderation(monkeypatch):
         assert not feed(b,"following")
         people = url + "/people/coffee_a/"
         assert client.put(people+"follow",headers=b).is_success
+        assert client.put(people+"follow",headers=b).is_success
         assert feed(b,"following")[0]["following"]
+
+        def alerts():
+            response = client.get("/api/notifications", headers=a)
+            assert "no-store" in response.headers["cache-control"]
+            return [r["type"] for r in response.json() if r["type"] in ("like","follow","comment")]
+
+        assert alerts() == ["follow"]
         for key in ("like","save"):
             for _ in range(2):
                 assert client.put(post+f"/marks/{key}?enabled=true",headers=b).is_success
@@ -903,9 +911,21 @@ def test_community_visibility_and_moderation(monkeypatch):
         assert client.post(thread,headers=b,json={"body":"Que lindo"}).is_success
         cid = client.get(thread,headers=a).json()[0]["id"]
         assert feed(a)[0]["comments"] == 1
+        assert sorted(alerts()) == ["comment", "follow", "like"]
         assert client.delete(entry,headers=b).status_code == 404
+        assert client.delete(url+f"/entries/{cid}",headers=c).status_code == 404
+        assert feed(b,"comments")[0]["id"] == cid and not feed(c,"comments")
+        assert client.put(profile, headers=b, json={"handle":"coffee_b","visible":False}).is_success
+        assert not alerts() and not client.get(thread, headers=a).json()
+        assert feed(b,"comments")[0]["body"] == "Que lindo"
+        assert client.put(profile, headers=b, json={"handle":"coffee_b","visible":True}).is_success
         assert client.put(people+"block",headers=b).is_success
         assert not feed(b,"saved") and not feed(b)
+        assert not alerts() and feed(a)[0]["likes"] == 0
+        assert client.get("/api/studio/public/coffee_a",headers=b).status_code == 404
+        assert client.get("/api/studio/public/coffee_b",headers=a).status_code == 404
+        assert client.get("/api/studio/public/coffee_a").is_success
+        assert client.put(post+"/marks/like?enabled=true",headers=b).status_code == 404
         assert not feed(a)[0]["comments"]
         assert client.get(thread,headers=b).status_code == 404
         assert client.put(url+"/people/coffee_b/follow",headers=a).status_code == 404
@@ -913,13 +933,17 @@ def test_community_visibility_and_moderation(monkeypatch):
         assert client.put(people+"unblock",headers=b).is_success
         assert not feed(b,"following")
         assert client.delete(url+f"/entries/{cid}",headers=a).is_success
+        assert not feed(b,"comments")
+        assert client.delete(url+f"/entries/{cid}",headers=b).status_code == 404
         assert not feed(a)[0]["comments"]
         client.put(profile,headers=a,json={"handle":"coffee_a","visible":False})
         assert not feed(b)
         assert feed(a,"mine")[0]["id"] == pid
         assert client.post(thread,headers=b,json={"body":"hello"}).status_code == 404
         client.put(profile,headers=a,json={"handle":"coffee_a","visible":True})
+        assert client.post(entry+"/report",headers=a,json={"reason":"Spam"}).status_code == 422
         assert client.post(entry+"/report",headers=b,json={"reason":"Spam"}).is_success
+        assert client.post(entry+"/report",headers=b,json={"reason":"Spam"}).status_code == 404
         assert not feed(b) and feed(c)
         queue = url + "/reports"
         monkeypatch.setenv("COMMUNITY_MODERATORS",mod["email"])
