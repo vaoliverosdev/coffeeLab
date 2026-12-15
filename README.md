@@ -533,3 +533,7 @@ Fechar a tela mantém a infusão em andamento sem manter o aparelho acordado. **
 ### Testes de navegador
 
 O job Playwright em `.github/workflows/ci.yml` inicia a API em loopback com SQLite descartável e usa o Chrome com toque e telas móveis simulados. O teste em `tests/browser/flows.cjs` cria duas contas locais, registra uma receita pelo formulário, simula o intervalo da infusão, encerra o preparo offline e verifica estoque e histórico após reconectar duas abas. O endereço do servidor de escrita permanece fixo em loopback. Os testes PostgreSQL cobrem concorrência em sessões independentes. Para repetir, execute o fluxo Coffee Lab CI em Actions.
+
+## Arquitetura (18.42)
+
+Consulte as [decisões do backend e frontend](docs/architecture.md) e o [OpenAPI v1](https://coffee-lab.onrender.com/api/v1/openapi.json).

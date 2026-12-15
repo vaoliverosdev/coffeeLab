@@ -38,3 +38,25 @@ export function setSession(token, user) {
   setToken(token);
   if (!token) Object.assign(state, accountData());
 }
+
+// Only the latest request in the same account may replace a collection.
+/** @param {'recipes'|'coffees'|'stockItems'} collection */
+export function collectionLoader(collection) {
+  let revision = 0;
+  return async function load(request, render, onError, target) {
+    const ticket = ++revision;
+    const token = state.token;
+    const current = () => ticket === revision && token === state.token;
+    target?.setAttribute('aria-busy', 'true');
+    try {
+      const rows = await request();
+      if (!current()) return;
+      state[collection] = rows;
+      render();
+    } catch (error) {
+      if (current()) onError(error);
+    } finally {
+      if (ticket === revision) target?.setAttribute('aria-busy', 'false');
+    }
+  };
+}

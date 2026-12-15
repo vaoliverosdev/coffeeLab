@@ -1,6 +1,6 @@
 import { bindActions } from '../shared/actions.js';
 import { withSubmission } from '../shared/ui.js';
-import { state } from '../shared/state.js';
+import { state, collectionLoader } from '../shared/state.js';
 import {
   showToast,
   escapeHTML,
@@ -16,25 +16,16 @@ const coffeeModal = document.getElementById('coffee-modal');
 
 const coffeeGrid = document.getElementById('coffee-grid');
 
-let searchVersion = 0;
+const loadCollection = collectionLoader('coffees');
 async function fetchAndRenderCoffees() {
   if (!state.token || location.hash !== '#/coffees') return;
-  const version = ++searchVersion;
-  const token = state.token;
-  coffeeGrid.setAttribute('aria-busy', 'true');
-  try {
-    let url = `/api/coffees?search=${encodeURIComponent(
-      document.getElementById('coffee-search')?.value || '',
-    )}&process=${document.getElementById('filter-process')?.value || ''}&roast_level=${
-      document.getElementById('filter-roast')?.value || ''
-    }&sort_by=${document.getElementById('sort-coffees')?.value || 'name'}`;
-    if (state.filterFav) url += '&favorites_only=true';
-    const coffees = await apiFetch(url);
-    if (version !== searchVersion || token !== state.token) return;
-    state.coffees = coffees;
-    renderCoffeeGrid();
-  } catch (err) {
-    if (version !== searchVersion || token !== state.token) return;
+  let url = `/api/coffees?search=${encodeURIComponent(
+    document.getElementById('coffee-search')?.value || '',
+  )}&process=${document.getElementById('filter-process')?.value || ''}&roast_level=${
+    document.getElementById('filter-roast')?.value || ''
+  }&sort_by=${document.getElementById('sort-coffees')?.value || 'name'}`;
+  if (state.filterFav) url += '&favorites_only=true';
+  return loadCollection(() => apiFetch(url), renderCoffeeGrid, err => {
     photoObserver.disconnect();
     coffeeGrid.innerHTML = emptyStateHTML({
       title: 'Não foi possível carregar os cafés',
@@ -47,9 +38,7 @@ async function fetchAndRenderCoffees() {
     const retry = coffeeGrid.querySelector('button');
     retry.removeAttribute('data-empty-action');
     retry.onclick = fetchAndRenderCoffees;
-  } finally {
-    if (version === searchVersion) coffeeGrid.setAttribute('aria-busy', 'false');
-  }
+  }, coffeeGrid);
 }
 
 function renderCoffeeGrid() {

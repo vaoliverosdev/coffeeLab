@@ -2,21 +2,16 @@ import { bindActions } from '../shared/actions.js';
 import { brewInstant, brewZone } from '../shared/ui.js';
 import { refreshNotifications } from './notifications.js';
 import { withSubmission } from '../shared/ui.js';
-import { state } from '../shared/state.js';
+import { state, collectionLoader } from '../shared/state.js';
 import { showToast, escapeHTML, safeNumber, safeId, isQueuedResponse } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
 
 const stockTableBody = document.getElementById('stock-table-body');
 
+const loadCollection = collectionLoader('stockItems');
 async function fetchAndRenderStock() {
   if (!state.token || location.hash !== '#/stock') return;
-  try {
-    const token = state.token;
-    const items = await apiFetch('/api/stock');
-    if (token !== state.token) return;
-    state.stockItems = items;
-    renderStockTable();
-  } catch (err) {
+  return loadCollection(() => apiFetch('/api/stock'), renderStockTable, err => {
     if (err.message === 'OFFLINE_NO_CACHE') {
       showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
 
@@ -24,7 +19,7 @@ async function fetchAndRenderStock() {
     }
 
     showToast(err.message, 'error');
-  }
+  }, stockTableBody);
 }
 
 const outlook = document.getElementById('stock-outlook');

@@ -2,7 +2,7 @@ import { bindActions } from '../shared/actions.js';
 import { plan } from './studio.js';
 import { parseStep, encodeStep } from './brew-steps.js';
 import { withSubmission } from '../shared/ui.js';
-import { state } from '../shared/state.js';
+import { state, collectionLoader } from '../shared/state.js';
 import {
   showToast,
   isQueuedResponse,
@@ -21,16 +21,14 @@ const recipeModal = document.getElementById('recipe-modal');
 
 const recipeStepsBuilder = document.getElementById('recipe-steps-builder');
 
+const loadCollection = collectionLoader('recipes');
 async function fetchAndRenderRecipes() {
   if (!state.token || location.hash !== '#/recipes') return;
   const search = document.getElementById('recipe-search')?.value || '';
   const method = document.getElementById('filter-recipe-method')?.value || '';
-  try {
-    let url = `/api/recipes?search=${encodeURIComponent(search)}&method=${method}`;
-    if (state.recipeFilterFav) url += '&favorites_only=true';
-    state.recipes = await apiFetch(url);
-    renderRecipeGrid();
-  } catch (err) {
+  let url = `/api/recipes?search=${encodeURIComponent(search)}&method=${method}`;
+  if (state.recipeFilterFav) url += '&favorites_only=true';
+  return loadCollection(() => apiFetch(url), renderRecipeGrid, err => {
     if (err.message === 'OFFLINE_NO_CACHE') {
       showToast('Este conteúdo ainda não foi salvo para uso offline.', 'error');
 
@@ -38,7 +36,7 @@ async function fetchAndRenderRecipes() {
     }
 
     showToast(err.message, 'error');
-  }
+  }, recipeGrid);
 }
 
 function renderRecipeGrid() {
