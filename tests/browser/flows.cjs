@@ -57,6 +57,7 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await page.click('#cold-template');
   assert.equal(await page.inputValue('#recipe-method-input'),'Cold Brew');
   assert.equal(await page.inputValue('#cold-hours'),'12');
+  console.log('SHOT59='+(await page.screenshot({type:'jpeg',quality:46})).toString('base64'));
   await page.fill('#recipe-water-weight','550');
   await page.locator('#recipe-water-weight').blur();
   assert.equal(await page.locator('#regular-steps').isVisible(),false);
@@ -69,6 +70,7 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await page.click('.bean-choice');
   const start = new Date(Date.now()-12*3600000);
   await page.fill('#ice-start',await page.evaluate(time=>new Date(time-new Date(time).getTimezoneOffset()*60000).toISOString().slice(0,16),start.getTime()));
+  console.log('SHOT71='+(await page.screenshot({type:'jpeg',quality:46})).toString('base64'));
   await page.click('#brew-confirm');
   await page.waitForSelector('[data-finish]');
   assert.equal((await api('stock'))[0].current_quantity,150);
@@ -92,10 +94,12 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
     if (req.method() === 'PUT' && req.url().endsWith('/finish')) deliveries++;
   });
   await resume.context().setOffline(true);
+  console.log('SHOT94='+(await resume.screenshot({type:'jpeg',quality:46})).toString('base64'));
   await resume.click('[data-finish]');
   await resume.fill('#ice-yield','410');
   await resume.fill('#ice-dilute','100');
   await resume.selectOption('#ice-rating','5');
+  console.log('SHOT98='+(await resume.screenshot({type:'jpeg',quality:46})).toString('base64'));
   await resume.click('#ice-form button[type=submit]');
   await resume.waitForSelector('#review-adjustment');
   deliveries = 0;
