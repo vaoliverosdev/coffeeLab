@@ -1348,7 +1348,8 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 .story-strip {position:relative;scroll-padding:6px}
 #share-editor-modal .share-controls {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start}
 #share-editor-modal .share-preview-wrap {display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box}
-#lab-dialog #brew-confirm, #lab-dialog #lab-close {min-height:44px}
+#lab-dialog #brew-confirm, #lab-dialog #lab-close, #share-editor-modal .modal-footer button,
+#guided-mode-modal #water-add {min-height:44px!important;height:auto!important}
 @media(max-height:680px) {
   #lab-dialog[open]:has(#brew-plan) {padding:12px;max-height:96dvh;gap:6px}
   #lab-dialog:has(#brew-plan) header h2 {font-size:1rem;margin:0}
