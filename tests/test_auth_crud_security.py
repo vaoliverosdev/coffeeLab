@@ -1212,3 +1212,42 @@ def test_coffee_label_private_preview(monkeypatch):
         assert len(calls)==2
         assert client.get("/api/ai/sessions",headers=headers).json()==[]
         assert client.get("/api/dashboard",headers=headers).json()["coffees"]==0
+
+
+def test_privacy_sessions_and_erasure():
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        first, me = register_verify_login(client, "privacy")
+        other, them = register_verify_login(client, "unrelated")
+        login = dict(email=me["email"], password="StrongPass42")
+        web = client.post("/api/auth/login", json=login, headers={"X-Coffee-Session":"browser"})
+        assert "httponly" in web.headers["set-cookie"].lower()
+        marker = web.json()["access_token"]
+        assert marker.startswith("browser.")
+        here = {"Authorization": "Bearer " + marker}
+        with TestClient(app) as isolated:
+            assert isolated.get("/api/auth/me", headers=here).status_code == 401
+        sessions = "/api/auth/sessions"
+        rows = client.get(sessions, headers=here).json()
+        assert len(rows) == 2 and sum(r["current"] for r in rows) == 1
+        path = sessions + "/" + next(r["id"] for r in rows if not r["current"])
+        assert client.delete(path, headers=other).status_code == 404
+        assert client.delete(path, headers=here).is_success
+        assert client.get("/api/auth/me", headers=first).status_code == 401
+        assert client.post("/api/coffees", headers=here, json=coffee_payload("Personal")).is_success
+        assert client.post("/api/coffees", headers=other, json=coffee_payload("Unrelated")).is_success
+        archive = client.get("/api/auth/export", headers=here)
+        assert "no-store" in archive.headers["cache-control"]
+        assert [c["name"] for c in archive.json()["cafes"]] == ["Personal"]
+        assert all(field not in archive.text for field in ("hashed_password","google_sub","token_hash",them["email"],marker))
+        def erase(password):
+            return client.request("DELETE", "/api/auth/account", headers=here,
+                                  json=dict(confirm="EXCLUIR", password=password))
+        assert erase("wrong").status_code == 403
+        assert erase("StrongPass42").is_success
+        assert client.get("/api/auth/me", headers=here).status_code == 401
+        assert client.post("/api/auth/login", json=login).status_code == 401
+        assert [c["name"] for c in client.get("/api/coffees", headers=other).json()] == ["Unrelated"]
+        assert client.post("/api/auth/sign-out", headers=other).is_success
+        assert client.get("/api/auth/me", headers=other).status_code == 401

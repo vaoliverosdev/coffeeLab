@@ -29,6 +29,7 @@ from backend.routers import (
     images,
     label_scan,
     notifications,
+    privacy,
     recipes,
     sensory,
     stock,
@@ -81,6 +82,8 @@ async def add_security_headers(request: Request, call_next):
                 elapsed,
             )
     if request.url.path.startswith("/api/"):
+        if request.url.path.startswith(("/api/auth/", "/api/v1/auth/")):
+            response.headers["Cache-Control"] = "private, no-store"
         response.headers["Server-Timing"] = f"app;dur={elapsed:.1f}"
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
@@ -109,6 +112,7 @@ for api in (
     extractions,
     history,
     notifications,
+    privacy,
     sensory,
     studio,
 ):
