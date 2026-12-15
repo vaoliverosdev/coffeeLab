@@ -58,7 +58,7 @@ function renderRecipeGrid() {
       const ratio = coffeeWeight > 0 ? (waterWeight / coffeeWeight).toFixed(1) : '-';
       const stepsList =
         r.steps && r.steps.length > 0
-          ? `<details><summary>Ver ${r.steps.length} etapas</summary><ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(r.method === 'Cold Brew' ? s.replace(/(\d+) s\]$/, (_, n) => Number(n) / 3600 + ' h]') : s)}</li>`).join('')}</ol></details>`
+          ? `<details><summary>Ver ${r.steps.length} etapas</summary><ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(r.method === 'Cold Brew' ? s.replace(/(\d+) s\]$/, (match, n) => n % 900 ? match : Number(n) / 3600 + ' h]') : s)}</li>`).join('')}</ol></details>`
           : '';
       return `
                 <div class="coffee-card recipe-card">
@@ -131,6 +131,17 @@ function adaptTime(row) {
 }
 methodInput.addEventListener('change', () => {
   recipeStepsBuilder.querySelectorAll('.recipe-step-entry').forEach(adaptTime);
+});
+// Keep a full-immersion target tied to the recipe volume until edited separately.
+const volume = document.getElementById('recipe-water-weight');
+volume.addEventListener('focus', () => { volume.dataset.previous = volume.value; });
+volume.addEventListener('change', () => {
+  const first = recipeStepsBuilder.querySelector('.recipe-step-entry');
+  if (methodInput.value !== 'Cold Brew' || !first || !volume.validity.valid) return;
+  const grams = first.querySelector('.step-grams');
+  if (first.querySelector('.step-mode').value === 'target' &&
+      Number(grams.value) === Number(volume.dataset.previous)) grams.value = volume.value;
+  volume.dataset.previous = volume.value;
 });
 document.getElementById('cold-template').onclick = () => {
   document.getElementById('btn-add-recipe').click();

@@ -93,7 +93,10 @@ function offer() {
   if (saved)
     el('guided-resume').querySelector('p').textContent = cold(saved.recipe) && saved.isTimerRunning ? saved.recipe.name + dueAt(saved) : 'Preparo interrompido · ' + saved.recipe.name;
 }
-el('discard-brew').onclick = forget;
+el('discard-brew').onclick = () => {
+  if (confirm('Descartar o preparo em andamento? O tempo e as anotações serão perdidos.')) forget();
+};
+window.addEventListener('focus', offer);
 el('resume-brew').onclick = () => {
   const d = draft();
   if (!d) return offer();
@@ -413,6 +416,11 @@ document.getElementById('btn-guided-next')?.addEventListener('click', () => {
   if (!activeRecipeForExtraction) return;
   const steps = activeRecipeForExtraction.steps || [];
   if (currentStepIndex < steps.length - 1) {
+    if (cold(activeRecipeForExtraction)) {
+      const planned = parseStep(steps[currentStepIndex]).seconds || 0;
+      const used = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0) - stageStartMs;
+      if (planned * 1000 > used && !confirm('A infusão ainda não terminou. Avançar mesmo assim?')) return;
+    }
     stageStartMs = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0);
     stageSignalled = false;
     currentStepIndex++;

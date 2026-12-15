@@ -50,6 +50,9 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await page.click('#cold-template');
   assert.equal(await page.inputValue('#recipe-method-input'),'Cold Brew');
   assert.equal(await page.locator('.step-seconds').first().inputValue(),'12');
+  await page.fill('#recipe-water-weight','550');
+  await page.locator('#recipe-water-weight').blur();
+  assert.equal(await page.locator('.step-grams').first().inputValue(),'550');
   await page.click('#recipe-form button[type=submit]');
   await page.selectOption('#filter-recipe-method','Cold Brew');
   await page.click('#recipe-grid .btn-prepare');
@@ -69,7 +72,7 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await resume.goto(base + '/#/dashboard');
   await resume.click('#resume-brew');
   assert.match(await resume.innerText('#guided-timer'),/^12:00:/);
-  assert.equal(await resume.inputValue('#guided-water'),'500');
+  assert.equal(await resume.inputValue('#guided-water'),'550');
   assert.ok(await resume.locator('#guided-timer').evaluate(el=>el.scrollWidth<=el.clientWidth));
   const tab = await resume.context().newPage();
   await tab.goto(base+'/#/dashboard');
