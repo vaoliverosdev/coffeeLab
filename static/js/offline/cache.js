@@ -97,6 +97,7 @@ function openOfflineDB() {
 
 async function saveOfflineCache(endpoint, data) {
   const owner = getCurrentUserCacheKey();
+  if (!state.token || owner === 'anonymous' || localStorage.getItem('coffee_lab_token') !== state.token) return;
   try {
     const cacheKey = getOfflineCacheKey(endpoint);
     const db = await openOfflineDB();
@@ -133,6 +134,8 @@ async function saveOfflineCache(endpoint, data) {
 }
 
 async function getOfflineCache(endpoint) {
+  const owner = getCurrentUserCacheKey();
+  if (!state.token || owner === 'anonymous' || localStorage.getItem('coffee_lab_token') !== state.token) return null;
   try {
     const cacheKey = getOfflineCacheKey(endpoint);
     const db = await openOfflineDB();
@@ -147,7 +150,7 @@ async function getOfflineCache(endpoint) {
       request.onsuccess = () => {
         const result = request.result;
 
-        if (!result) {
+        if (!result || result.owner !== owner || owner !== getCurrentUserCacheKey() || !state.token || localStorage.getItem('coffee_lab_token') !== state.token) {
           resolve(null);
           return;
         }

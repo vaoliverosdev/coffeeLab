@@ -27,6 +27,7 @@ async function apiFetch(endpoint, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
 
   const isGet = method === 'GET';
+  const startedOnline = navigator.onLine;
 
   /*
    * Serialização automática de objetos.
@@ -155,9 +156,12 @@ async function apiFetch(endpoint, options = {}) {
           method,
           body,
           baseUpdatedAt,
+          uncertain: startedOnline && method === 'POST' && !(endpoint === '/api/extractions' && body?.operation_id) && !/^\/api\/stock\/\d+\/refill\?/.test(endpoint),
         });
 
+        checkSession();
         showToast(
+          queuedAction.uncertain ? 'Envio sem confirmação. Revise em Sincronização antes de reenviar.' :
           endpoint === '/api/extractions'
             ? 'Preparo salvo neste aparelho. Sincronização pendente.'
             : 'Sem conexão. A ação foi salva e será sincronizada depois.',

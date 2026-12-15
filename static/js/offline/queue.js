@@ -98,7 +98,7 @@ async function addToOfflineQueue(action) {
   return mutate(session(), rows => {
     const { endpoint, method, body = null, baseUpdatedAt = null } = action;
     const entry = { id: crypto.randomUUID(), createdAt: new Date().toISOString(),
-      endpoint, method, body, baseUpdatedAt, failedPermanently: false };
+      endpoint, method, body, baseUpdatedAt, uncertain: !!action.uncertain, failedPermanently: !!action.uncertain };
     rows.push(entry);
     return entry;
   });

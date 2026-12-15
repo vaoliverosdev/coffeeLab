@@ -506,3 +506,13 @@ A migração 014 acrescenta o histórico de parâmetros sem reconstruir valores 
 - Em cada etapa, informe opcionalmente quantos gramas adicionar ou o total na balança e a duração em segundos. Sem quantidade explícita, o app tenta interpretar o texto.
 - Ao finalizar, o relógio para. Informe a água medida ou confirme a sugestão se ela coincidir com a balança. Deixar em branco preserva a medida como desconhecida. Ao repetir, confirme a água novamente.
 - O horário de conclusão acompanha a fila offline. A data do histórico segue São Paulo. As estatísticas de consumo usam apenas medidas conhecidas.
+
+## Sincronização offline (18.39)
+
+Abra **Menu → Sincronização** ou toque em **Revisar** no aviso de pendências. A central mostra os dados da conta ativa neste navegador e o horário do último envio confirmado da fila em São Paulo.
+
+- Para ajustes em conflito, compare o estoque atual e confirme o novo saldo ou escolha **Manter servidor**. O app envia a versão conferida. Uma mudança posterior exige nova revisão.
+- **Descartar** remove apenas a ação local selecionada. Não desfaz alterações já recebidas pelo servidor.
+- Com o app aberto e conectado, falhas temporárias elegíveis aguardam 5, 10, 20 segundos e assim por diante até 5 minutos, respeitando esperas maiores solicitadas pelo servidor. Envios de criação sem chave de operação e sem confirmação exigem conferência manual para evitar duplicação.
+- A fila permanece no navegador após sair. Entre novamente com a mesma conta. Limpar os dados locais ou desinstalar o navegador pode apagar pendências.
+- As abas coordenam envios por conta via Web Locks. Em navegadores sem esse recurso, uma transação IndexedDB coordena a reserva temporária. Preparos e reabastecimentos mantêm o identificador da operação no reenvio.
