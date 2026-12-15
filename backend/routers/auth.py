@@ -2,7 +2,7 @@ import secrets
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from backend.config import get_settings, utc_now
@@ -81,7 +81,7 @@ def register(user_in: UserCreate, request: Request, db: Session = Depends(get_db
 
 
 @router.post("/api/auth/login", response_model=Token)
-def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db)):
+def login(credentials: UserLogin, request: Request, response: Response, db: Session = Depends(get_db)):
     check_auth_rate_limit(db, request, "login", account=credentials.email, limit=10, minutes=15)
     u = db.query(User).filter(User.email == credentials.email.lower()).first()
     if not u:
@@ -96,7 +96,7 @@ def login(credentials: UserLogin, request: Request, db: Session = Depends(get_db
             detail="Verifique seu e-mail antes de entrar. Use o link enviado ou solicite um novo.",
         )
     return {
-        "access_token": issue_session(u.email, u.session_version),
+        "access_token": issue_session(db, u, request, response),
         "token_type": "bearer",
         "user": u,
     }
@@ -195,7 +195,7 @@ def reset_password(req: PasswordResetRequest, request: Request, db: Session = De
 
 
 @router.post("/api/auth/google", response_model=Token)
-async def google_login(req: GoogleLoginRequest, request: Request, db: Session = Depends(get_db)):
+async def google_login(req: GoogleLoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     check_auth_rate_limit(db, request, "google-login", limit=12, minutes=15)
     profile = await verify_google_credential(req.credential)
     email = profile["email"]
@@ -234,7 +234,7 @@ async def google_login(req: GoogleLoginRequest, request: Request, db: Session = 
     db.commit()
     db.refresh(user)
     return {
-        "access_token": issue_session(user.email, user.session_version),
+        "access_token": issue_session(db, user, request, response),
         "token_type": "bearer",
         "user": user,
     }
@@ -268,6 +268,7 @@ async def update_profile(
 async def change_password(
     req: PasswordChangeRequest,
     request: Request,
+    response: Response,
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
@@ -304,7 +305,7 @@ async def change_password(
     db.commit()
     return {
         "detail": "Senha atualizada. Os outros dispositivos foram desconectados.",
-        "access_token": issue_session(email, version),
+        "access_token": issue_session(db, u, request, response),
     }
 
 

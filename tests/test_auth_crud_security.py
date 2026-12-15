@@ -389,7 +389,7 @@ def test_session_revocation():
 
         legacy = {"Authorization": "Bearer " + create_access_token({"sub": email})}
         second = login("StrongPass42")
-        assert first != second and status(legacy) == 200
+        assert first != second and status(legacy) == 401
         change = {"current_password": "wrong", "new_password": "BetterPass42"}
         assert client.put(me + "/password", headers=first, json=change).status_code == 400
         assert status(second) == 200

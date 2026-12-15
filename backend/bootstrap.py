@@ -31,11 +31,12 @@ def migrate():
             # v18.43 deployments created their schema without a revision.
             # Never infer a baseline from partial installations.
             tables = set(inspector.get_table_names())
-            required = set(Base.metadata.tables)
+            required = set(Base.metadata.tables) - {"device_sessions"}
             if not required <= tables:
                 raise RuntimeError("Incomplete legacy database. Review tables before migration.")
             columns = inspector.get_multi_columns(filter_names=list(required))
-            for table in Base.metadata.tables.values():
+            for name in required:
+                table = Base.metadata.tables[name]
                 existing = {c["name"] for c in columns[(None, table.name)]}
                 if not set(table.columns.keys()) <= existing:
                     raise RuntimeError(f"Review legacy columns in {table.name} before migration.")

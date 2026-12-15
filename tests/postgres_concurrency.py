@@ -29,7 +29,8 @@ def test_parallel_preparations():
         Base.metadata.create_all(isolated)
         sessions = sessionmaker(isolated)
         email = "lab@example.com"
-        token = create_access_token({"sub": email})
+        from backend.security import issue_session
+        from fastapi import Request, Response
         with sessions.begin() as db:
             db.add(User(id=1, email=email, name="Lab", hashed_password="unused", email_verified=True))
             db.flush()
@@ -41,6 +42,9 @@ def test_parallel_preparations():
             db.add(stock)
             db.flush()
             version = stock.updated_at
+
+        with sessions() as db:
+            token = issue_session(db, db.get(User, 1), Request({"type":"http","headers":[]}), Response())
 
         from types import SimpleNamespace
 

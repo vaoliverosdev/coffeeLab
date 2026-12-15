@@ -26,6 +26,9 @@ async function apiFetch(endpoint, options = {}) {
 
   const method = (options.method || 'GET').toUpperCase();
 
+  if (['/api/auth/login','/api/auth/google','/api/auth/me/password'].includes(endpoint)) {
+    options.headers['X-Coffee-Session'] = 'browser';
+  }
   const isGet = method === 'GET';
   const startedOnline = navigator.onLine;
 

@@ -1,16 +1,18 @@
 import hashlib
 import secrets
+from datetime import timedelta
 from typing import Optional
 
 import httpx
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, Response, status
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
 
 from backend.config import get_settings
 from backend.credentials import ALGORITHM, create_access_token
 from backend.database import get_db
-from backend.models import User
+from backend.models import User, DeviceSession
+from backend.config import utc_now
 
 
 def hash_token(token: str) -> str:
@@ -59,8 +61,27 @@ async def verify_google_credential(credential: str) -> dict:
     }
 
 
-def issue_session(email: str, version: int) -> str:
-    return create_access_token({"sub": email, "sv": version, "jti": secrets.token_hex(16)})
+def issue_session(db, user, request: Request, response: Response):
+    now = utc_now()
+    agent = request.headers.get("user-agent", "")
+    platform = next((p for p in ("Android", "iPhone", "iPad", "Windows", "Macintosh", "Linux")
+                     if p in agent), "Dispositivo")
+    browser = next((name for code, name in (("Edg/", "Edge"), ("Firefox/", "Firefox"),
+                   ("CriOS/", "Chrome"), ("Chrome/", "Chrome"), ("Safari/", "Safari"))
+                    if code in agent), "App")
+    token = create_access_token({"sub": user.email, "sv": user.session_version,
+                                 "jti": secrets.token_hex(16)})
+    key = hash_token(token)
+    db.query(DeviceSession).filter(DeviceSession.expires <= now).delete(synchronize_session=False)
+    db.add(DeviceSession(key=key, user_id=user.id, version=user.session_version,
+                         label=f"{browser} · {platform}", created=now, expires=now+timedelta(days=7)))
+    db.commit()
+    if request.headers.get("X-Coffee-Session") == "browser":
+        response.set_cookie("cl_session", token, max_age=604800, path="/api",
+                            httponly=True, samesite="strict",
+                            secure=get_settings().app_env == "production" or request.url.scheme == "https")
+        return "browser." + key
+    return token
 
 
 async def get_current_user(db: Session = Depends(get_db), token: str = None):
@@ -78,8 +99,10 @@ async def get_current_user(db: Session = Depends(get_db), token: str = None):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão expirada")
-    user = db.query(User).filter(User.email == email).first()
-    # Pre-18.12 sessions expire normally unless revoked by an account action.
+    user = (db.query(User).join(DeviceSession, DeviceSession.user_id == User.id)
+            .filter(User.email == email, DeviceSession.key == hash_token(token),
+                    DeviceSession.version == User.session_version,
+                    DeviceSession.expires > utc_now()).populate_existing().first())
     version = payload.get("sv", 0)
     if user is None or type(version) is not int or version != user.session_version:
         raise HTTPException(401, "Sessão encerrada. Entre novamente.")
@@ -88,7 +111,13 @@ async def get_current_user(db: Session = Depends(get_db), token: str = None):
     return user
 
 
-def get_token_from_header(authorization: Optional[str] = Header(None)):
+def get_token_from_header(request: Request, authorization: Optional[str] = Header(None)):
     if not authorization or not authorization.startswith("Bearer "):
         return None
-    return authorization.split(" ")[1]
+    value = authorization[7:]
+    if value.startswith("browser."):
+        cookie = request.cookies.get("cl_session")
+        if not cookie or not secrets.compare_digest(value.encode(), ("browser." + hash_token(cookie)).encode()):
+            return None
+        return cookie
+    return value

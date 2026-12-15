@@ -352,3 +352,14 @@ class ColdBatch(Base):
     movement_id: Mapped[Optional[int]] = mapped_column(Integer)
     extraction_id: Mapped[Optional[int]] = mapped_column(Integer)
     result: Mapped[Optional[dict]] = mapped_column(JSON)
+
+
+
+class DeviceSession(Base):
+    __tablename__ = "device_sessions"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int]
+    label: Mapped[str] = mapped_column(String(80))
+    created: Mapped[datetime]
+    expires: Mapped[datetime] = mapped_column(index=True)

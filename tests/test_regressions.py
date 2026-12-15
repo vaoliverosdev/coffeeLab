@@ -291,7 +291,9 @@ def test_inactive_user_token_is_rejected():
     db = SessionLocal()
     try:
         user = db.get(User, user_id)
-        token = create_access_token(data={"sub": user.email})
+        from backend.security import issue_session
+        from fastapi import Request, Response
+        token = issue_session(db, user, Request({"type":"http","headers":[]}), Response())
     finally:
         db.close()
 
