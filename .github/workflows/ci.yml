@@ -94,19 +94,20 @@ jobs:
           export SECRET_KEY="$(openssl rand -hex 32)"
           export OPS_METRICS_TOKEN="$(openssl rand -hex 32)"
           docker build -t coffee-lab:ci .
-          docker run -d --name coffee-staging --network host --memory=512m --cpus=0.5 \
+          docker run -d --name coffee-staging --network host --memory=256m --memory-swap=256m --cpus=0.1 \
             --read-only --tmpfs /tmp:rw,nosuid,size=32m -e PORT=8101 -e APP_ENV \
             -e SECRET_KEY -e OPS_METRICS_TOKEN -e PUBLIC_BASE_URL -e ALLOWED_ORIGINS \
             -e DATABASE_URL coffee-lab:ci
           trap 'docker logs --tail 15 coffee-staging; docker rm -f coffee-staging' EXIT
           test "$(docker exec coffee-staging id -u)" = 10001
-          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$PUBLIC_BASE_URL/health/ready"
+          curl -fsS --retry 90 --retry-connrefused --retry-delay 1 "$PUBLIC_BASE_URL/health/ready"
           python ops/staging.py
+          docker exec coffee-staging cat /sys/fs/cgroup/memory.peak
           docker rm -f coffee-staging
-          docker run -d --name coffee-staging --network host --read-only --memory=512m --cpus=0.5 \
+          docker run -d --name coffee-staging --network host --read-only --memory=256m --memory-swap=256m --cpus=0.1 \
             --tmpfs /tmp:rw,nosuid,size=32m -e SECRET_KEY -e DATABASE_URL \
             -e NF_HOSTS=web--coffee-lab.code.run coffee-lab:ci
-          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health/ready
+          curl -fsS --retry 90 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health/ready
           curl -fsS http://127.0.0.1:8080/sw.js | grep -F 'coffee-lab-v' > /dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/dashboard)" = 401
           curl -fsS -D - -o /dev/null -H 'Origin: https://web--coffee-lab.code.run' \
@@ -156,7 +157,7 @@ jobs:
           python -m uvicorn main:app --host 127.0.0.1 --port 8100 --no-access-log &
           server=$!
           trap 'kill "$server" || true' EXIT
-          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$PUBLIC_BASE_URL/" -o /dev/null
+          curl -fsS --retry 90 --retry-connrefused --retry-delay 1 "$PUBLIC_BASE_URL/" -o /dev/null
           node --test tests/browser/*.cjs
 
   promote:
