@@ -38,3 +38,21 @@ test('a due infusion triggers one reminder followed by the regular inbox', async
   listeners.push({waitUntil});
   assert.equal((await result).options.data.action_url, '#/inbox');
 });
+
+test('installed shell opens without network and private routes never hit its cache', async () => {
+  const listeners = {};
+  const origin = 'https://example.test';
+  const self = {location:{origin}, addEventListener:(name,fn)=>{listeners[name]=fn;}};
+  const hits = [];
+  const caches = {open:async()=>({match:async key=>{hits.push(key); return 'offline shell';}})};
+  vm.runInNewContext(fs.readFileSync('sw.js','utf8'), {self,caches,URL,fetch:()=>{throw Error('Network used')}});
+  function navigate(path) {
+    let response;
+    listeners.fetch({request:{method:'GET',url:origin+path,mode:'navigate'},respondWith:r=>{response=r;}});
+    return response;
+  }
+  assert.equal(await navigate('/'), 'offline shell');
+  assert.equal(navigate('/api/v1/auth/export'), undefined);
+  assert.equal(navigate('/health/ready'), undefined);
+  assert.deepEqual(hits,['/static/index.html']);
+});

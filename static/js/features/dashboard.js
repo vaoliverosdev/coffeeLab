@@ -1,3 +1,4 @@
+import { getOfflineCache, saveOfflineCache } from '../offline/cache.js';
 import { brewDay } from '../shared/ui.js';
 import { loadCold } from './cold.js';
 import { repeatExtraction } from './guided.js';
@@ -10,6 +11,8 @@ const el = (id) => document.getElementById(id);
 const repeat = el('home-repeat-btn');
 window.addEventListener('coffee:brewed', () => fetchAndRenderDashboard());
 window.addEventListener('coffee:logout', () => {
+  ++loadId;
+  el('summary-sync').hidden = true;
   el('home-repeat').hidden = el('home-activity').hidden = true;
   for (const id of [
     'home-last',
@@ -29,7 +32,9 @@ function showRitual({ recent = [], pick, week = [], grams }, token) {
     [
       r.coffee,
       r.recipe || 'Manual',
-      Math.floor(r.total_time / 60) + ':' + String(r.total_time % 60).padStart(2, '0'),
+      r.total_time >= 3600
+        ? Math.floor(r.total_time / 3600) + ' h ' + Math.floor(r.total_time % 3600 / 60) + ' min'
+        : Math.floor(r.total_time / 60) + ':' + String(r.total_time % 60).padStart(2, '0'),
       r.rating && r.rating + '/5',
     ]
       .filter(Boolean)
@@ -103,89 +108,38 @@ async function fetchAndRenderDashboard() {
   view.querySelector('.dashboard-grid').inert = true;
   view.classList.remove('summary-failed');
   errorPanel.hidden = true;
+  const sync = el('summary-sync');
+  const valid = () => token === state.token && id === loadId;
+  const message = text => {
+    sync.textContent = text;
+    sync.hidden = !text;
+  };
+  let saved = '';
+  let done = false;
+  message('Atualizando seu resumo…');
+  const preview = getOfflineCache('/api/dashboard', true).then(row => {
+    if (!row?.data || !valid() || done) return;
+    renderSummary(row.data, token);
+    saved = 'Resumo salvo em ' + new Date(row.updatedAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+    message(saved + (navigator.onLine ? ' · Atualizando…' : ' · Sem conexão'));
+    view.querySelector('.dashboard-grid').inert = false;
+    view.setAttribute('aria-busy','false');
+  }).catch(() => {});
   try {
-    const summary = await apiFetch('/api/dashboard');
-    if (state.token !== token || id !== loadId) return;
-
-    const setText = (id, value) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = value;
-    };
-    const setHref = (id, href) => {
-      const el = document.getElementById(id);
-      if (el) el.setAttribute('href', href);
-    };
-
-    setText('dashboard-main-metric', String(summary.today));
-    setText(
-      'dashboard-main-note',
-      summary.today > 0
-        ? 'Avalie sua última xícara no Diário Sensorial.'
-        : 'Escolha uma receita para começar o preparo guiado.',
-    );
-    setText('dashboard-fav-coffee', summary.favorite || (summary.coffees ? 'Nenhum favorito. Toque para escolher.' : 'Cadastre seu primeiro grão'));
-    setText('dashboard-low-stock', summary.low_stock === 1 ? '1 item' : summary.low_stock + ' itens');
-    setText('dashboard-recipes-count', String(summary.recipes));
-
-    if (summary.low_stock > 0) {
-      setText('dashboard-next-title', 'Revise o estoque antes do próximo preparo');
-      setText(
-        'dashboard-next-copy',
-        `${summary.low_name || 'Um café'} está no limite ou abaixo dele. Ajuste a quantidade ou registre uma compra.`,
-      );
-      setHref('dashboard-next-link', '#/stock');
-    } else if (summary.recipes > 0) {
-      setText('dashboard-next-title', 'Escolha uma receita salva');
-      setText(
-        'dashboard-next-copy',
-        'Escolha uma receita, use o modo guiado e deixe o Coffee Lab registrar o resultado.',
-      );
-      setHref('dashboard-next-link', '#/recipes');
-    } else if (summary.coffees > 0) {
-      setText('dashboard-next-title', 'Transforme seu grão em receita');
-      setText('dashboard-next-copy', 'Defina as quantidades de café e água para repetir o preparo.');
-      setHref('dashboard-next-link', '#/recipes');
-    } else {
-      setText('dashboard-next-title', 'Comece pela biblioteca de cafés');
-      setText(
-        'dashboard-next-copy',
-        'Cadastre seu primeiro grão para liberar estoque, receitas e estatísticas mais interessantes.',
-      );
-      setHref('dashboard-next-link', '#/coffees');
-    }
-
-    showRitual(summary, token);
-    const last = summary.recent?.[0];
-    if (last?.rating && summary.today) setText('dashboard-main-note', 'Última avaliação · ' + last.rating + '/5');
-    if (last && summary.pick) {
-      setText(
-        'dashboard-next-title',
-        last.rating >= 4
-          ? 'Repita o que deu certo'
-          : last.rating
-            ? 'Ajuste uma variável por vez'
-            : 'O que achou da última xícara?',
-      );
-      setText(
-        'dashboard-next-copy',
-        last.rating >= 4
-          ? 'Use a mesma dose e moagem de ' + (last.recipe || 'seu último preparo') + ' como referência.'
-          : last.rating
-            ? 'Mantenha a dose. Se ficou amargo, teste uma moagem mais grossa. Se ficou ácido, tente uma mais fina.'
-            : 'Registre as notas de ' +
-              (last.coffee || 'seu café') +
-              ' para comparar com o próximo preparo.',
-      );
-      setHref('dashboard-next-link', last.rating ? '#/recipes' : '#/sensory');
-    }
-    renderOnboardingSteps({
-      coffeesCount: summary.coffees,
-      stockCount: summary.stock,
-      recipesCount: summary.recipes,
-      extractionsCount: Number(summary.has_extractions),
-    });
+    const summary = await apiFetch('/api/dashboard', {cache:'no-store'});
+    if (!valid()) return;
+    done = true;
+    renderSummary(summary, token);
+    message('');
+    await saveOfflineCache('/api/dashboard',summary);
   } catch (err) {
-    if (token !== state.token || id !== loadId) return;
+    await preview;
+    if (!valid()) return;
+    if (saved) {
+      message(saved + (navigator.onLine ? ' · Atualização indisponível' : ' · Sem conexão'));
+      return;
+    }
+    message('');
     view.classList.add('summary-failed');
     errorPanel.hidden = false;
     errorPanel.querySelector('p').textContent =
@@ -198,6 +152,86 @@ async function fetchAndRenderDashboard() {
       view.querySelector('.dashboard-grid').inert = false;
     }
   }
+}
+
+function renderSummary(summary, token) {
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+  const setHref = (id, href) => {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute('href', href);
+  };
+
+  setText('dashboard-main-metric', String(summary.today));
+  setText(
+    'dashboard-main-note',
+    summary.today > 0
+      ? 'Avalie sua última xícara no Diário Sensorial.'
+      : 'Escolha uma receita para começar o preparo guiado.',
+  );
+  setText('dashboard-fav-coffee', summary.favorite || (summary.coffees ? 'Nenhum favorito. Toque para escolher.' : 'Cadastre seu primeiro grão'));
+  setText('dashboard-low-stock', summary.low_stock === 1 ? '1 item' : summary.low_stock + ' itens');
+  setText('dashboard-recipes-count', String(summary.recipes));
+
+  if (summary.low_stock > 0) {
+    setText('dashboard-next-title', 'Revise o estoque antes do próximo preparo');
+    setText(
+      'dashboard-next-copy',
+      `${summary.low_name || 'Um café'} está no limite ou abaixo dele. Ajuste a quantidade ou registre uma compra.`,
+    );
+    setHref('dashboard-next-link', '#/stock');
+  } else if (summary.recipes > 0) {
+    setText('dashboard-next-title', 'Escolha uma receita salva');
+    setText(
+      'dashboard-next-copy',
+      'Escolha uma receita, use o modo guiado e deixe o Coffee Lab registrar o resultado.',
+    );
+    setHref('dashboard-next-link', '#/recipes');
+  } else if (summary.coffees > 0) {
+    setText('dashboard-next-title', 'Transforme seu grão em receita');
+    setText('dashboard-next-copy', 'Defina as quantidades de café e água para repetir o preparo.');
+    setHref('dashboard-next-link', '#/recipes');
+  } else {
+    setText('dashboard-next-title', 'Comece pela biblioteca de cafés');
+    setText(
+      'dashboard-next-copy',
+      'Cadastre seu primeiro grão para liberar estoque, receitas e estatísticas mais interessantes.',
+    );
+    setHref('dashboard-next-link', '#/coffees');
+  }
+
+  showRitual(summary, token);
+  const last = summary.recent?.[0];
+  if (last?.rating && summary.today) setText('dashboard-main-note', 'Última avaliação · ' + last.rating + '/5');
+  if (last && summary.pick) {
+    setText(
+      'dashboard-next-title',
+      last.rating >= 4
+        ? 'Repita o que deu certo'
+        : last.rating
+          ? 'Ajuste uma variável por vez'
+          : 'O que achou da última xícara?',
+    );
+    setText(
+      'dashboard-next-copy',
+      last.rating >= 4
+        ? 'Use a mesma dose e moagem de ' + (last.recipe || 'seu último preparo') + ' como referência.'
+        : last.rating
+          ? 'Mantenha a dose. Se ficou amargo, teste uma moagem mais grossa. Se ficou ácido, tente uma mais fina.'
+          : 'Registre as notas de ' +
+            (last.coffee || 'seu café') +
+            ' para comparar com o próximo preparo.',
+    );
+    setHref('dashboard-next-link', last.rating ? '#/recipes' : '#/sensory');
+  }
+  renderOnboardingSteps({
+    coffeesCount: summary.coffees,
+    stockCount: summary.stock,
+    recipesCount: summary.recipes,
+    extractionsCount: Number(summary.has_extractions),
+  });
 }
 
 function renderOnboardingSteps({ coffeesCount, stockCount, recipesCount, extractionsCount }) {

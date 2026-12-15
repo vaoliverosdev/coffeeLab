@@ -51,12 +51,15 @@ def live():
 
 @router.get("/health/ready", include_in_schema=False)
 def ready():
+    begin = monotonic()
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1 FROM alembic_version")).scalar_one()
     except Exception:
         return JSONResponse({"status":"unavailable"}, status_code=503, headers={"Cache-Control":"no-store"})
-    return live()
+    response = live()
+    response.headers["Server-Timing"] = f"db;dur={(monotonic()-begin)*1000:.1f}"
+    return response
 
 
 @router.get("/api/ops/metrics", include_in_schema=False)

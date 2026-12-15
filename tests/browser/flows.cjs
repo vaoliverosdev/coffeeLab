@@ -46,6 +46,19 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await api('coffees','POST',{name:'Arara',origin:'BR',roastery:'Lab'});
   const [stock] = await api('stock');
   await api('stock/'+stock.id,'PUT',{current_quantity:200});
+  await page.waitForFunction(async () => {
+    const { getOfflineCache } = await import('/static/js/offline/cache.js');
+    return !!(await getOfflineCache('/api/dashboard'));
+  });
+  let unblock;
+  const slow = new Promise(resolve => {unblock = resolve;});
+  await page.route('**/api/v1/dashboard', async route => {await slow; await route.continue();});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('#summary-sync').filter({hasText:'Resumo salvo'}).waitFor();
+  assert.equal(await page.locator('.dashboard-grid').evaluate(el=>el.inert),false);
+  unblock();
+  await page.waitForSelector('#summary-sync',{state:'hidden'});
+  await page.unroute('**/api/v1/dashboard');
   await page.goto(base + '/#/coffees');
   await page.click('[data-coffee="toggleFav"]');
   await page.waitForSelector('[data-coffee="toggleFav"][aria-pressed=true]');

@@ -134,7 +134,7 @@ async function saveOfflineCache(endpoint, data) {
   }
 }
 
-async function getOfflineCache(endpoint) {
+async function getOfflineCache(endpoint, withDate = false) {
   const owner = getCurrentUserCacheKey();
   if (!state.token || owner === 'anonymous' || localStorage.getItem('coffee_lab_token') !== state.token) return null;
   try {
@@ -158,7 +158,7 @@ async function getOfflineCache(endpoint) {
 
         console.log('[Offline] Cache encontrado:', cacheKey);
 
-        resolve(result.data);
+        resolve(withDate ? {data:result.data, updatedAt:result.updatedAt} : result.data);
       };
 
       request.onerror = () => {

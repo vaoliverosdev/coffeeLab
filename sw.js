@@ -1,17 +1,17 @@
-const CACHE_NAME = "coffee-lab-v18.45";
+const CACHE_NAME = "coffee-lab-v18.46";
 
 const APP_SHELL = [
     "/static/js/features/cold.js",
     "/static/icons/moka-iced.webp",
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.45",
-    "/static/css/catalog.css?v=18.45",
-    "/static/css/preparation.css?v=18.45",
-    "/static/css/barista.css?v=18.45",
-    "/static/css/components.css?v=18.45",
-    "/static/css/responsive.css?v=18.45",
-    "/static/js/app.js?v=18.45",
+    "/static/css/style.css?v=18.46",
+    "/static/css/catalog.css?v=18.46",
+    "/static/css/preparation.css?v=18.46",
+    "/static/css/barista.css?v=18.46",
+    "/static/css/components.css?v=18.46",
+    "/static/css/responsive.css?v=18.46",
+    "/static/js/app.js?v=18.46",
     "/static/js/features/calculator.js",
     "/static/js/shared/actions.js",
     "/static/js/features/auth.js",
@@ -72,7 +72,7 @@ self.addEventListener("activate", (event) => {
             .then((cacheNames) =>
                 Promise.all(
                     cacheNames
-                        .filter((cacheName) => cacheName !== CACHE_NAME)
+                        .filter(name => name.startsWith("coffee-lab-v") && name !== CACHE_NAME)
                         .map((cacheName) => caches.delete(cacheName))
                 )
             )
@@ -88,7 +88,7 @@ self.addEventListener("fetch", (event) => {
     const url = new URL(request.url);
 
     if (url.origin !== self.location.origin) return;
-    if (url.pathname.startsWith("/api/")) return;
+    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/health/")) return;
 
     if (url.pathname === "/static/manifest.json" || url.pathname === "/favicon.ico") {
         event.respondWith(installationResource(request, url.pathname === "/favicon.ico"
@@ -97,15 +97,14 @@ self.addEventListener("fetch", (event) => {
     }
 
     if (request.mode === "navigate") {
-        // Avoid waiting for a sleeping backend when the installed shell is available.
-        const cached = caches.open(CACHE_NAME).then(cache => cache.match("/static/index.html"));
-        const online = networkFirst(request, "/static/index.html");
-        event.waitUntil(online.then(() => undefined));
-        const timeout = new Promise(resolve => setTimeout(resolve, 1400));
-        event.respondWith(Promise.race([online, timeout.then(() => cached)]).then(r => r || online));
+        event.respondWith(installedAsset(request, "/static/index.html"));
         return;
     }
-
+    if (APP_SHELL.includes(url.pathname + url.search)) {
+        event.respondWith(installedAsset(request, request));
+        return;
+    }
+    if (!url.pathname.startsWith("/static/")) return;
     event.respondWith(staleWhileRevalidate(request));
 });
 
@@ -179,22 +178,15 @@ async function installationResource(request, fallbackPath) {
     }
 }
 
-async function networkFirst(request, fallbackPath) {
-    const cache = await caches.open(CACHE_NAME);
-
+// The install step versions HTML and modules together. Never overwrite a
+// working shell with a hosting provider's temporary startup document.
+async function installedAsset(request, key) {
     try {
-        const response = await fetch(request);
-        if (response && response.ok) {
-            if (new URL(request.url).pathname === "/") await cache.put(fallbackPath, response.clone()).catch(() => {});
-        }
-        return response;
-    } catch {
-        return (
-            (await cache.match(request)) ||
-            (await cache.match(fallbackPath)) ||
-            (await cache.match("/"))
-        );
-    }
+        const cache = await caches.open(CACHE_NAME);
+        const hit = await cache.match(key);
+        if (hit) return hit;
+    } catch { /* Storage may be unavailable in private browsing. */ }
+    return fetch(request);
 }
 
 async function staleWhileRevalidate(request) {

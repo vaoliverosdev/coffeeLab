@@ -83,10 +83,10 @@ async def add_security_headers(request: Request, call_next):
         if request.url.path.startswith(("/api/", "/health/")):
             operations.record(request, status, elapsed, error)
     response.headers["X-Request-ID"] = request.state.request_id
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith(("/api/", "/health/")):
         if request.url.path.startswith(("/api/auth/", "/api/v1/auth/")):
             response.headers["Cache-Control"] = "private, no-store"
-        response.headers["Server-Timing"] = f"app;dur={elapsed:.1f}"
+        response.headers.append("Server-Timing", f"app;dur={elapsed:.1f}")
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Content-Security-Policy", "object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
