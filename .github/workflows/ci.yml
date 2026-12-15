@@ -93,9 +93,13 @@ jobs:
         run: |
           export SECRET_KEY="$(openssl rand -hex 32)"
           export OPS_METRICS_TOKEN="$(openssl rand -hex 32)"
-          python -m uvicorn main:app --host 127.0.0.1 --port 8101 --no-access-log &
-          server=$!
-          trap 'kill "$server" || true' EXIT
+          docker build -t coffee-lab:ci .
+          docker run -d --name coffee-staging --network host --memory=512m --cpus=0.5 \
+            --read-only --tmpfs /tmp:rw,nosuid,size=32m -e PORT=8101 -e APP_ENV \
+            -e SECRET_KEY -e OPS_METRICS_TOKEN -e PUBLIC_BASE_URL -e ALLOWED_ORIGINS \
+            -e DATABASE_URL coffee-lab:ci
+          trap 'docker logs --tail 15 coffee-staging; docker rm -f coffee-staging' EXIT
+          test "$(docker exec coffee-staging id -u)" = 10001
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$PUBLIC_BASE_URL/health/ready"
           python ops/staging.py
 
