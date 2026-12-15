@@ -44,11 +44,12 @@ async def lifespan(app: FastAPI):
     await asyncio.to_thread(migrate)
     stop = asyncio.Event()
     worker = asyncio.create_task(watch(stop))
+    monitor = asyncio.create_task(operations.log_summary(stop))
     try:
         yield
     finally:
         stop.set()
-        await worker
+        await asyncio.gather(worker, monitor)
 
 
 app = FastAPI(title="Coffee Lab", version="1.0.0", lifespan=lifespan)
@@ -88,6 +89,7 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Server-Timing"] = f"app;dur={elapsed:.1f}"
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Content-Security-Policy", "object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
     response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")

@@ -403,3 +403,17 @@ def test_domain_inputs_reject_impossible_values():
             json={"total_time": 0, "rating": 6},
         )
         assert invalid_extraction.status_code == 422
+
+
+def test_google_erasure_requires_matching_identity(monkeypatch):
+    reset_database()
+    mock_google(monkeypatch)
+    with TestClient(main.app) as client:
+        token = client.post("/api/auth/google", json={"credential":"test"}).json()["access_token"]
+        headers = {"Authorization":"Bearer "+token}
+        payload = {"confirm":"EXCLUIR", "credential":"test"}
+        mock_google(monkeypatch, sub="someone-else")
+        assert client.request("DELETE", "/api/auth/account", headers=headers, json=payload).status_code == 403
+        mock_google(monkeypatch)
+        assert client.request("DELETE", "/api/auth/account", headers=headers, json=payload).is_success
+        assert client.get("/api/auth/me", headers=headers).status_code == 401

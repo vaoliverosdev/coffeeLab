@@ -1255,3 +1255,17 @@ def test_privacy_sessions_and_erasure():
         assert [c["name"] for c in client.get("/api/coffees", headers=other).json()] == ["Unrelated"]
         assert client.post("/api/auth/sign-out", headers=other).is_success
         assert client.get("/api/auth/me", headers=other).status_code == 401
+
+
+def test_operational_metrics_are_private(monkeypatch):
+    secret = uuid4().hex
+    monkeypatch.setenv("OPS_METRICS_TOKEN", secret)
+    with TestClient(app) as client:
+        assert client.get("/health/live").is_success
+        assert client.get("/health/ready").is_success
+        assert client.get("/api/ops/metrics").status_code == 404
+        headers = {"X-Ops-Token":secret}
+        report = client.get("/api/ops/metrics", headers=headers)
+        assert report.json()["samples"] > 0 and "pool" in report.json()
+        assert secret not in report.text
+        assert "no-store" in report.headers["cache-control"]

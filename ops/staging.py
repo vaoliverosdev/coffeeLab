@@ -13,7 +13,7 @@ def exercise():
         verification = user["dev_verification_url"].split("token=")[1]
         client.post("/api/auth/verify-email",json={"token": verification}).raise_for_status()
         token = client.post("/api/auth/login",json=login).raise_for_status().json()["access_token"]
-        client.headers.update(Authorization="Bearer " + token)
+        client.headers["Authorization"] = "Bearer " + token
         coffee = client.post("/api/coffees",json={"name":"Colina","roastery":"Lab","origin":"BR"}).raise_for_status().json()
         for _ in range(5):
             client.post("/api/extractions",json={"coffee_id":coffee["id"],"total_time":120}).raise_for_status()

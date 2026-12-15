@@ -1,4 +1,5 @@
 """Process-local telemetry. Exclude URLs, parameters, headers and exception messages."""
+import asyncio
 from collections import Counter, deque
 from datetime import datetime, timezone
 import json
@@ -64,6 +65,10 @@ def metrics(request: Request):
     supplied = request.headers.get("X-Ops-Token", "")
     if len(secret) < 32 or not secrets.compare_digest(secret.encode(), supplied.encode()):
         raise HTTPException(404, "Indisponível.")
+    return JSONResponse(snapshot(), headers={"Cache-Control":"private, no-store"})
+
+
+def snapshot():
     with lock:
         samples = sorted(latencies)
         report = dict(statuses=dict(counts), recent_errors=list(incidents),
@@ -75,4 +80,15 @@ def metrics(request: Request):
         report["peak_rss_kib"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     except ImportError:
         pass
-    return JSONResponse(report, headers={"Cache-Control":"private, no-store"})
+    return report
+
+
+async def log_summary(stop):
+    while not stop.is_set():
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=300)
+        except asyncio.TimeoutError:
+            report = snapshot()
+            report.pop("recent_errors")
+            report.update(event="process_summary", time=datetime.now(timezone.utc).isoformat())
+            logger.info(json.dumps(report, separators=(",", ":")))

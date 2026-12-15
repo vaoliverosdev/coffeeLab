@@ -569,3 +569,22 @@ psql -d coffee_recovery -c 'SELECT count(*) FROM users'
 ```
 
 Confira as contagens e amostras de saldo, histórico, fotos e preparos em andamento. Registre o tempo de restauração e a data da cópia. Valide a aplicação isolada antes de decidir qualquer troca de banco.
+
+
+## Segurança e privacidade (18.45)
+
+Será necessário entrar novamente. Os tokens anteriores à migração 017 não estão no registro de sessões. A PWA solicita o modo de navegador com X-Coffee-Session. O JWT permanece em cookie HttpOnly, SameSite Strict e Secure em produção. O marcador no navegador precisa corresponder ao cookie. Integrações com Bearer ainda recebem um token por login e precisam protegê-lo. Sessões duram sete dias e o servidor valida cada uma na mesma consulta da conta.
+
+Em Perfil → Dispositivos e privacidade, cada login mostra navegador, plataforma aproximada e datas de entrada e vencimento. A revogação vale para novas consultas ao servidor. Um aparelho sem conexão pode continuar exibindo informações armazenadas. Sair offline não encerra a sessão remota. Use outro aparelho para revogá-la. Após trocar a senha ou sair de todos os dispositivos, reative o push se necessário.
+
+A exportação em JSON inclui dados sincronizados, com binários em Base64. A conta pode gerar até três arquivos por hora. O arquivo contém dados privados. Para excluir a conta, digite EXCLUIR e confirme com a senha atual ou, para contas exclusivamente Google, com a identidade vinculada. A operação remove dados ativos e as conversas das publicações excluídas. Não recupera informações já copiadas ou compartilhadas por terceiros. Backups e logs seguem a retenção de seus respectivos serviços.
+
+Antes do lançamento, revisar com profissional de privacidade as finalidades, bases legais, prazos de retenção, operadores externos (incluindo IA), transferências, solicitações de titulares, resposta a incidentes e tratamento de exclusões durante uma recuperação de backup. A implementação não certifica conformidade jurídica.
+
+## Operação (7.5)
+
+- O CI restaura um PostgreSQL de teste e inicia uma homologação temporária em loopback. Executa 80 consultas com oito clientes concorrentes, valida respostas, exige p95 abaixo de 3 segundos e verifica a exportação e a exclusão da conta fictícia. O resultado mede o executor de CI.
+- O serviço expõe /health/live e /health/ready. A segunda rota exige acesso ao banco. O workflow Coffee Lab availability verifica a versão pública a cada seis horas, incluindo a recusa de acesso sem login. Falhas aparecem no GitHub Actions. Esse intervalo reduz chamadas ao plano gratuito e não garante detecção imediata.
+- Os logs estruturados de API incluem rota parametrizada, status, duração até os cabeçalhos e X-Request-ID. O resumo do processo é emitido a cada cinco minutos enquanto o servidor fica ativo. Consulte os logs no Render. Para consultar o resumo e os últimos 30 erros 5xx por processo, configure OPS_METRICS_TOKEN aleatório de pelo menos 32 caracteres no servidor e envie em X-Ops-Token para /api/ops/metrics. Sem segredo, a rota responde 404. Nunca inclua essa chave na PWA. O p95 usa até 1024 solicitações recentes. Reiniciar limpa os contadores em memória.
+- render.yaml define publicação após aprovação do CI e verificação de prontidão para serviços geridos pelo Blueprint. Serviços criados manualmente precisam de configurações equivalentes no painel. Use --no-access-log no Uvicorn para evitar registros padrão com URLs completas.
+- Para reverter o código, restrinja o ambiente GitHub render-recovery à main, configure aprovação de um responsável e secrets RENDER_API_KEY e RENDER_SERVICE_ID com privilégio mínimo. Execute Render recovery com o ID de um deploy anterior desativado e compatível com o banco. Verifique a saúde e os fluxos após a reversão. O workflow não desfaz migrações. Corrija também a main antes de publicar de novo. Sem as credenciais, use a reversão do painel do Render.

@@ -1,6 +1,7 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from usage_limits import check_auth_rate_limit
 from fastapi.responses import Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -15,10 +16,13 @@ router = APIRouter()
 
 @router.post("/api/auth/me/avatar")
 async def upload_avatar(
+    request: Request,
     file: UploadFile = File(...),
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
+    u = await get_current_user(db, token=authorization)
+    check_auth_rate_limit(db, request, "avatar", account=u.id, limit=12, minutes=10)
     u = await get_current_user(db, token=authorization)
     data = await prepare_upload(file, avatar=True)
     user = db.query(User).filter_by(id=u.id).with_for_update().one()
