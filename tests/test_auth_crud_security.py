@@ -1319,3 +1319,11 @@ def test_northflank_origin(monkeypatch):
         assert get_settings().allowed_origins == "https://coffee.example.com"
     finally:
         get_settings.cache_clear()
+
+
+def test_deployed_revision_header(monkeypatch):
+    from backend.operations import live
+    monkeypatch.setenv("NF_DEPLOYMENT_SHA", "a"*40)
+    assert live().headers["X-Coffee-Revision"] == "a"*40
+    monkeypatch.setenv("NF_DEPLOYMENT_SHA", "invalid")
+    assert "X-Coffee-Revision" not in live().headers

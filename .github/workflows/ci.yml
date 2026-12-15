@@ -161,7 +161,7 @@ jobs:
 
   promote:
     name: Promote validated main to Northflank
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.NORTHFLANK_PROMOTE == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'vaoliverosdev/coffeeLab' && vars.NORTHFLANK_PROMOTE != 'false'
     needs: [python, postgres, javascript, browser]
     runs-on: ubuntu-24.04
     permissions:
@@ -177,3 +177,32 @@ jobs:
           test "$(gh api "$repo/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
           gh api --method PATCH "$repo/git/refs/heads/deploy/northflank" \
             -f sha="$GITHUB_SHA" -F force=false --silent
+
+  verify-northflank:
+    name: Confirm deployed revision and database
+    needs: promote
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 12
+    steps:
+      - name: Wait for the tested commit on Northflank
+        env:
+          BASE: ${{ vars.COFFEE_LAB_URL || 'https://p01--coffee-lab--z6fy6grlsgby.code.run' }}
+        run: |
+          set -euo pipefail
+          base="${BASE%/}"
+          [[ "$base" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || exit 1
+          for attempt in {1..50}; do
+            if curl -fsS --max-time 8 -D headers -o health "$base/health/live" &&
+               tr -d '\r' < headers | grep -iqx "x-coffee-revision: $GITHUB_SHA" &&
+               jq -e '.status=="ok"' health > /dev/null; then
+              curl -fsS --retry 3 --max-time 20 "$base/health/ready" | jq -e '.status=="ok"'
+              test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "$base/api/v1/dashboard")" = 401
+              curl -fsS --max-time 20 "$base/sw.js" | grep -F 'coffee-lab-v' > /dev/null
+              echo "Confirmed $GITHUB_SHA at $base"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Northflank has not confirmed this revision. Inspect Builds and Deployments."
+          exit 1

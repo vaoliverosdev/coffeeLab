@@ -6,6 +6,7 @@ import json
 import logging
 from math import ceil
 import os
+import re
 import secrets
 from threading import Lock
 from time import monotonic, process_time
@@ -46,7 +47,11 @@ def record(request, status, elapsed, error=None):
 
 @router.get("/health/live", include_in_schema=False)
 def live():
-    return JSONResponse({"status":"ok"}, headers={"Cache-Control":"no-store"})
+    headers = {"Cache-Control": "no-store"}
+    revision = os.getenv("NF_DEPLOYMENT_SHA", "")
+    if re.fullmatch(r"[0-9a-f]{40}", revision):
+        headers["X-Coffee-Revision"] = revision
+    return JSONResponse({"status":"ok"}, headers=headers)
 
 
 @router.get("/health/ready", include_in_schema=False)

@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Check service, database readiness and API without user data
         env:
-          TARGET: ${{ inputs.candidate || vars.COFFEE_LAB_URL || 'https://coffee-lab.onrender.com' }}
+          TARGET: ${{ inputs.candidate || vars.COFFEE_LAB_URL || 'https://p01--coffee-lab--z6fy6grlsgby.code.run' }}
         run: |
           base="${TARGET%/}"
           [[ "$base" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || exit 1

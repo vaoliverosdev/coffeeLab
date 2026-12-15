@@ -295,7 +295,7 @@ Antes de publicar:
 - Configure `SECRET_KEY` forte.
 - Restrinja CORS para os dominios reais.
 - Use NeonDB com SSL.
-- Configure `PUBLIC_BASE_URL` com a URL publica do app, por exemplo `https://coffee-lab.onrender.com`.
+- Configure `PUBLIC_BASE_URL` com a URL publica do app, por exemplo `https://p01--coffee-lab--z6fy6grlsgby.code.run`.
 - Configure SMTP para verificacao de e-mail e recuperacao de senha:
   - `SMTP_HOST`
   - `SMTP_PORT`
@@ -538,7 +538,7 @@ O job Playwright em `.github/workflows/ci.yml` inicia a API em loopback com SQLi
 
 ## Arquitetura (18.42)
 
-Consulte as [decisões do backend e frontend](docs/architecture.md) e o [OpenAPI v1](https://coffee-lab.onrender.com/api/v1/openapi.json).
+Consulte as [decisões do backend e frontend](docs/architecture.md) e o [OpenAPI v1](https://p01--coffee-lab--z6fy6grlsgby.code.run/api/v1/openapi.json).
 
 
 ## Banco de dados (18.44)
@@ -591,5 +591,7 @@ Antes do lançamento, revisar com profissional de privacidade as finalidades, ba
 
 
 ## Hospedagem em Docker (7.6)
+
+[Coffee Lab no Northflank](https://p01--coffee-lab--z6fy6grlsgby.code.run) é o endereço principal. O Render permanece disponível durante a validação. Antes de trocar de endereço, sincronize os registros offline no aparelho de origem.
 
 Consulte o [guia de implantação e reversão no Northflank](docs/northflank.md). Mantenha a origem anterior durante a validação e a sincronização das filas offline.
