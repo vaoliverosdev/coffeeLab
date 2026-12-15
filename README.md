@@ -588,3 +588,8 @@ Antes do lançamento, revisar com profissional de privacidade as finalidades, ba
 - Os logs estruturados de API incluem rota parametrizada, status, duração até os cabeçalhos e X-Request-ID. O resumo do processo é emitido a cada cinco minutos enquanto o servidor fica ativo. Consulte os logs no Render. Para consultar o resumo e os últimos 30 erros 5xx por processo, configure OPS_METRICS_TOKEN aleatório de pelo menos 32 caracteres no servidor e envie em X-Ops-Token para /api/ops/metrics. Sem segredo, a rota responde 404. Nunca inclua essa chave na PWA. O p95 usa até 1024 solicitações recentes. Reiniciar limpa os contadores em memória.
 - render.yaml define publicação após aprovação do CI e verificação de atividade sem consulta ao banco para serviços geridos pelo Blueprint. Serviços criados manualmente precisam de configurações equivalentes no painel. Use --no-access-log no Uvicorn para evitar registros padrão com URLs completas.
 - Para reverter o código, restrinja o ambiente GitHub render-recovery à main, configure aprovação de um responsável e secrets RENDER_API_KEY e RENDER_SERVICE_ID com privilégio mínimo. Execute Render recovery com o ID de um deploy anterior desativado e compatível com o banco. Verifique a saúde e os fluxos após a reversão. O workflow não desfaz migrações. Corrija também a main antes de publicar de novo. Sem as credenciais, use a reversão do painel do Render.
+
+
+## Hospedagem em Docker (7.6)
+
+Consulte o [guia de implantação e reversão no Northflank](docs/northflank.md). Mantenha a origem anterior durante a validação e a sincronização das filas offline.
