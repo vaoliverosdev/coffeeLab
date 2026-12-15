@@ -9,7 +9,7 @@ const dialog = el('sync-center');
 let busy = false;
 let timer;
 let controller;
-const stamp = value => new Date(value).toLocaleString('pt-BR');
+const stamp = value => new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 const endpointOf = row => row.endpoint || row.url;
 const isAdjustment = row => row.method === 'PUT' && /^\/api\/stock\/\d+$/.test(endpointOf(row)) &&
   row.body?.current_quantity != null;
@@ -27,7 +27,7 @@ async function send(row, owner) {
   if (!/^\/api\/[a-z0-9_/-]+(?:\?.*)?$/i.test(endpoint) || endpoint.includes('//')) {
     return { failedPermanently: true, status: 400 };
   }
-  const body = structuredClone(row.body);
+  const body = !Array.isArray(row.body) && row.body && typeof row.body === 'object' ? { ...row.body } : row.body;
   const refill = /^\/api\/stock\/\d+\/refill\?/.test(endpoint);
   if (refill && !new URLSearchParams(endpoint.split('?')[1]).has('operation_id')) {
     endpoint += '&operation_id=' + encodeURIComponent(row.id);
@@ -150,11 +150,12 @@ async function review(row, owner) {
     if (!owner.valid() || !dialog.open) return;
     const item = items.find(s => '/api/stock/' + s.id === endpointOf(row));
     if (!item?.updated_at) return showToast('Estoque indisponível. Confira o cadastro.', 'error');
+    const minimum = row.body.min_quantity == null ? '' : ' e mínimo de ' + row.body.min_quantity + ' g';
     const question = item.coffee.name + ' · ' + item.current_quantity + ' g no servidor.\n' +
-      'Substituir por ' + row.body.current_quantity + ' g e mínimo de ' + row.body.min_quantity + ' g?';
+      'Substituir por ' + row.body.current_quantity + ' g' + minimum + '?';
     if (!confirm(question)) return;
     await run(row.id, (rows, i) => {
-      if (!rows[i].stockConflict) return false;
+      if (!rows[i].stockConflict || JSON.stringify(rows[i]) !== JSON.stringify(row)) return false;
       rows[i].body.expected_updated_at = item.updated_at;
       Object.assign(rows[i], { failedPermanently: false, stockConflict: false, nextAt: 0 });
       return true;
@@ -229,7 +230,7 @@ window.addEventListener('offline', refresh);
 window.addEventListener('online', async () => {
   refresh();
   await run();
-  if (activeAccount()) { route(); refreshNotifications({ notify: true }); }
+  if (activeAccount()) { if (!dialog.open) route(); refreshNotifications({ notify: true }); }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 window.addEventListener('DOMContentLoaded', refresh);

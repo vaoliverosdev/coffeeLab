@@ -9,6 +9,7 @@ test('Mobile review of 18.39',async()=>{
  const p=await context.newPage();
  p.setDefaultTimeout(4000);
  p.on('pageerror',e=>console.log('MOBILE error',e.message));
+ await context.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined}));
  const ctx=b.contexts()[0], second=await ctx.newPage();
  let sends=0,adjusts=0;
  await ctx.route('**/*',async route=>{
@@ -23,7 +24,7 @@ test('Mobile review of 18.39',async()=>{
  if(name.startsWith('/api/'))return route.fulfill({json:[]});
  return route.abort();
  });
- const key='coffee_lab_offline_queue:1';
+ 
  for(const page of [p,second]){
  await page.goto('http://localhost/#/profile');
  await page.evaluate(async()=>{
