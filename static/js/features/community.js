@@ -14,7 +14,7 @@ const put = (path) => api(path, { method: 'PUT' });
 const btn = (act, title, attrs = '') =>
   `<button type="button" data-act="${act}" ${attrs}>${title}</button>`;
 const stamp = (value) =>
-  new Date(value + 'Z').toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  new Date(value + 'Z').toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 let mode = 'all';
 let handle = null;
 let revision = 0;

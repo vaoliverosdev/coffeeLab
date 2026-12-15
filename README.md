@@ -516,3 +516,10 @@ Abra **Menu → Sincronização** ou toque em **Revisar** no aviso de pendência
 - Com o app aberto e conectado, falhas temporárias elegíveis aguardam 5, 10, 20 segundos e assim por diante até 5 minutos, respeitando esperas maiores solicitadas pelo servidor. Envios de criação sem chave de operação e sem confirmação exigem conferência manual para evitar duplicação.
 - A fila permanece no navegador após sair. Entre novamente com a mesma conta. Limpar os dados locais ou desinstalar o navegador pode apagar pendências.
 - As abas coordenam envios por conta via Web Locks. Em navegadores sem esse recurso, uma transação IndexedDB coordena a reserva temporária. Preparos e reabastecimentos mantêm o identificador da operação no reenvio.
+
+## Revisão da comunidade (18.40)
+
+- Em Comunidade → Meus comentários, veja e exclua suas respostas mesmo com o perfil privado. A lista mostra apenas o que você escreveu, sem expor a publicação original.
+- Dentro do aplicativo, bloquear interrompe os vínculos de seguidor nos dois sentidos e oculta as interações entre as contas. Desbloquear não restaura os vínculos. O cartão público continua acessível sem login pelo link. Para ocultá-lo de todos, desative o perfil público.
+- Excluir uma publicação remove o conteúdo e os comentários da comunidade, limpa alertas e marcações vinculados e encerra denúncias da conversa. O registro original no diário permanece intacto.
+- As datas da comunidade e os desafios das notificações seguem o horário de São Paulo.

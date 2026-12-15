@@ -589,6 +589,8 @@ def test_repeat_uses_original_dose_and_isolation():
         assert info["recorded"] and info["available"] == info["dose"] == 15
         assert info["historical"] and info["water"] == 240 and info["previous_water"] == 236.5
         assert info["recipe"]["method"] == "V60"
+        cards = client.get("/api/community/sources/brew", headers=auth).json()
+        assert cards[0]["card"]["method"] == "V60"
         saved = client.get(url, headers=auth).json()[0]
         assert saved["actual_water"] == 236.5 and saved["planned_water"] == 240
         assert saved["recipe"]["name"] == "V60 claro"
@@ -964,6 +966,21 @@ def test_community_visibility_and_moderation(monkeypatch):
         assert "secret" not in str(choice)
         assert client.post(posts,headers=a,json={"kind":"taste","source":taste["id"],"body":"Prova"}).is_success
         assert len(feed(b)[0]["card"]["scores"]) == 5
+
+        # Deleting the thread clears comments, their reports, saves and alerts.
+        root = feed(b)[0]["id"]
+        replies = posts + f"/{root}/comments"
+        assert client.post(replies,headers=b,json={"body":"Gostei!"}).is_success
+        reply = client.get(replies,headers=a).json()[0]["id"]
+        assert "comment" in alerts()
+        assert client.post(url+f"/entries/{reply}/report",headers=c,json={"reason":"Spam"}).is_success
+        assert moderation_alerts(c)
+        assert client.put(posts+f"/{root}/marks/save?enabled=true",headers=b).is_success
+        assert client.delete(url+f"/entries/{root}",headers=a).is_success
+        assert not alerts() and not moderation_alerts(c)
+        assert not feed(b,"comments") and not feed(b,"saved")
+        assert client.get(replies,headers=b).status_code == 404
+        assert client.get(url+"/sources/taste",headers=a).json()[0]["id"] == taste["id"]
 
 
 def test_discovery_inbox(monkeypatch):
