@@ -1,5 +1,16 @@
 const test=require('node:test'), fs=require('node:fs'), os=require('node:os'), path=require('node:path');
 test('Mobile review of 18.40',async()=>{
+ for(let i=0;i<16;i++){
+ const base='https://coffee-lab.onrender.com';
+ try{
+ const get=async path=>(await fetch(base+path,{signal:AbortSignal.timeout(10000)})).text();
+ const [sw,html,api]=await Promise.all(['/sw.js','/','/openapi.json'].map(get));
+ const mode=JSON.parse(api).paths['/api/community/posts'].get.parameters.find(p=>p.name==='mode');
+ if(sw.includes('coffee-lab-v18.40')&&html.includes('Meus comentários')&&mode.schema.enum.includes('comments')){console.log('MOBILE published 18.40 confirmed');break}
+ }catch{}
+ if(i===15)throw Error('Render version not confirmed');
+ await new Promise(r=>setTimeout(r,8000))
+ }
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mobile-'));
  require('node:child_process').execFileSync('npm',['install','--prefix',dir,'--ignore-scripts','--no-audit','--no-fund','playwright-core@1.51.1']);
  const {chromium}=require(dir+'/node_modules/playwright-core');
