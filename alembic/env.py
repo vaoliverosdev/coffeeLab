@@ -10,7 +10,7 @@ import usage_limits  # register usage tables
 config = context.config
 settings = get_settings()
 
-if config.config_file_name is not None:
+if config.config_file_name is not None and "connection" not in config.attributes:
     try:
         fileConfig(config.config_file_name)
     except KeyError:
@@ -37,6 +37,11 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    if "connection" in config.attributes:
+        context.configure(connection=config.attributes["connection"], target_metadata=target_metadata)
+        with context.begin_transaction():
+            context.run_migrations()
+        return
     configuration = config.get_section(config.config_ini_section, {})
     configuration["sqlalchemy.url"] = get_url()
     connectable = engine_from_config(

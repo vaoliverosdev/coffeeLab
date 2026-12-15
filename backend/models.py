@@ -61,6 +61,7 @@ class User(Base):
 
 class Coffee(Base):
     __tablename__ = "cafes"
+    __table_args__ = (Index("ix_cafes_lookup", "user_id", "name", "id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(
@@ -124,6 +125,7 @@ class StockAudit(Base):
 
 class StockMovement(Base):
     __tablename__ = "stock_movements"
+    __table_args__ = (Index("ix_stock_movements_lookup", "stock_id", "created_at", "id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     stock_id: Mapped[int] = mapped_column(
@@ -235,6 +237,7 @@ class BrewComparison(Base):
 
 class ExtractionReceipt(Base):
     __tablename__ = "extraction_receipts"
+    __table_args__ = (Index("ix_extraction_receipts_lookup", "user_id", "extraction_id"),)
 
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
@@ -247,6 +250,7 @@ class ExtractionReceipt(Base):
 
 class SensoryLog(Base):
     __tablename__ = "sensory_logs"
+    __table_args__ = (Index("ix_sensory_logs_lookup", "user_id", "extraction_id", "coffee_id", "created_at", "id"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(

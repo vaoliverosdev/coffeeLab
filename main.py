@@ -12,12 +12,10 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.api import failure, install_api
 from backend.bootstrap import (
-    ensure_auth_columns,
-    ensure_history_index,
+    migrate,
     get_allowed_origins,
 )
 from backend.config import validate_runtime_settings
-from backend.database import Base, engine
 from backend.routers import (
     auth,
     barista,
@@ -41,9 +39,7 @@ from backend.routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_runtime_settings()
-    Base.metadata.create_all(bind=engine)
-    ensure_auth_columns()
-    ensure_history_index()
+    await asyncio.to_thread(migrate)
     stop = asyncio.Event()
     worker = asyncio.create_task(watch(stop))
     try:
