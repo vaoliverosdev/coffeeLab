@@ -7,6 +7,8 @@ import { checkPhoto } from '../shared/photos.js';
 import { updateUserDOM } from './profile.js';
 import { route } from '../router.js';
 
+import { removeWithGoogle } from './privacy.js';
+
 let googleButtonsRendered = false;
 
 function isStrongPassword(password, email = '') {
@@ -125,6 +127,11 @@ async function initGoogleLogin() {
         client_id: state.googleClientId,
         callback: async (response) => {
           try {
+            if (state.token && location.hash === '#/profile' && document.getElementById('erase-panel')?.open &&
+                state.user?.password_login_enabled === false) {
+              await removeWithGoogle(response.credential);
+              return;
+            }
             if (state.token && location.hash === '#/profile') {
               const user = await apiFetch('/api/auth/me/google', {
                 method: 'POST',
@@ -154,6 +161,8 @@ async function initGoogleLogin() {
         width: 320,
         text: 'continue_with',
       };
+      const eraseButton = document.getElementById('erase-google');
+      if (eraseButton) window.google.accounts.id.renderButton(eraseButton, {...googleButtonOptions, width:220});
       if (loginButton) {
         window.google.accounts.id.renderButton(loginButton, googleButtonOptions);
         loginArea?.classList.remove('hidden');
@@ -490,9 +499,15 @@ document.getElementById('avatar-input')?.addEventListener('change', async (e) =>
   }
 });
 
-document.getElementById('logout-btn')?.addEventListener('click', (event) => {
+document.getElementById('logout-btn')?.addEventListener('click', async (event) => {
   event.preventDefault();
-  logout();
+  const token = state.token;
+  try {
+    await apiFetch('/api/auth/sign-out',{method:'POST',signal:AbortSignal.timeout(4500)});
+  } catch {
+    if (state.token === token) showToast('Saída local. Encerre esta sessão em outro dispositivo quando puder.', 'error');
+  }
+  if (state.token === token) logout();
 });
 
 export { handleAuthLinksFromUrl, initGoogleLogin };

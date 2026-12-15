@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.44">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.44">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.44">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.44">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.44">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.44">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.45">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.45">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.45">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.45">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.45">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.45">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -436,6 +436,36 @@
                         Sair de todos os dispositivos
                     </button>
                 </div>
+
+                <section id="privacy-card" class="card profile-card">
+                    <h2>Dispositivos e privacidade</h2>
+                    <details id="devices-panel">
+                        <summary>Sessões conectadas</summary>
+                        <p>Cada login aparece separadamente. Encerrar uma sessão bloqueia o acesso ao servidor, mas não apaga arquivos já salvos no aparelho.</p>
+                        <div id="devices-list" aria-live="polite"></div>
+                    </details>
+                    <details id="export-panel">
+                        <summary>Baixar meus dados</summary>
+                        <p>O arquivo JSON inclui fotos, preparos, conversas com a Moka e atividades da comunidade. Guarde em local privado. Alterações ainda não sincronizadas ficam de fora.</p>
+                        <button type="button" id="export-data" class="btn btn-secondary">Baixar arquivo JSON</button>
+                    </details>
+                    <details id="erase-panel">
+                        <summary>Excluir minha conta</summary>
+                        <p>Você perde o acesso e os dados da conta, inclusive fotos, receitas, conversas, publicações e respostas nelas. A fila local deste aparelho também será apagada. Cópias de segurança podem permanecer até vencer a retenção.</p>
+                        <form id="erase-form">
+                            <label>Digite EXCLUIR para confirmar<input id="erase-text" required pattern="EXCLUIR" autocomplete="off"></label>
+                            <div id="erase-with-password">
+                                <label>Senha atual<input id="erase-password" type="password" autocomplete="current-password"></label>
+                                <button class="btn btn-secondary" type="submit">Excluir definitivamente</button>
+                            </div>
+                            <div id="erase-with-google" hidden>
+                                <p>Confirme com a conta Google vinculada.</p>
+                                <div id="erase-google"></div>
+                            </div>
+                        </form>
+                    </details>
+                    <p role="status" id="privacy-status"></p>
+                </section>
 
                 <div id="settings-alerts" class="card notification-settings-card" style="margin-top: 20px;">
                     <div class="view-header" style="margin-bottom: 16px;">
@@ -1406,6 +1436,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.44"></script>
+    <script type="module" src="/static/js/app.js?v=18.45"></script>
 </body>
 </html>

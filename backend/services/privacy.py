@@ -1,7 +1,6 @@
 """Data portability and account erasure. Only explicit projections leave the server."""
 from base64 import b64encode
 import json
-from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select, or_
 
 from backend.database import Base
@@ -51,7 +50,7 @@ def export_rows(db, uid):
         query = select(*columns).where(condition).execution_options(yield_per=8)
         for index, row in enumerate(db.execute(query).mappings()):
             data = {k: b64encode(v).decode("ascii") if isinstance(v, bytes) else v for k,v in row.items()}
-            yield ("," if index else "") + json.dumps(jsonable_encoder(data), ensure_ascii=False)
+            yield ("," if index else "") + json.dumps(data, ensure_ascii=False, default=str)
         yield "]"
     yield "}"
 

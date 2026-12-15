@@ -179,3 +179,20 @@ export {
   saveOfflineCache,
   getOfflineCache,
 };
+
+
+export async function removeAccountCache(owner) {
+  const db = await openOfflineDB();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction(OFFLINE_STORE,'readwrite');
+    const request = tx.objectStore(OFFLINE_STORE).openCursor();
+    request.onsuccess = () => {
+      const row = request.result;
+      if (!row) return;
+      if (row.value.owner === owner) row.delete();
+      row.continue();
+    };
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
+}

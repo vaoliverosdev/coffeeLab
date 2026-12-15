@@ -1479,3 +1479,14 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 #brew-plan:has(#ice-start) > small {display:block}
 #ice-start {min-width:0;box-sizing:border-box}
 #ice-end,#ice-final {color:var(--action);font-weight:700}
+
+#privacy-card { margin-top:20px; min-width:0; }
+#privacy-card h2 { font-size:1.1rem; margin:0 0 .75rem; }
+#privacy-card details { border-top:1px solid var(--border); padding:.25rem 0; }
+#privacy-card summary { padding:14px 0; font-weight:600; cursor:pointer; }
+#privacy-card p, #devices-list small { color:var(--text-secondary); line-height:1.5; overflow-wrap:anywhere; }
+#devices-list article, #erase-form label { display:grid; gap:6px; margin:12px 0; }
+#privacy-card button { min-height:44px; white-space:normal; }
+#privacy-card input { min-width:0; width:100%; }
+#erase-form button { background:#a32828; color:white; }
+#privacy-status:empty { display:none; }
