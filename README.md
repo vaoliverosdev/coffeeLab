@@ -433,7 +433,7 @@ A revisão 007 cria as tabelas de conversas quando ausentes. Em bancos anteriore
 
 ## Repetir preparo
 
-Em Extrações, use **Repetir preparo** quando o café e a receita ainda existirem. A prévia online consulta o saldo e recupera a dose efetivamente descontada. Registros antigos sem comprovante usam a dose atual, identificada na tela. A água, moagem e etapas são as da receita atual.
+Em Extrações, use **Repetir preparo** quando o café e a receita ainda existirem. A prévia online consulta o saldo e recupera a dose efetivamente descontada. Registros antigos sem comprovante usam a dose atual, identificada na tela. Desde a versão 18.38, cada novo preparo guarda sua receita, inclusive moagem, etapas e água prevista. Registros anteriores sem essa cópia dependem da receita atual.
 
 Abrir ou cancelar a prévia não altera o estoque. A confirmação revalida a origem, a dose e o saldo no servidor. Cada novo preparo tem uma chave própria para permitir reenvios sem baixa duplicada.
 
@@ -445,7 +445,7 @@ Em **Extrações**, marque preparos como favoritos ou salve a receita de destaqu
 
 Busque por café, receita, método, observações ou notas percebidas. Combine datas inclusivas em America/Sao_Paulo, método, nota mínima e ordenação. A busca e os favoritos precisam de conexão. A linha do tempo sem filtros e as comparações já consultadas usam o cache offline por conta.
 
-Marque dois preparos em **Comparar** e escolha **Salvar comparação**. Os pares ficam na conta e mostram as avaliações mais recentes, o tempo medido e a dose registrada quando disponível. Nome e método acompanham a receita atual. Remover uma comparação mantém os preparos. A migração 009 cria as tabelas de favoritos e comparações. Repetições anteriores à migração podem ser vinculadas manualmente.
+Marque dois preparos em **Comparar** e escolha **Salvar comparação**. Os pares ficam na conta e mostram as avaliações mais recentes, o tempo medido e a dose registrada quando disponível. Nome e método são os do preparo quando há uma cópia histórica. Remover uma comparação mantém os preparos. A migração 009 cria as tabelas de favoritos e comparações. Repetições anteriores à migração podem ser vinculadas manualmente.
 
 ## Estoque inteligente
 
@@ -498,3 +498,11 @@ Aplique a migração Alembic 013 antes de publicar a API. Os novos registros de 
 O POST /api/stock/{stock_id}/refill exige operation_id (UUID) na query. Mantenha o mesmo UUID em cada tentativa da mesma compra. Uma nova compra requer outro UUID mesmo se o peso for igual. Uma repetição retorna o saldo atual sem fazer nova entrada. Alterar o pacote, peso ou observação da mesma operação gera conflito. Clientes anteriores precisam atualizar a PWA. A fila antiga usa o UUID da ação para reenvios.
 
 Para preparar, deslize entre os cafés com saldo e toque no pacote desejado. A seleção é explícita mesmo com apenas uma opção. O volume indicado é uma meta editável. Não representa uma leitura de balança.
+
+## Precisão dos preparos (18.38)
+
+A migração 014 acrescenta o histórico de parâmetros sem reconstruir valores antigos. Aplique `alembic upgrade head` antes de atualizar o servidor.
+
+- Em cada etapa, informe opcionalmente quantos gramas adicionar ou o total na balança e a duração em segundos. Sem quantidade explícita, o app tenta interpretar o texto.
+- Ao finalizar, o relógio para. Informe a água medida ou confirme a sugestão se ela coincidir com a balança. Deixar em branco preserva a medida como desconhecida. Ao repetir, confirme a água novamente.
+- O horário de conclusão acompanha a fila offline. A data do histórico segue São Paulo. As estatísticas de consumo usam apenas medidas conhecidas.
