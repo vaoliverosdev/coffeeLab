@@ -1,5 +1,5 @@
 import { withSubmission } from '../shared/ui.js';
-import { state } from '../shared/state.js';
+import { state, setUser, setToken } from '../shared/state.js';
 import { showToast, isQueuedResponse } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
 import { saveSession, logout, checkAuthUI, getHashParams } from './session.js';
@@ -130,8 +130,7 @@ async function initGoogleLogin() {
                 method: 'POST',
                 body: { credential: response.credential },
               });
-              state.user = user;
-              localStorage.setItem('coffee_lab_user', JSON.stringify(state.user));
+              setUser(user);
               updateUserDOM();
               showToast('Conta Google conectada!');
               return;
@@ -379,8 +378,7 @@ document.getElementById('profile-form')?.addEventListener('submit', withSubmissi
       showToast('Perfil salvo offline. Será sincronizado quando a conexão voltar.', 'info');
       return;
     }
-    state.user = result;
-    localStorage.setItem('coffee_lab_user', JSON.stringify(state.user));
+    setUser(result);
     updateUserDOM();
     showToast('Perfil atualizado!');
   } catch (err) {
@@ -417,12 +415,10 @@ document.getElementById('profile-password-form')?.addEventListener('submit', wit
       },
     });
     if (state.token !== originalToken) return;
-    state.token = result.access_token;
-    localStorage.setItem('coffee_lab_token', state.token);
+    setToken(result.access_token);
     document.getElementById('profile-password-form').reset();
     updatePasswordHint('profile-new-password', 'profile-password-hint');
-    state.user = await apiFetch('/api/auth/me');
-    localStorage.setItem('coffee_lab_user', JSON.stringify(state.user));
+    setUser(await apiFetch('/api/auth/me'));
     updateUserDOM();
     showToast(result.detail || 'Senha alterada com sucesso.');
   } catch (err) {
@@ -461,8 +457,7 @@ document.getElementById('google-disconnect-btn')?.addEventListener('click', asyn
   }
   try {
     const user = await apiFetch('/api/auth/me/google', { method: 'DELETE' });
-    state.user = user;
-    localStorage.setItem('coffee_lab_user', JSON.stringify(state.user));
+    setUser(user);
     updateUserDOM();
     showToast('Conta Google desconectada.');
   } catch (err) {
@@ -485,11 +480,7 @@ document.getElementById('avatar-input')?.addEventListener('change', async (e) =>
       body,
     });
     if (state.token !== session) return;
-    state.user = {
-      ...state.user,
-      avatar_url: result.avatar_url,
-    };
-    localStorage.setItem('coffee_lab_user', JSON.stringify(state.user));
+    setUser({ ...state.user, avatar_url: result.avatar_url });
     updateUserDOM();
     showToast('Foto de perfil atualizada!');
   } catch (err) {

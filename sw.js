@@ -1,15 +1,17 @@
-const CACHE_NAME = "coffee-lab-v18.41";
+const CACHE_NAME = "coffee-lab-v18.42";
 
 const APP_SHELL = [
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.41",
-    "/static/css/catalog.css?v=18.41",
-    "/static/css/preparation.css?v=18.41",
-    "/static/css/barista.css?v=18.41",
-    "/static/css/components.css?v=18.41",
-    "/static/css/responsive.css?v=18.41",
-    "/static/js/app.js?v=18.41",
+    "/static/css/style.css?v=18.42",
+    "/static/css/catalog.css?v=18.42",
+    "/static/css/preparation.css?v=18.42",
+    "/static/css/barista.css?v=18.42",
+    "/static/css/components.css?v=18.42",
+    "/static/css/responsive.css?v=18.42",
+    "/static/js/app.js?v=18.42",
+    "/static/js/features/calculator.js",
+    "/static/js/shared/actions.js",
     "/static/js/features/auth.js",
     "/static/js/features/barista.js",
     "/static/js/features/beverages.js",

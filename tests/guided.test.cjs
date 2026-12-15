@@ -57,7 +57,7 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     assert.equal(stepWater(step,0,250),50);
     assert.equal(stepWater('Final · [até 180 g · 15 s]',100,250),180);
     assert.equal(steps.namespace.parseStep(step).seconds,30);
-    context.window.recipeActions.startExtraction(1);
+    guided.namespace.startExtraction(1);
     const click = id => controls['btn-guided-' + id].click();
     const decide=async value=>{
         const dialog=controls['guided-review'];
@@ -102,7 +102,7 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     assert.equal(calls, 1);
     assert.deepEqual(messages, []);
     assert.equal(controls['guided-mode-modal'].classList.hidden, true);
-    context.window.recipeActions.startExtraction(1, {water_weight: 125});
+    guided.namespace.startExtraction(1, {water_weight: 125});
     click('playpause');
     assert.equal(+controls['guided-water'].value, 25);
     click('playpause');

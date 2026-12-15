@@ -1,4 +1,4 @@
-import { state } from '../shared/state.js';
+import { state, setSession, setUser } from '../shared/state.js';
 import { coffeeGrid } from './coffees.js';
 import { apiFetch } from '../shared/api.js';
 import { photoObserver, clearPhotos } from '../shared/photos.js';
@@ -9,11 +9,7 @@ import { resetChat } from './barista.js';
 
 function saveSession(token, user) {
   if (state.token !== token) clearPhotos();
-  state.token = token;
-  state.user = user;
-
-  localStorage.setItem('coffee_lab_user', JSON.stringify(user));
-  localStorage.setItem('coffee_lab_token', token);
+  setSession(token, user);
 
   if (typeof updateUserDOM === 'function') {
     updateUserDOM();
@@ -33,13 +29,16 @@ window.addEventListener('storage', (event) => {
 
 function logout() {
   window.dispatchEvent(new Event('coffee:signing-out'));
-  state.token = null;
-  state.user = null;
+  setSession(null, null);
   resetChat();
   clearPhotos();
   window.dispatchEvent(new Event('coffee:logout'));
-  state.extractions = [];
-  state.stockItems = [];
+  for (const id of ['recipe-grid','stock-table-body','beverages-list','sensory-logs-list','stock-history-list']) {
+    document.getElementById(id)?.replaceChildren();
+  }
+  document.getElementById('stock-outlook').hidden = true;
+  document.getElementById('btn-filter-recipe-fav')?.classList.remove('active');
+  document.getElementById('btn-filter-recipe-fav')?.setAttribute('aria-pressed','false');
   const comparison = document.getElementById('tasting-comparison');
   comparison.hidden = true;
   comparison.textContent = '';
@@ -53,8 +52,7 @@ function logout() {
 
   document.getElementById('profile-password-form')?.reset();
   document.getElementById('login-form')?.reset();
-  localStorage.removeItem('coffee_lab_user');
-  localStorage.removeItem('coffee_lab_token');
+
 
   location.hash = '#/dashboard';
   checkAuthUI();
@@ -90,8 +88,7 @@ async function checkAuthUI() {
     const checkedToken = state.token;
     const profile = await apiFetch('/api/auth/me');
     if (checkedToken !== state.token) return;
-    state.user = profile;
-    localStorage.setItem('coffee_lab_user', JSON.stringify(state.user));
+    setUser(profile);
 
     if (typeof updateUserDOM === 'function') {
       updateUserDOM();

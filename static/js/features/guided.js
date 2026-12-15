@@ -152,14 +152,12 @@ let activeRecipeForExtraction = null;
 
 let isTimerRunning = false;
 
-window.recipeActions = window.recipeActions || {};
-
-window.recipeActions.startExtraction = (id, selection) => {
+export const startExtraction = (id, selection) => {
   const r = state.recipes.find((item) => item.id === id);
   if (r) openGuided(selection ? { ...r, ...selection, baseDose: r.coffee_weight, baseWater: r.water_weight } : r);
 };
 
-window.recipeActions.repeatExtraction = (sourceId, preview) => {
+export const repeatExtraction = (sourceId, preview) => {
   openGuided({
     ...preview.recipe,
     coffee_id: preview.coffee_id,

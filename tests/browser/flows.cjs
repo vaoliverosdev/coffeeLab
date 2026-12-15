@@ -55,6 +55,9 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   assert.equal(await page.locator('.step-grams').first().inputValue(),'550');
   await page.click('#recipe-form button[type=submit]');
   await page.selectOption('#filter-recipe-method','Cold Brew');
+  await page.click('#recipe-grid .btn-share');
+  await page.waitForSelector('#share-editor-modal');
+  await page.click('#share-editor-close');
   await page.click('#recipe-grid .btn-prepare');
   await page.click('.bean-choice');
   await page.click('#brew-confirm');
@@ -111,5 +114,16 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await api('studio/me','PUT',{handle:'barista_test',visible:false});
   await other.reload();
   await other.locator('#social-status').filter({hasText:'Ainda não há publicações'}).waitFor();
+  await other.goto(base + '/#/beverages');
+  await other.waitForSelector('#beverages-list .card, #beverages-list > *');
+  await other.goto(base + '/#/recipes');
+  await other.waitForSelector('#cold-template');
+  const motor = await other.locator('#motor-coffee').elementHandle();
+  await other.goto(base + '/#/dashboard');
+  await other.waitForSelector('#view-dashboard.active');
+  await other.goto(base + '/#/recipes');
+  await other.waitForSelector('#view-recipes.active');
+  assert.ok(await motor.evaluate(input => input === document.getElementById('motor-coffee')));
+  assert.equal(await other.evaluate(()=>typeof window.recipeActions),'undefined');
   assert.deepEqual(errors,[]);
 });

@@ -33,6 +33,6 @@ function initTheme() {
   document.documentElement.setAttribute('data-theme', savedTheme);
 }
 
-window.toggleTheme = toggleTheme;
+document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
 
 initTheme();

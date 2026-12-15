@@ -62,7 +62,10 @@ async function apiFetch(endpoint, options = {}) {
   }
 
   try {
-    const response = await fetch(endpoint, options);
+    // Keep cache and queue keys stable across versions, even for pre-upgrade drafts.
+    const url = isGet && /^\/api\/(dashboard|stock|extractions)(?:[/?]|$)/.test(endpoint)
+      ? endpoint.replace('/api/', '/api/v1/') : endpoint;
+    const response = await fetch(url, options);
     checkSession();
 
     /*

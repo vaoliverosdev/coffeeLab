@@ -1,3 +1,5 @@
+import { bindActions } from '../shared/actions.js';
+import { plan } from './studio.js';
 import { parseStep, encodeStep } from './brew-steps.js';
 import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
@@ -62,7 +64,7 @@ function renderRecipeGrid() {
           : '';
       return `
                 <div class="coffee-card recipe-card">
-                    <button class="coffee-card-fav" aria-label="${r.is_favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" onclick="window.recipeActions.toggleFav(${id}, ${r.is_favorite})">${r.is_favorite ? '<svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg>'}</button>
+                    <button class="coffee-card-fav" aria-label="${r.is_favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" data-recipe="toggleFav" data-item-id="${id}">${r.is_favorite ? '<svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg>'}</button>
                     <div class="coffee-card-content recipe-card-content">
                         <div class="recipe-method-badge">${escapeHTML(r.method)}</div>
                         <h3 class="coffee-card-title">${escapeHTML(r.name)}</h3>
@@ -76,11 +78,11 @@ function renderRecipeGrid() {
                         ${r.description ? `<p class="recipe-card-description"><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-note"></use></svg></span> ${escapeHTML(r.description)}</p>` : ''}
                         ${stepsList}
                         <div class="coffee-card-actions recipe-card-actions">
-                            <button class="btn btn-sm btn-prepare" onclick="window.recipeActions.plan(${id})"><span><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span> Preparar</button>
-                            <button class="btn btn-sm btn-secondary" onclick="window.recipeActions.openEdit(${id})">Editar</button>
-                            <button class="btn btn-sm btn-secondary" onclick="window.recipeActions.duplicate(${id})">Duplicar</button>
-                            <button class="btn btn-sm btn-share" onclick="window.shareCoffeeLabItem('recipe', ${id})">Story</button><button type="button" class="btn btn-secondary" data-link-recipe="${id}">Link e QR</button>
-                            <button class="btn-danger-text" onclick="window.recipeActions.deleteRecipe(${id})">Excluir</button>
+                            <button class="btn btn-sm btn-prepare" data-recipe="plan" data-item-id="${id}"><span><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span> Preparar</button>
+                            <button class="btn btn-sm btn-secondary" data-recipe="openEdit" data-item-id="${id}">Editar</button>
+                            <button class="btn btn-sm btn-secondary" data-recipe="duplicate" data-item-id="${id}">Duplicar</button>
+                            <button class="btn btn-sm btn-share" data-story="recipe" data-item-id="${id}">Story</button><button type="button" class="btn btn-secondary" data-link-recipe="${id}">Link e QR</button>
+                            <button class="btn-danger-text" data-recipe="deleteRecipe" data-item-id="${id}">Excluir</button>
                         </div>
                     </div>
                 </div>
@@ -155,9 +157,10 @@ document.getElementById('cold-template').onclick = () => {
   addStepRow('Filtre o café e sirva com gelo.');
 };
 
-window.recipeActions = {
-  ...(window.recipeActions || {}),
-  toggleFav: async (id, status) => {
+const actions = {
+  plan,
+  toggleFav: async id => {
+    const status = state.recipes.find(row => row.id === id)?.is_favorite;
     try {
       const result = await apiFetch(`/api/recipes/${id}`, {
         method: 'PUT',
@@ -305,4 +308,5 @@ document.getElementById('btn-filter-recipe-fav')?.addEventListener('click', func
   fetchAndRenderRecipes();
 });
 
+bindActions(recipeGrid, 'data-recipe', actions);
 export { fetchAndRenderRecipes };

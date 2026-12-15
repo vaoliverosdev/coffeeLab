@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from backend.inventory import record_movement
 from backend.models import (
+    BrewComparison,
     BrewSnapshot,
     Coffee,
     Extraction,

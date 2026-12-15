@@ -1,5 +1,6 @@
 import { parseStep, encodeStep } from './brew-steps.js';
 import { brewInstant, brewZone } from '../shared/ui.js';
+import { repeatExtraction } from './guided.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML, safeId, emptyStateHTML } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -227,7 +228,7 @@ function renderExtractionsTimeline() {
                     ${ext.recipe && ext.coffee ? '<button type="button" class="btn btn-primary" data-repeat="' + id + '">Repetir preparo</button>' : ''}
                     ${ext.coffee ? '<button type="button" class="btn btn-secondary" data-taste="' + id + '">Avaliar</button>' : ''}
                     <button type="button" class="btn btn-secondary" data-choose="${id}" aria-pressed="${chosen.includes(id)}">Comparar</button>
-                    <button class="btn btn-sm btn-share" onclick="window.shareCoffeeLabItem('extraction', ${id})">Compartilhar PNG</button>
+                    <button class="btn btn-sm btn-share" data-story="extraction" data-item-id="${id}">Compartilhar PNG</button>
                 </div>
                 </div>
             `;
@@ -277,7 +278,7 @@ timeline.addEventListener('click', async event => {
       showToast('Disponível: ' + preview.available + ' g. Reponha o estoque para usar ' + preview.dose + ' g.', 'error');
       return;
     }
-    window.recipeActions.repeatExtraction(id, preview);
+    repeatExtraction(id, preview);
   } catch (err) {
     if (token === state.token) showToast(err.message === 'OFFLINE_NO_CACHE'
       ? 'Conecte-se para consultar a dose e o saldo deste preparo.' : err.message, 'error');

@@ -465,6 +465,6 @@ async function shareCoffeeLabStoryItem(kind, id) {
   scheduleShareStoryPreview();
 }
 
-window.shareCoffeeLabItem = shareCoffeeLabStoryItem;
-
-export { initShareStoryEditor };
+initShareStoryEditor();
+window.addEventListener('coffee:logout', closeShareStoryEditor);
+export { shareCoffeeLabStoryItem };

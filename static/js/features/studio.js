@@ -1,3 +1,4 @@
+import { startExtraction } from './guided.js';
 import { state } from '../shared/state.js';
 import { apiFetch } from '../shared/api.js';
 import { escapeHTML as esc, showToast } from '../shared/ui.js';
@@ -30,7 +31,7 @@ window.addEventListener('coffee:logout', () => {
   panel.replaceChildren();
 });
 
-window.recipeActions.plan = async id => {
+export const plan = async id => {
   const r = state.recipes.find(item => item.id === id);
   if (!r) return;
   popup(r.name, `<p>${esc(r.method)} · ${esc(r.grind_size || 'Moagem livre')} ${r.water_temp ? '· '+r.water_temp+' °C' : ''}</p>
@@ -98,7 +99,7 @@ window.recipeActions.plan = async id => {
       event.preventDefault();
       if (!chosen || el('brew-confirm').disabled) return;
       dialog.close();
-      window.recipeActions.startExtraction(id, {
+      startExtraction(id, {
         coffee_id: bean().coffee_id, selectedName: bean().coffee.name,
         coffee_weight: +dose.value, water_weight: +water.value,
       });

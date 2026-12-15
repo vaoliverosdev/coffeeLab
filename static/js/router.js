@@ -1,14 +1,14 @@
+import { initCalculator } from './features/calculator.js';
+import { state } from './shared/state.js';
+import { showToast } from './shared/ui.js';
 import { fetchAndRenderDashboard } from './features/dashboard.js';
 import { fetchAndRenderCoffees } from './features/coffees.js';
 import { fetchAndRenderStock } from './features/stock.js';
 import { fetchAndRenderRecipes } from './features/recipes.js';
 import { fetchAndRenderExtractions } from './features/extractions.js';
 import { fetchAndRenderSensoryLogs, fetchAndRenderSensoryExplorer } from './features/sensory.js';
-import { fetchAndRenderBeverages } from './features/beverages.js';
 import { refreshAiUsage, loadAiSessions } from './features/barista.js';
-import { discover } from './features/discover.js';
 import { refreshNotifications } from './features/notifications.js';
-import { openCommunity } from './features/community.js';
 import { loadStats } from './features/theme.js';
 
 const views = document.querySelectorAll('.view');
@@ -33,10 +33,27 @@ views.forEach(view => {
 document.querySelectorAll('#view-stats select[id^="stats-filter-"]').forEach(select => {
   select.addEventListener('change', loadStats);
 });
+initCalculator();
 let previousView;
+let navigation = 0;
+const screens = new Map([
+  ['dashboard', fetchAndRenderDashboard], ['coffees', fetchAndRenderCoffees],
+  ['stock', fetchAndRenderStock], ['recipes', fetchAndRenderRecipes],
+  ['extractions', fetchAndRenderExtractions], ['sensory', fetchAndRenderSensoryLogs],
+  ['explorer', fetchAndRenderSensoryExplorer], ['stats', loadStats],
+  ['inbox', refreshNotifications], ['profile', () => window.dispatchEvent(new Event('coffee:studio'))],
+  ['ai', () => Promise.all([refreshAiUsage(), loadAiSessions(true)])],
+]);
+const deferred = new Map([
+  ['beverages', async () => (await import('./features/beverages.js')).fetchAndRenderBeverages],
+  ['community', async () => (await import('./features/community.js')).openCommunity],
+  ['discover', async () => (await import('./features/discover.js')).discover],
+]);
 
 
-function route() {
+async function route() {
+  const id = ++navigation;
+  const token = state.token;
   const hash = location.hash.split('?')[0].replace('#', '') || '/dashboard';
   const name = hash.replace('/', '') || 'dashboard';
   navLinks.forEach((link) => {
@@ -56,75 +73,16 @@ function route() {
     }
   }
 
-  if (name === 'dashboard') fetchAndRenderDashboard();
-  if (name === 'coffees') fetchAndRenderCoffees();
-  if (name === 'stock') fetchAndRenderStock();
-  if (name === 'extractions') fetchAndRenderExtractions();
-  if (name === 'recipes') fetchAndRenderRecipes();
-  if (name === 'sensory') fetchAndRenderSensoryLogs();
-  if (name === 'explorer') fetchAndRenderSensoryExplorer();
-  if (name === 'beverages') fetchAndRenderBeverages();
-  if (name === 'ai') {
-    refreshAiUsage();
-    loadAiSessions(true);
-  }
-  if (name === 'discover') discover();
-  if (name === 'inbox') refreshNotifications();
-  if (name === 'community') openCommunity();
-  if (name === 'profile') window.dispatchEvent(new Event('coffee:studio'));
-  if (name === 'stats') loadStats();
-
-  setTimeout(() => {
-    const motorCoffee = document.getElementById('motor-coffee');
-    const motorRatio = document.getElementById('motor-ratio');
-    const motorWater = document.getElementById('motor-water');
-    const motorFeedback = document.getElementById('motor-feedback');
-
-    if (motorCoffee && motorRatio && motorWater) {
-      const newCoffee = motorCoffee.cloneNode(true);
-      const newRatio = motorRatio.cloneNode(true);
-      const newWater = motorWater.cloneNode(true);
-
-      motorCoffee.parentNode.replaceChild(newCoffee, motorCoffee);
-      motorRatio.parentNode.replaceChild(newRatio, motorRatio);
-      motorWater.parentNode.replaceChild(newWater, motorWater);
-
-      function calculate(trigger) {
-        let c = parseFloat(newCoffee.value) || 0;
-        let r = parseFloat(newRatio.value) || 0;
-        let w = parseFloat(newWater.value) || 0;
-
-        if (trigger === 'coffee' || trigger === 'ratio') {
-          if (c > 0 && r > 0) {
-            w = c * r;
-            newWater.value = Math.round(w);
-          }
-        } else if (trigger === 'water') {
-          if (w > 0 && r > 0) {
-            c = w / r;
-            newCoffee.value = c.toFixed(1);
-          } else if (w > 0 && c > 0) {
-            r = w / c;
-            newRatio.value = r.toFixed(1);
-          }
-        }
-
-        if (motorFeedback) {
-          if (w > 500) {
-            motorFeedback.innerText = `Atenção: volume alto (1:${r.toFixed(1)}). Recomendamos engrossar a granulometria para evitar super-extração.`;
-          } else if (w < 150 && w > 0) {
-            motorFeedback.innerText = `Dica: volume baixo (1:${r.toFixed(1)}). Sugere-se moagem levemente mais fina para reter o fluxo.`;
-          } else if (w > 0) {
-            motorFeedback.innerText = `OK: proporção equilibrada 1:${r.toFixed(1)} calculada com sucesso.`;
-          }
-        }
-      }
-
-      newCoffee.addEventListener('input', () => calculate('coffee'));
-      newRatio.addEventListener('input', () => calculate('ratio'));
-      newWater.addEventListener('input', () => calculate('water'));
+  if (!token) return;
+  try {
+    const render = deferred.has(name) ? await deferred.get(name)() : screens.get(name);
+    if (navigation === id && token === state.token) await render?.();
+  } catch (error) {
+    if (id === navigation && token === state.token) {
+      showToast('Não foi possível abrir esta tela. Confira a conexão e tente novamente.', 'error');
+      console.error('Falha ao carregar a tela', name, error.name);
     }
-  }, 50);
+  }
 }
 
 export { route };

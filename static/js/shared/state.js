@@ -1,21 +1,40 @@
-const state = {
+const USER = 'coffee_lab_user';
+const TOKEN = 'coffee_lab_token';
+
+function readUser() {
+  try { return JSON.parse(localStorage.getItem(USER)); }
+  catch { return null; }
+}
+
+function accountData() {
+  return {
+    coffees: [], stockItems: [], recipes: [], extractions: [], sensoryLogs: [],
+    filterFav: false, recipeFilterFav: false,
+  };
+}
+
+export const state = {
   googleClientId: null,
-  token: localStorage.getItem('coffee_lab_token') || null,
-  user: (() => {
-    try {
-      const savedUser = localStorage.getItem('coffee_lab_user');
-      return savedUser ? JSON.parse(savedUser) : null;
-    } catch {
-      return null;
-    }
-  })(),
-  coffees: [],
-  stockItems: [],
-  recipes: [],
-  extractions: [],
-  sensoryLogs: [],
-  filterFav: false,
-  recipeFilterFav: false,
+  token: localStorage.getItem(TOKEN),
+  user: readUser(),
+  ...accountData(),
 };
 
-export { state };
+export function setUser(user) {
+  if (state.user?.id !== user?.id) Object.assign(state, accountData());
+  state.user = user;
+  if (user) localStorage.setItem(USER, JSON.stringify(user));
+  else localStorage.removeItem(USER);
+}
+
+export function setToken(token) {
+  state.token = token;
+  if (token) localStorage.setItem(TOKEN, token);
+  else localStorage.removeItem(TOKEN);
+}
+
+export function setSession(token, user) {
+  setUser(user);
+  setToken(token);
+  if (!token) Object.assign(state, accountData());
+}

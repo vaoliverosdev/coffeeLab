@@ -1,4 +1,5 @@
 import { brewDay } from '../shared/ui.js';
+import { repeatExtraction } from './guided.js';
 import { state } from '../shared/state.js';
 import { escapeHTML, showToast } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -40,7 +41,7 @@ function showRitual({ recent = [], pick, week = [], grams }, token) {
     try {
       const preview = await apiFetch('/api/extractions/' + last.id + '/repeat', { cache: 'no-store' });
       if (token === state.token && el('view-dashboard').classList.contains('active'))
-        window.recipeActions.repeatExtraction(last.id, preview);
+        repeatExtraction(last.id, preview);
     } catch (e) {
       showToast(e.message, 'error');
     } finally {

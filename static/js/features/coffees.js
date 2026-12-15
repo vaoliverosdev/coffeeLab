@@ -112,7 +112,7 @@ function renderCoffeeGrid() {
                 <div class="coffee-notes-tags">${escapeHTML(c.sensory_notes || 'Sem notas sensoriais cadastradas.')}</div>
                 <div class="coffee-card-actions">
                     <button class="btn btn-sm btn-share"
-    onclick="window.shareCoffeeLabItem('coffee', ${id})">Compartilhar</button>
+    data-story="coffee" data-item-id="${id}">Compartilhar</button>
                     <button class="btn btn-sm btn-secondary"
     onclick="window.coffeeActions.openEditModal(${id})">Editar</button>
                     <button class="btn-danger-text"

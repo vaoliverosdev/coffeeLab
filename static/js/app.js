@@ -1,4 +1,5 @@
-import { initShareStoryEditor } from './features/share.js';
+import { bindActions } from './shared/actions.js';
+import { state } from './shared/state.js';
 import { initNotificationSystem } from './features/notifications.js';
 import { checkAuthUI } from './features/session.js';
 import { handleAuthLinksFromUrl, initGoogleLogin } from './features/auth.js';
@@ -20,7 +21,15 @@ document.addEventListener('DOMContentLoaded', () => {
   handleAuthLinksFromUrl();
   initGoogleLogin();
   initNotificationSystem();
-  initShareStoryEditor();
+  const story = kind => async id => {
+    const token = state.token;
+    const editor = await import('./features/share.js');
+    if (token && state.token === token) await editor.shareCoffeeLabStoryItem(kind, id);
+  };
+  bindActions(document, 'data-story', {
+    coffee: story('coffee'), recipe: story('recipe'),
+    beverage: story('beverage'), extraction: story('extraction'),
+  });
   const appShell = document.getElementById('app');
   const appMenuToggle = document.getElementById('app-menu-toggle');
   const detectsMobileLayout = () =>

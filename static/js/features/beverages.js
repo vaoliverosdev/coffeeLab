@@ -1,3 +1,4 @@
+import { bindActions } from '../shared/actions.js';
 import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import {
@@ -36,9 +37,9 @@ async function fetchAndRenderBeverages() {
                 <div style="display: flex; justify-content: space-between; align-items: start;">
                     <h3 style="margin-bottom: 4px;">${b.is_cold ? '<svg class="inline-icon" aria-hidden="true"><use href="#lab-beverages"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg>'} ${escapeHTML(b.name)}</h3>
                     <div style="display:flex; gap: 6px;">
-                        <button onclick="shareCoffeeLabItem('beverage', ${id})" class="btn btn-sm btn-share" style="width:auto;">Compartilhar</button>
-                        <button onclick="editBeverage(${id})" class="btn btn-sm btn-secondary" style="width:auto;">Editar</button>
-                        <button onclick="deleteBeverage(${id})" style="background: none; border: none; cursor: pointer; color: #ef4444; font-weight: bold;">x</button>
+                        <button data-story="beverage" data-item-id="${id}" class="btn btn-sm btn-share" style="width:auto;">Compartilhar</button>
+                        <button data-beverage="editBeverage" data-item-id="${id}" class="btn btn-sm btn-secondary" style="width:auto;">Editar</button>
+                        <button data-beverage="deleteBeverage" data-item-id="${id}" style="background: none; border: none; cursor: pointer; color: #ef4444; font-weight: bold;">x</button>
                     </div>
                 </div>
                 <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 12px;">${escapeHTML(b.ingredients || 'Sem ingredientes listados')}</p>
@@ -107,7 +108,7 @@ if (formBeverage) {
   }));
 }
 
-window.deleteBeverage = async (id) => {
+const deleteBeverage = async (id) => {
   if (!confirm('Tem certeza que deseja excluir esta bebida?')) return;
   try {
     const result = await apiFetch(`/api/beverages/${id}`, { method: 'DELETE' });
@@ -118,7 +119,7 @@ window.deleteBeverage = async (id) => {
   }
 };
 
-window.editBeverage = async (id) => {
+const editBeverage = async (id) => {
   try {
     const beverages = await apiFetch('/api/beverages');
     const beverage = Array.isArray(beverages) ? beverages.find((b) => b.id === id) : null;
@@ -141,3 +142,5 @@ window.editBeverage = async (id) => {
 };
 
 export { fetchAndRenderBeverages };
+
+bindActions(document.getElementById('beverages-list'), 'data-beverage', {deleteBeverage, editBeverage});
