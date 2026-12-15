@@ -87,6 +87,9 @@ el('discard-brew').onclick = forget;
 el('resume-brew').onclick = () => {
   const d = draft();
   if (!d) return offer();
+  for (const notice of el('toast-container')?.children || []) {
+    if (notice.textContent.includes('Preparo pausado. Retome na tela inicial.')) notice.remove();
+  }
   openGuided(d.recipe, d);
 };
 el('water-add').onclick = () => {

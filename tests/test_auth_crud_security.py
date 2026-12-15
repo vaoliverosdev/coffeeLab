@@ -611,6 +611,18 @@ def test_repeat_uses_original_dose_and_isolation():
         assert len(client.get(url, headers=auth).json()) == 2
         assert len(client.get("/api/history/comparisons", headers=auth).json()["items"]) == 1
 
+        # A queued brew finished on Dec 31 in São Paulo, before the recipe changed.
+        client.put(f"/api/stock/{stock}", headers=auth, json={"current_quantity": 40})
+        queued = dict(operation_id=str(uuid4()), recipe_id=recipe, coffee_id=coffee,
+                      total_time=100, brew_dose=10, recipe_at_start=recipe_payload(None),
+                      finished_at="2025-01-01T01:05:00Z", actual_water=159.5)
+        offline = client.post(url, headers=auth, json=queued).json()
+        assert offline["planned_water"] == 160 and offline["recipe"]["method"] == "V60"
+        assert client.post(url, headers=auth, json=queued).json()["id"] == offline["id"]
+        assert client.get(preview, headers=auth).json()["available"] == 30
+        day = client.get("/api/history?start=2024-12-31&end=2024-12-31", headers=auth)
+        assert [item["id"] for item in day.json()["items"]] == [offline["id"]]
+
 
 def test_history_filters_highlights_and_saved_pairs():
     with engine.begin() as conn:
