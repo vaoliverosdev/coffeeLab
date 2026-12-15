@@ -523,3 +523,13 @@ Abra **Menu → Sincronização** ou toque em **Revisar** no aviso de pendência
 - Dentro do aplicativo, bloquear interrompe os vínculos de seguidor nos dois sentidos e oculta as interações entre as contas. Desbloquear não restaura os vínculos. O cartão público continua acessível sem login pelo link. Para ocultá-lo de todos, desative o perfil público.
 - Excluir uma publicação remove o conteúdo e os comentários da comunidade, limpa alertas e marcações vinculados e encerra denúncias da conversa. O registro original no diário permanece intacto.
 - As datas da comunidade e os desafios das notificações seguem o horário de São Paulo.
+
+## Cold Brew e regressão (18.41)
+
+Em **Preparo → Cold Brew → Usar receita**, ajuste o modelo de 50 g de café, 500 g de água e 12 h de infusão. A duração aceita intervalos de 15 minutos, até 48 horas no total. Salve, toque em Preparar, escolha o café e inicie o relógio. A dose escolhida será descontada na confirmação final.
+
+Fechar a tela mantém a infusão em andamento sem manter o aparelho acordado. **Pausar** interrompe o relógio. Em **Início → Retomar preparo**, o app calcula o intervalo pelo relógio do aparelho. O rascunho depende do mesmo navegador, dispositivo e conta. Só há um preparo em andamento por vez. O app não dispara alarme com o navegador fechado. Confirme a filtragem e a água usada ao finalizar.
+
+### Testes de navegador
+
+O job Playwright em `.github/workflows/ci.yml` inicia a API em loopback com SQLite descartável e usa o Chrome com toque e telas móveis simulados. O teste em `tests/browser/flows.cjs` cria duas contas locais, registra uma receita pelo formulário, simula o intervalo da infusão, encerra o preparo offline e verifica estoque e histórico após reconectar duas abas. O endereço do servidor de escrita permanece fixo em loopback. Os testes PostgreSQL cobrem concorrência em sessões independentes. Para repetir, execute o fluxo Coffee Lab CI em Actions.

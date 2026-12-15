@@ -64,6 +64,8 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   const resume = await context.newPage();
   resume.setDefaultTimeout(9000);
   resume.on('pageerror', err => errors.push(err.message));
+  // Clock overrides belong to the entire context, including newly opened tabs.
+  await resume.clock.setFixedTime(new Date());
   await resume.goto(base + '/#/dashboard');
   await resume.click('#resume-brew');
   assert.match(await resume.innerText('#guided-timer'),/^12:00:/);
@@ -71,14 +73,20 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   assert.ok(await resume.locator('#guided-timer').evaluate(el=>el.scrollWidth<=el.clientWidth));
   const tab = await resume.context().newPage();
   await tab.goto(base+'/#/dashboard');
+  let deliveries = 0;
+  context.on('request', req => {
+    if (req.method() === 'POST' && req.url() === base + '/api/extractions') deliveries++;
+  });
   await resume.context().setOffline(true);
   await resume.click('#btn-guided-next');
   await resume.click('#btn-guided-next');
   await resume.fill('#actual-water','498');
   await resume.click('#guided-review button[value=save]');
   await resume.waitForSelector('#review-adjustment');
+  deliveries = 0;
   await resume.context().setOffline(false);
   await resume.waitForSelector('#review-adjustment',{state:'hidden'});
+  assert.equal(deliveries,1);
   const rows = await api('extractions');
   assert.equal(rows.length,1);
   assert.equal(rows[0].actual_water,498);
@@ -88,5 +96,17 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   assert.ok(after.is_opened);
   assert.deepEqual(await reader('extractions'),[]);
   assert.deepEqual(await reader('stock'),[]);
+  await api('studio/me','PUT',{handle:'barista_test',visible:true});
+  await reader('studio/me','PUT',{handle:'reader_test',visible:true});
+  const post = await api('community/posts','POST',{kind:'brew',source:rows[0].id,body:'Infusão da casa'});
+  await other.goto(base + '/#/community');
+  const card = other.locator('#social-feed [data-entry="' + post.id + '"]');
+  await card.getByText('Infusão da casa').waitFor();
+  await card.locator('[data-act=like]').click();
+  await card.locator('[data-act=like][aria-pressed=true]').waitFor();
+  assert.equal((await api('notifications')).filter(row=>row.type==='like').length,1);
+  await api('studio/me','PUT',{handle:'barista_test',visible:false});
+  await other.reload();
+  await other.locator('#social-status').filter({hasText:'Ainda não há publicações'}).waitFor();
   assert.deepEqual(errors,[]);
 });
