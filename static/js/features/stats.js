@@ -1,4 +1,3 @@
-import { brewDay } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -7,175 +6,44 @@ window.consumptionChart = null;
 
 window.methodsChart = null;
 
+let statsRequest = 0;
 async function fetchAndRenderStats() {
   if (!state.token || location.hash !== '#/stats') return;
 
   try {
     const token = state.token;
-    const [extractionsRaw, coffees, sensory] = await Promise.all(
-      ['/api/extractions', '/api/coffees', '/api/sensory-logs'].map(async path => {
-        const data = await apiFetch(path);
-        return Array.isArray(data) ? data : [];
-      }),
-    );
-    if (token !== state.token || location.hash !== '#/stats') return;
-
-    // --- LER OS FILTROS DA TELA ---
-    const timeFilter = document.getElementById('stats-filter-time')?.value || 'all';
-    const methodFilter = document.getElementById('stats-filter-method')?.value || 'all';
-    const profileFilter = document.getElementById('stats-filter-profile')?.value || 'all';
-
-    // --- POPULAR O SELECT DE MÉTODOS DINAMICAMENTE ---
-    const methodSelect = document.getElementById('stats-filter-method');
-    if (methodSelect && methodSelect.options.length <= 1) {
-      const uniqueMethods = [
-        ...new Set(extractionsRaw.map((e) => e.method || (e.recipe ? e.recipe.method : 'Outro'))),
-      ];
-      uniqueMethods.filter(Boolean).forEach((m) => {
-        const opt = document.createElement('option');
-        opt.value = m;
-        opt.textContent = m;
-        methodSelect.appendChild(opt);
-      });
-    }
-
-    const now = new Date(brewDay());
-
-    // --- APLICAR OS FILTROS ---
-    let extractions = extractionsRaw.filter((ext) => {
-      const extDate = new Date(brewDay(ext.extraction_date || ext.created_at || Date.now()));
-      const method = ext.method || (ext.recipe ? ext.recipe.method : 'Outro');
-      const coffeeId = ext.coffee_id;
-      const coffeeObj = coffees.find((c) => c.id == coffeeId);
-
-      // Filtro de Tempo
-      let passTime = true;
-      if (timeFilter === 'year') {
-        passTime = extDate.getUTCFullYear() === now.getUTCFullYear();
-      } else if (timeFilter !== 'all') {
-        const days = parseInt(timeFilter);
-        const diffTime = Math.abs(now - extDate);
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        passTime = diffDays < days;
-      }
-
-      // Filtro de Método
-      let passMethod = true;
-      if (methodFilter !== 'all') {
-        passMethod = method === methodFilter;
-      }
-
-      // Filtro de Perfil Sensorial (Procura o termo nas notas sensoriais do café)
-      let passProfile = true;
-      if (profileFilter !== 'all') {
-        if (coffeeObj && coffeeObj.sensory_notes) {
-          passProfile = coffeeObj.sensory_notes.toLowerCase().includes(profileFilter.toLowerCase());
-        } else {
-          passProfile = false; // Se não tem café ou notas, não passa no filtro
-        }
-      }
-
-      return passTime && passMethod && passProfile;
+    const request = ++statsRequest;
+    const select = document.getElementById('stats-filter-method');
+    const params = new URLSearchParams({
+      period: document.getElementById('stats-filter-time').value,
+      method: select.value,
+      profile: document.getElementById('stats-filter-profile').value,
     });
+    const data = await apiFetch('/api/stats?' + params);
+    if (request !== statsRequest || token !== state.token || location.hash !== '#/stats') return;
+    const {totalExtractions,totalConsumption,missingDose,water,measured,favMethod,favCoffeeName,
+      monthlyData,methodCounts,countsByDay,today,cold,choices} = data;
+    const selected = select.value;
+    select.replaceChildren(new Option('Todos', 'all'));
+    for (const name of choices) select.add(new Option(name, name));
+    select.value = choices.includes(selected) ? selected : 'all';
 
-    // --- CÃLCULO DAS MÃ‰TRICAS COM OS DADOS FILTRADOS ---
-    const cold = extractions.filter(row=>row.recipe?.method === 'Cold Brew');
     const section = document.getElementById('cold-stats');
-    section.hidden = !cold.length;
+    section.hidden = !cold.count;
     section.replaceChildren();
-    if (cold.length) {
-      const measured = cold.filter(row=>row.cold_result);
-      const average = (list, fn) => list.reduce((sum,row)=>sum+fn(row),0)/list.length;
-      const common = values => {
-        const counts = new Map();
-        for (const value of values) counts.set(value,(counts.get(value)||0)+1);
-        return [...counts].sort((a,b)=>b[1]-a[1])[0]?.[0] || '—';
+    if (cold.count) {
+      const add = (tag, line) => {
+        const node = document.createElement(tag);
+        node.textContent = line;
+        section.append(node);
       };
-      const add = (tag,line) => {const node=document.createElement(tag);node.textContent=line;section.append(node)};
-      add('h2','Cold Brew · '+cold.length);
-      add('p','Infusão média · '+average(cold,row=>row.total_time/3600).toFixed(1)+' h');
-      const ratios = cold.filter(row=>row.coffee_weight && row.actual_water).map(row=>'1:'+(row.actual_water/row.coffee_weight).toFixed(1));
-      if (ratios.length) add('p','Proporção mais usada · '+common(ratios));
-      if (measured.length) add('p','Filtrado médio · '+Math.round(average(measured,row=>row.cold_result.filtered))+' ml · Volume final médio '+Math.round(average(measured,row=>row.cold_result.volume))+' ml');
-      const rated = cold.filter(row=>row.rating && row.coffee).sort((a,b)=>b.rating-a.rating);
-      if (rated.length) add('p','Maior nota · '+rated[0].coffee.name+' · '+rated[0].rating+'/5');
-      for (const row of cold.slice(0,5)) add('small',(row.coffee?.name || 'Café')+' · '+(row.total_time/3600).toFixed(1)+' h · '+(row.rating ? row.rating+'/5' : 'Sem nota'));
+      add('h2','Cold Brew · '+cold.count);
+      add('p','Infusão média · '+cold.hours.toFixed(1)+' h');
+      if (cold.ratio) add('p','Proporção mais usada · '+cold.ratio);
+      if (cold.volume != null) add('p','Filtrado médio · '+cold.filtered+' ml · Volume final médio '+cold.volume+' ml');
+      if (cold.best) add('p','Maior nota · '+cold.best.name+' · '+cold.best.rating+'/5');
+      for (const row of cold.recent) add('small',(row.name || 'Café')+' · '+row.hours.toFixed(1)+' h · '+(row.rating ? row.rating+'/5' : 'Sem nota'));
     }
-    const totalExtractions = extractions.length;
-    let totalConsumption = 0;
-
-    const methodCounts = {};
-    const coffeeCounts = {};
-
-    // Estrutura para os últimos 6 meses (Gráfico de Consumo)
-    const monthlyData = {};
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
-      monthlyData[`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`] = 0;
-    }
-
-    extractions.forEach((ext) => {
-      const weight = ext.coffee_weight ?? 0;
-      totalConsumption += weight;
-
-      const extDate = new Date(brewDay(ext.extraction_date || ext.created_at || Date.now()));
-      const monthKey = `${extDate.getUTCFullYear()}-${String(extDate.getUTCMonth() + 1).padStart(2, '0')}`;
-
-      // Só soma no gráfico se o mês estiver na janela dos últimos 6 meses
-      if (monthlyData[monthKey] !== undefined) {
-        monthlyData[monthKey] += weight;
-      }
-
-      const method = ext.method || (ext.recipe ? ext.recipe.method : 'Outro');
-      methodCounts[method] = (methodCounts[method] || 0) + 1;
-
-      const coffeeId = ext.coffee_id;
-      if (coffeeId) coffeeCounts[coffeeId] = (coffeeCounts[coffeeId] || 0) + 1;
-    });
-
-    let favMethod = 'Nenhum';
-    let favCoffeeName = 'Nenhum';
-
-    if (Object.keys(methodCounts).length > 0) {
-      favMethod = Object.keys(methodCounts).reduce((a, b) => (methodCounts[a] > methodCounts[b] ? a : b));
-    }
-    if (Object.keys(coffeeCounts).length > 0) {
-      const favCoffeeId = Object.keys(coffeeCounts).reduce((a, b) =>
-        coffeeCounts[a] > coffeeCounts[b] ? a : b,
-      );
-      const favCoffeeObj = coffees.find((c) => c.id == favCoffeeId);
-      if (favCoffeeObj) favCoffeeName = favCoffeeObj.name;
-    }
-
-    // Calcular Média de Avaliações (apenas dos cafés extraídos neste filtro)
-    let avgRating = 'N/A';
-    const included = new Set(extractions.map(e => e.id));
-    const latest = new Map();
-    for (const log of sensory) {
-      if (!included.has(log.extraction_id)) continue;
-      const prev = latest.get(log.extraction_id);
-      if (!prev || log.created_at > prev.created_at ||
-          (log.created_at === prev.created_at && log.id > prev.id)) latest.set(log.extraction_id, log);
-    }
-    const filteredSensory = [...latest.values()];
-    const missingDose = extractions.filter(e => e.coffee_weight == null).length;
-    const measured = extractions.filter(e => e.actual_water != null);
-    const water = measured.reduce((sum,e) => sum + e.actual_water, 0);
-    if (filteredSensory.length > 0) {
-      const total = filteredSensory.reduce(
-        (acc, log) =>
-          acc +
-          (log.aroma_score +
-            log.acidity_score +
-            log.body_score +
-            log.sweetness_score +
-            log.aftertaste_score) /
-            5,
-        0,
-      );
-      avgRating = (total / filteredSensory.length).toFixed(1) + ' / 10';
-    }
-
     // --- RENDERIZAÇÃO ---
     const cardsContainer = document.getElementById('stats-summary-cards');
     if (cardsContainer) {
@@ -195,8 +63,8 @@ async function fetchAndRenderStats() {
                     </div>
                     <div class="card" style="padding:16px">
                         <small>Água informada</small>
-                        <div style="font-size:24px;font-weight:700">${measured.length ? water.toLocaleString('pt-BR') + ' g' : '—'}</div>
-                        <small>${measured.length} de ${totalExtractions} preparos</small>
+                        <div style="font-size:24px;font-weight:700">${measured ? water.toLocaleString('pt-BR') + ' g' : '—'}</div>
+                        <small>${measured} de ${totalExtractions} preparos</small>
                     </div>
                     <div class="card" style="padding: 16px;">
                         <div style="font-size: 12px; color: var(--text-secondary);">Método mais usado</div>
@@ -211,7 +79,7 @@ async function fetchAndRenderStats() {
                 `;
     }
 
-    renderCoffeeActivityCalendar(extractions);
+    renderCoffeeActivityCalendar(countsByDay, today);
     renderCharts(monthlyData, methodCounts);
   } catch (err) {
     console.error(err);
@@ -219,19 +87,12 @@ async function fetchAndRenderStats() {
   }
 }
 
-function renderCoffeeActivityCalendar(extractions) {
+function renderCoffeeActivityCalendar(countsByDay, date) {
   const container = document.getElementById('coffee-activity-calendar');
   const summary = document.getElementById('coffee-calendar-summary');
   if (!container) return;
 
-  const countsByDay = {};
-  extractions.forEach((ext) => {
-    const date = new Date(brewDay(ext.extraction_date || ext.created_at || Date.now()));
-    const key = date.toISOString().slice(0, 10);
-    countsByDay[key] = (countsByDay[key] || 0) + 1;
-  });
-
-  const today = new Date(brewDay());
+  const today = new Date(date);
   const days = [];
   for (let i = 41; i >= 0; i--) {
     const d = new Date(today);

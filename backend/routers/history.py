@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from backend.calendar_days import midnight_utc
 from typing import Annotated, Literal
 
@@ -113,6 +113,7 @@ async def history(
     db: Database,
     token: Token,
     offset: Offset = 0,
+    cursor: Annotated[str | None, Query(max_length=80)] = None,
     q: str = Query("", max_length=100),
     method: str = Query("", max_length=100),
     start: date | None = None,
@@ -154,14 +155,36 @@ async def history(
         query = query.filter(Extraction.extraction_date >= midnight_utc(start))
     if end and end < date.max:
         query = query.filter(Extraction.extraction_date < midnight_utc(end + timedelta(days=1)))
+    rank = func.coalesce(score, -1)
+    if cursor is not None:
+        try:
+            mode, stamp, raw_id, raw_score = cursor.split("|")
+            when, ident, points = datetime.fromisoformat(stamp), int(raw_id), float(raw_score)
+            if (mode != order or offset or when.tzinfo or not 0 < ident <= 2147483647
+                    or not -1 <= points <= 10):
+                raise ValueError
+        except (ValueError, OverflowError):
+            raise HTTPException(422, "Cursor de histórico inválido.") from None
+        date_col, pk = Extraction.extraction_date, Extraction.id
+        after = or_(date_col < when, and_(date_col == when, pk < ident))
+        if order == "oldest":
+            after = or_(date_col > when, and_(date_col == when, pk > ident))
+        if order == "best":
+            after = or_(rank < points, and_(rank == points, after))
+        query = query.filter(after)
     if order == "best":
-        query = query.order_by(score.desc().nullslast())
+        query = query.order_by(rank.desc())
     if order == "oldest":
         query = query.order_by(Extraction.extraction_date, Extraction.id)
     else:
         query = query.order_by(Extraction.extraction_date.desc(), Extraction.id.desc())
-    rows = records(query.offset(offset).limit(PAGE + 1))
-    return {"items": rows[:PAGE], "more": len(rows) > PAGE}
+    rows = records((query.offset(offset) if offset else query).limit(PAGE + 1))
+    next_cursor = None
+    if len(rows) > PAGE:
+        last = rows[PAGE - 1]
+        points = last["score"] if last["score"] is not None else -1
+        next_cursor = f"{order}|{last['extraction_date'].isoformat()}|{last['id']}|{points}"
+    return {"items": rows[:PAGE], "more": len(rows) > PAGE, "next_cursor": next_cursor}
 
 
 @router.get("/highlights")

@@ -107,6 +107,11 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   assert.equal(rows[0].actual_water,550);
   assert.equal(rows[0].cold_result.volume,510);
   assert.deepEqual(await api('cold'),[]);
+  await resume.goto(base + '/#/stats');
+  await resume.waitForSelector('#cold-stats h2');
+  assert.match(await resume.innerText('#cold-stats'), /510 ml/);
+  await resume.selectOption('#stats-filter-time','7');
+  await resume.waitForSelector('#stats-summary-cards .card');
   assert.ok(rows[0].total_time>=43200 && rows[0].total_time<43320);
   const [after] = await api('stock');
   assert.equal(after.current_quantity,150);

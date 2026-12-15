@@ -101,7 +101,7 @@ function renderPairs() {
   }).join('') || emptyStateHTML({title:'Compare duas xícaras', copy:'No histórico, toque em Comparar em dois preparos. As repetições também aparecem aqui.'});
 }
 
-async function fetchAndRenderExtractions(offset = 0, refresh = true) {
+async function fetchAndRenderExtractions(offset = 0, refresh = true, cursor = null) {
   if (!state.token || location.hash !== '#/extractions') return;
   clearTimeout(searchTimer);
   const ticket = ++sequence;
@@ -119,7 +119,7 @@ async function fetchAndRenderExtractions(offset = 0, refresh = true) {
   if (!offset) timeline.replaceChildren();
   try {
     const url = mode === 'pairs' ? '/api/history/comparisons?offset=' + offset :
-      '/api/history?offset=' + offset + (params.size ? '&' + params : '');
+      '/api/history?' + (cursor ? 'cursor=' + encodeURIComponent(cursor) : 'offset=' + offset) + (params.size ? '&' + params : '');
     const page = await apiFetch(url, params.size && mode !== 'pairs' ? {cache: 'no-store'} : {});
     if (token !== state.token || ticket !== sequence) return;
     if (mode === 'pairs') {
@@ -137,7 +137,7 @@ async function fetchAndRenderExtractions(offset = 0, refresh = true) {
       more.id = 'more-extractions';
       more.className = 'btn btn-secondary';
       more.textContent = mode === 'pairs' ? 'Ver mais comparações' : 'Ver mais preparos';
-      more.onclick = () => fetchAndRenderExtractions(offset + pageSize);
+      more.onclick = () => fetchAndRenderExtractions(offset + pageSize, false, page.next_cursor);
       timeline.append(more);
     }
   } catch (err) {

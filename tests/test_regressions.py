@@ -46,7 +46,7 @@ class FakeGoogleClient:
 def reset_database():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
-    bootstrap.ensure_auth_columns()
+    bootstrap.migrate()
 
 
 def create_verified_user(email="barista@example.com", password="StrongPass1", **kwargs):

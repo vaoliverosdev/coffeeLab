@@ -561,6 +561,25 @@ def test_dashboard_and_history_pages(monkeypatch):
         assert [day["count"] for day in summary["week"][-2:]] == [2, 1]
         evening = client.get("/api/history?start=2026-12-31&end=2026-12-31", headers=headers)
         assert len(evening.json()["items"]) == 2
+        monkeypatch.setattr("backend.services.statistics.utc_now", lambda: datetime(2027, 1, 1, 4))
+        assert client.get("/api/stats?period=year", headers=headers).json()["totalExtractions"] == 1
+        assert client.get("/api/stats?period=7", headers=headers).json()["countsByDay"]["2026-12-31"] == 2
+        monkeypatch.setattr("backend.routers.history.PAGE", 2)
+        url = "/api/history"
+        for order in ("recent", "oldest", "best"):
+            page = client.get(url, headers=headers, params=dict(order=order)).json()
+            params = dict(order=order, cursor=page["next_cursor"])
+            tail = client.get(url, headers=headers, params=params).json()
+            assert len(tail["items"]) == 1 and tail["next_cursor"] is None
+            assert len({x["id"] for x in page["items"] + tail["items"]}) == 3
+            assert not client.get(url, headers=other, params=params).json()["items"]
+        cursor = client.get(url, headers=headers).json()["next_cursor"]
+        with SessionLocal.begin() as db:
+            db.add(Extraction(user_id=first[0]["user_id"],
+                              total_time=100, extraction_date=datetime(2027, 1, 1, 5)))
+        tail = client.get(url, headers=headers, params=dict(cursor=cursor)).json()
+        assert len(tail["items"]) == 1
+        assert client.get(url+"?cursor=invalid", headers=headers).status_code == 422
 
 
 def test_unexpected_api_failure_does_not_echo_internal_data(monkeypatch):
@@ -651,6 +670,10 @@ def test_cold_batches_and_filtration(monkeypatch):
         assert client.get(url,headers=a).json() == []
         item, = client.get("/api/extractions",headers=a).json()
         assert item["total_time"] == 46800 and item["cold_result"]["filtered"] == 410
+        stats = client.get("/api/stats?method=Cold%20Brew", headers=a).json()
+        assert stats["cold"]["volume"] == 510 and stats["cold"]["hours"] == 13
+        assert stats["totalExtractions"] == 1 and stats["totalConsumption"] == data["dose"]
+        assert client.get("/api/stats", headers=b).json()["totalExtractions"] == 0
         assert client.get("/api/stock",headers=a).json()[0]["current_quantity"] == 10
 
 
