@@ -9,7 +9,16 @@ test('Mobile review of 18.39',async()=>{
  const p=await context.newPage();
  p.setDefaultTimeout(4000);
  p.on('pageerror',e=>console.log('MOBILE error',e.message));
- await context.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined}));
+ for(let i=0;i<16;i++){
+ const base='https://coffee-lab.onrender.com';
+ try{
+ const get=async path=>(await fetch(base+path,{signal:AbortSignal.timeout(10000)})).text();
+ const [sw,html,js]=await Promise.all(['/sw.js','/','/static/js/offline/offline.js'].map(get));
+ if(sw.includes('coffee-lab-v18.39')&&html.includes('id="sync-center"')&&js.includes('Comparar saldo')){console.log('MOBILE published 18.39 confirmed');break}
+ }catch{}
+ if(i===15)throw Error('Render version not confirmed');
+ await new Promise(r=>setTimeout(r,8000))
+ }
  const ctx=b.contexts()[0], second=await ctx.newPage();
  let sends=0,adjusts=0;
  await ctx.route('**/*',async route=>{
