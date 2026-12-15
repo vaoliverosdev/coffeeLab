@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, contains_eager
 from backend.database import get_db
 from backend.models import (
     BrewComparison,
+    BrewSnapshot,
     BrewFavorite,
     Coffee,
     Extraction,
@@ -71,6 +72,7 @@ def brews(db, uid):
             latest.c.sweetness_score,
             latest.c.aftertaste_score,
         )
+        .outerjoin(BrewSnapshot, BrewSnapshot.extraction_id == Extraction.id)
         .outerjoin(Coffee, and_(Extraction.coffee_id == Coffee.id, Coffee.user_id == uid))
         .outerjoin(Recipe, and_(Extraction.recipe_id == Recipe.id, Recipe.user_id == uid))
         .outerjoin(
@@ -91,12 +93,13 @@ def brews(db, uid):
 
 def records(query):
     rows = query.options(
+        contains_eager(Extraction.snapshot),
         contains_eager(Extraction.coffee),
         contains_eager(Extraction.recipe).joinedload(Recipe.coffee),
     ).all()
     return [
         dict(
-            **ExtractionResponse.model_validate(row).model_dump(),
+            **ExtractionResponse.from_brew(row).model_dump(),
             score=float(score) if score is not None else None,
             favorite=fav is not None,
             attributes=attributes if score is not None else None,
@@ -131,8 +134,8 @@ async def history(
                     field.icontains(q.strip(), autoescape=True)
                     for field in (
                         Coffee.name,
-                        Recipe.name,
-                        Recipe.method,
+                        func.coalesce(BrewSnapshot.recipe_name, Recipe.name),
+                        func.coalesce(BrewSnapshot.method, Recipe.method),
                         Extraction.notes,
                         tasting.perceived_notes,
                     )
@@ -140,7 +143,7 @@ async def history(
             )
         )
     if method:
-        query = query.filter(Recipe.method == method)
+        query = query.filter(func.coalesce(BrewSnapshot.method, Recipe.method) == method)
     if recipe_id is not None:
         query = query.filter(Extraction.recipe_id == recipe_id)
     if favorites:
@@ -180,11 +183,9 @@ async def highlights(db: Database, token: Token):
         .first()
     )
     methods = (
-        db.query(Recipe.method)
-        .join(Extraction, Extraction.recipe_id == Recipe.id)
-        .filter(Recipe.user_id == uid, Extraction.user_id == uid)
+        query.with_entities(func.coalesce(BrewSnapshot.method, Recipe.method).label("brew_method"))
         .distinct()
-        .order_by(Recipe.method)
+        .order_by("brew_method")
     )
     return {
         "best": best[0] if best else None,

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.forecast import stock_forecasts
-from backend.models import Coffee, Extraction, Recipe, Stock
+from backend.models import BrewSnapshot, Coffee, Extraction, Recipe, Stock
 from backend.security import get_current_user, get_token_from_header
 
 router = APIRouter()
@@ -67,8 +67,9 @@ async def dashboard(
             Extraction.rating,
             Extraction.extraction_date,
             Coffee.name.label("coffee"),
-            Recipe.name.label("recipe"),
+            func.coalesce(BrewSnapshot.recipe_name, Recipe.name).label("recipe"),
         )
+        .outerjoin(BrewSnapshot, BrewSnapshot.extraction_id == Extraction.id)
         .outerjoin(Coffee, (Coffee.id == Extraction.coffee_id) & owner)
         .outerjoin(Recipe, (Recipe.id == Extraction.recipe_id) & (Recipe.user_id == user.id))
         .filter(Extraction.user_id == user.id)

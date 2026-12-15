@@ -274,6 +274,10 @@ class MotorCalculationResponse(BaseModel):
 
 
 class ExtractionCreate(BaseModel):
+    # Only recipe parameters are accepted. Ownership and inventory come from the database.
+    recipe_at_start: RecipeCreate | None = None
+    actual_water: float | None = Field(None, gt=0, le=10000, allow_inf_nan=False)
+    finished_at: datetime | None = None
     brew_dose: float | None = Field(None, ge=0.1, le=1000, allow_inf_nan=False)
     repeat_of: Optional[int] = Field(None, gt=0)
     repeat_dose: Optional[float] = Field(None, gt=0, allow_inf_nan=False)
@@ -286,6 +290,9 @@ class ExtractionCreate(BaseModel):
 
 
 class ExtractionResponse(BaseModel):
+    planned_water: float | None = None
+    actual_water: float | None = None
+    has_snapshot: bool = False
     coffee_weight: float | None = None
     model_config = ConfigDict(from_attributes=True)
 
@@ -299,6 +306,20 @@ class ExtractionResponse(BaseModel):
     notes: Optional[str]
     coffee: Optional[CoffeeResponse] = None
     recipe: Optional[RecipeResponse] = None
+
+
+    @classmethod
+    def from_brew(cls, row, **extra):
+        snapshot = row.snapshot
+        result = cls.model_validate(row)
+        if snapshot:
+            if snapshot.recipe_data:
+                result.recipe = RecipeResponse.model_validate(snapshot.recipe_data)
+            result.coffee_weight = snapshot.dose
+            result.planned_water = snapshot.planned_water
+            result.actual_water = snapshot.actual_water
+            result.has_snapshot = True
+        return result.model_copy(update=extra)
 
 
 class SensoryLogCreate(BaseModel):

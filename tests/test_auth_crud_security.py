@@ -573,19 +573,32 @@ def test_repeat_uses_original_dose_and_isolation():
         recipe = client.post("/api/recipes", headers=auth, json=recipe_payload(coffee)).json()["id"]
         url = "/api/extractions"
         body = dict(operation_id=str(uuid4()), recipe_id=recipe, coffee_id=coffee, total_time=125)
+        body.update(actual_water=236.5)
         first = client.post(url, headers=auth, json=body).json()["id"]
         client.post("/api/sensory-logs", headers=auth, json={"coffee_id": coffee, "extraction_id": first, "aroma_score": 10})
         preview = f"{url}/{first}/repeat"
         assert client.get(preview, headers=other).status_code == 404
-        response = client.put(f"/api/recipes/{recipe}", headers=auth, json={**recipe_payload(coffee), "coffee_weight": 20})
+        response = client.put(f"/api/recipes/{recipe}", headers=auth, json={**recipe_payload(coffee), "coffee_weight": 20, "water_weight": 330, "method": "Chemex", "name":"Alterada"})
         assert response.is_success
         info = client.get(preview, headers=auth).json()
         assert info["recorded"] and info["available"] == info["dose"] == 15
+        assert info["historical"] and info["water"] == 240 and info["previous_water"] == 236.5
+        assert info["recipe"]["method"] == "V60"
+        saved = client.get(url, headers=auth).json()[0]
+        assert saved["actual_water"] == 236.5 and saved["planned_water"] == 240
+        assert saved["recipe"]["name"] == "V60 claro"
+        assert client.get("/api/history?method=V60", headers=auth).json()["items"][0]["id"] == first
+        assert not client.get("/api/history?method=Chemex", headers=auth).json()["items"]
+        assert client.get("/api/dashboard", headers=auth).json()["recent"][0]["recipe"] == "V60 claro"
+        assert client.post(url, headers=auth, json={**body,"actual_water":-1}).status_code == 422
+        assert client.post(url, headers=auth, json={**body,"actual_water":238}).status_code == 409
+        body.pop("actual_water")
         assert info["previous_score"] == 6 and info["previous_seconds"] == 125
         body.update(operation_id=str(uuid4()), repeat_of=first, repeat_dose=15)
         assert client.post(url, headers=auth, json={**body, "repeat_dose": 1}).status_code == 409
         second = client.post(url, headers=auth, json=body).json()
         assert second["stock_deducted"] == 15 and second["id"] != first
+        assert second["recipe"]["method"] == "V60" and second["actual_water"] is None
         assert client.post(url, headers=auth, json=body).json()["id"] == second["id"]
         assert client.get(preview, headers=auth).json()["available"] == 0
         body.update(operation_id=str(uuid4()))

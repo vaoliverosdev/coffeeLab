@@ -190,6 +190,25 @@ class Extraction(Base):
     recipe: Mapped[Optional["Recipe"]] = relationship("Recipe")
 
 
+    snapshot: Mapped[Optional["BrewSnapshot"]] = relationship(
+        uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class BrewSnapshot(Base):
+    __tablename__ = "brew_snapshots"
+
+    extraction_id: Mapped[int] = mapped_column(
+        ForeignKey("extractions.id", ondelete="CASCADE"), primary_key=True
+    )
+    recipe_data: Mapped[Optional[dict]] = mapped_column(JSON)
+    recipe_name: Mapped[Optional[str]] = mapped_column(String(120))
+    method: Mapped[Optional[str]] = mapped_column(String(100))
+    dose: Mapped[Optional[float]] = mapped_column(Float)
+    planned_water: Mapped[Optional[float]] = mapped_column(Float)
+    actual_water: Mapped[Optional[float]] = mapped_column(Float)
+
+
 class BrewFavorite(Base):
     __tablename__ = "brew_favorites"
     user_id: Mapped[int] = mapped_column(

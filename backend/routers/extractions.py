@@ -1,4 +1,6 @@
 import hashlib
+from datetime import timedelta, timezone
+from backend.config import utc_now
 from typing import Annotated, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,6 +12,7 @@ from backend.database import get_db
 from backend.inventory import record_movement
 from backend.models import (
     BrewComparison,
+    BrewSnapshot,
     Coffee,
     Extraction,
     ExtractionReceipt,
@@ -44,7 +47,7 @@ async def get_extractions(
             & (ExtractionReceipt.user_id == Extraction.user_id),
         )
         .options(
-            joinedload(Extraction.coffee), joinedload(Extraction.recipe).joinedload(Recipe.coffee)
+            joinedload(Extraction.snapshot), joinedload(Extraction.coffee), joinedload(Extraction.recipe).joinedload(Recipe.coffee)
         )
         .filter(Extraction.user_id == u.id)
         .order_by(desc(Extraction.extraction_date), Extraction.id.desc())
@@ -56,7 +59,7 @@ async def get_extractions(
     result = []
     for row, dose in extractions:
         row.coffee_weight = dose or None
-        result.append(row)
+        result.append(ExtractionResponse.from_brew(row))
     return result
 
 
@@ -66,6 +69,8 @@ def repeat_source(db: Session, user_id: int, source_id: int):
         raise HTTPException(404, "Preparo não encontrado.")
     if not source.recipe_id or not source.coffee_id:
         raise HTTPException(409, "Para repetir, escolha um preparo com café e receita disponíveis.")
+    if source.snapshot and source.snapshot.dose:
+        return source, source.snapshot.dose
     receipt = (
         db.query(ExtractionReceipt).filter_by(user_id=user_id, extraction_id=source.id).first()
     )
@@ -101,11 +106,13 @@ async def preview_repeat(
             + log.aftertaste_score
         ) / 5
     return {
-        "recipe": RecipeResponse.model_validate(recipe),
+        "recipe": RecipeResponse.model_validate(source.snapshot.recipe_data if source.snapshot and source.snapshot.recipe_data else recipe),
+        "historical": bool(source.snapshot and source.snapshot.recipe_data),
+        "previous_water": source.snapshot.actual_water if source.snapshot else None,
         "coffee_id": coffee.id,
         "coffee_name": coffee.name,
         "dose": recorded or recipe.coffee_weight,
-        "water": round(recipe.water_weight * (recorded or recipe.coffee_weight) / recipe.coffee_weight, 1),
+        "water": source.snapshot.planned_water if source.snapshot and source.snapshot.planned_water else round(recipe.water_weight * (recorded or recipe.coffee_weight) / recipe.coffee_weight, 1),
         "recorded": recorded is not None,
         "available": stock.current_quantity if stock else 0,
         "previous_seconds": source.total_time,
@@ -120,7 +127,8 @@ async def record_extraction(
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
-    payload = ext_in.model_dump(exclude={"brew_dose", "operation_id", "repeat_of", "repeat_dose"})
+    details = {"actual_water", "recipe_at_start", "finished_at"}
+    payload = ext_in.model_dump(exclude=details | {"brew_dose", "operation_id", "repeat_of", "repeat_dose"})
     user_id = u.id
     key = str(ext_in.operation_id) if ext_in.operation_id else None
     if (ext_in.repeat_of is None) != (ext_in.repeat_dose is None):
@@ -131,11 +139,12 @@ async def record_extraction(
         exclude.add("brew_dose")
     elif not key or not ext_in.recipe_id or not ext_in.coffee_id or ext_in.repeat_of:
         raise HTTPException(422, "Escolha a receita e o café para ajustar a dose.")
+    exclude.update(k for k in details if getattr(ext_in, k) is None)
     fingerprint = hashlib.sha256(ext_in.model_dump_json(exclude=exclude).encode()).hexdigest()
 
     def result(extraction, dose):
         extraction.stock_deducted = dose
-        return extraction
+        return ExtractionResult.from_brew(extraction)
 
     def replay(receipt):
         if receipt.fingerprint != fingerprint:
@@ -174,7 +183,34 @@ async def record_extraction(
         dose = recorded or rec.coffee_weight
         if ext_in.repeat_dose != dose:
             raise HTTPException(409, "A dose mudou. Revise o preparo antes de confirmar.")
+    if ext_in.finished_at is not None:
+        finished = ext_in.finished_at
+        if not finished.tzinfo or not key:
+            raise HTTPException(422, "Informe o fuso e o identificador do preparo.")
+        finished = finished.astimezone(timezone.utc).replace(tzinfo=None)
+        if finished > utc_now() + timedelta(minutes=5):
+            raise HTTPException(422, "Confira o relógio do dispositivo.")
+        payload["extraction_date"] = finished
+
+    if ext_in.recipe_at_start and (not rec or not key or not ext_in.brew_dose):
+        raise HTTPException(422, "Dados iniciais exigem receita, dose e identificador.")
+    saved = None
+    target = None
+    if rec:
+        saved = RecipeResponse.model_validate(rec).model_dump(mode="json", exclude={"coffee"})
+        if ext_in.repeat_of and source.snapshot and source.snapshot.recipe_data:
+            saved = dict(source.snapshot.recipe_data)
+            target = source.snapshot.planned_water
+        elif ext_in.recipe_at_start:
+            saved.update(ext_in.recipe_at_start.model_dump(exclude={"coffee_id"}))
+        saved["coffee_id"] = coffee_id
+        target = target or round(saved["water_weight"] * (dose or saved["coffee_weight"]) / saved["coffee_weight"], 1)
     extraction = Extraction(**payload, user_id=user_id)
+    extraction.snapshot = BrewSnapshot(
+        recipe_data=saved, recipe_name=saved["name"] if saved else None,
+        method=saved["method"] if saved else None, dose=dose or None,
+        planned_water=target, actual_water=ext_in.actual_water,
+    )
     try:
         db.add(extraction)
         db.flush()
@@ -204,7 +240,8 @@ async def record_extraction(
                 )
             balance = stock.populate_existing().one()
             record_movement(db, user_id, balance, -dose, "consumo",
-                            f"Preparo #{extraction.id}: {rec.name}", extraction=extraction.id)
+                            f"Preparo #{extraction.id}: {saved['name']}", extraction=extraction.id,
+                            occurred_at=extraction.extraction_date)
         elif coffee_id is not None:
             # Manual brews can open a package without recording a dose.
             stock = db.query(Stock).filter_by(coffee_id=coffee_id)
