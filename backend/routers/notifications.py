@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
+from backend.services.cold import active
+from backend.models import ColdBatch
 from backend.calendar_days import brew_day, midnight_utc
 from backend.config import utc_now
 from backend.database import get_db
@@ -37,6 +39,13 @@ async def get_notifications(
     u = await get_current_user(db, token=authorization)
     now = utc_now()
     notifications: list[NotificationItem] = []
+
+    for batch in active(db, u.id).filter(ColdBatch.due_at <= now):
+        notifications.append(NotificationItem(
+            id="cold-" + batch.key, type="cold", title="Hora de filtrar o Cold Brew",
+            message=batch.plan["coffee"] + " · A infusão atingiu o tempo planejado.",
+            created_at=batch.due_at, action_url="#/dashboard",
+        ))
 
     for item, forecast, cycle in stock_forecasts(db, u.id, now):
         min_qty = max(float(item.min_quantity or 0), 0)

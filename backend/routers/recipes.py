@@ -1,3 +1,4 @@
+from backend.services.cold import active
 from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -99,9 +100,11 @@ async def delete_recipe(
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
-    rec = db.query(Recipe).filter(Recipe.id == recipe_id, Recipe.user_id == u.id).first()
+    rec = db.query(Recipe).filter(Recipe.id == recipe_id, Recipe.user_id == u.id).with_for_update().first()
     if not rec:
         raise HTTPException(status_code=404, detail="Receita não encontrada.")
+    if active(db, u.id).filter_by(recipe_id=rec.id).first():
+        raise HTTPException(409, "Encerre a infusão de Cold Brew antes de excluir este registro.")
     db.delete(rec)
     db.commit()
     return {"detail": "Receita removida com sucesso"}

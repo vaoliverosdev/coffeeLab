@@ -52,15 +52,16 @@ def authorization(audience):
 
 
 def deliver(uid, kind):
+    delivered = False
     with SessionLocal() as db:
         flag = PushDevice.followers if kind == "follow" else PushDevice.interactions
         devices = (
-            db.query(PushDevice).filter(PushDevice.owner == uid, flag.is_(True)).limit(5).all()
+            db.query(PushDevice).filter(PushDevice.owner == uid, True if kind == "cold" else flag.is_(True)).limit(5).all()
         )
         for device in devices:
             now = utc_now()
             audience = origin(device.endpoint)
-            if not audience or (device.last_sent and device.last_sent > now - timedelta(minutes=2)):
+            if not audience or (kind != 'cold' and device.last_sent and device.last_sent > now - timedelta(minutes=2)):
                 continue
             device.last_sent = now
             db.commit()
@@ -72,11 +73,14 @@ def deliver(uid, kind):
                     timeout=5,
                     follow_redirects=False,
                 )
+                delivered |= res.is_success
                 if res.status_code in (404, 410):
                     db.delete(device)
                     db.commit()
             except (httpx.HTTPError, httpx.InvalidURL):
                 continue
+
+    return delivered
 
 
 def alert(db, tasks, actor, owner, kind, entry=None):

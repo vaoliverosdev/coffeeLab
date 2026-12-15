@@ -1,3 +1,4 @@
+from backend.services.cold import active
 from typing import Annotated, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -91,9 +92,11 @@ async def delete_coffee(
     db: Session = Depends(get_db),
 ):
     u = await get_current_user(db, token=authorization)
-    c = db.query(Coffee).filter(Coffee.id == coffee_id, Coffee.user_id == u.id).first()
+    c = db.query(Coffee).filter(Coffee.id == coffee_id, Coffee.user_id == u.id).with_for_update().first()
     if not c:
         raise HTTPException(status_code=404, detail="Café não encontrado")
+    if active(db, u.id).filter_by(coffee_id=c.id).first():
+        raise HTTPException(409, "Encerre a infusão de Cold Brew antes de excluir este registro.")
     db.query(StoredImage).filter_by(coffee_id=c.id).delete(synchronize_session=False)
     db.delete(c)
     db.commit()

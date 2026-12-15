@@ -290,6 +290,7 @@ class ExtractionCreate(BaseModel):
 
 
 class ExtractionResponse(BaseModel):
+    cold_result: dict | None = None
     planned_water: float | None = None
     actual_water: float | None = None
     has_snapshot: bool = False
@@ -315,6 +316,7 @@ class ExtractionResponse(BaseModel):
         if snapshot:
             if snapshot.recipe_data:
                 result.recipe = RecipeResponse.model_validate(snapshot.recipe_data)
+                result.cold_result = snapshot.recipe_data.get('cold_result')
             result.coffee_weight = snapshot.dose
             result.planned_water = snapshot.planned_water
             result.actual_water = snapshot.actual_water

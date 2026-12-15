@@ -330,3 +330,21 @@ class RecipeLink(Base):
 from backend.community_models import (
     CommunityAlert, CommunityEntry, CommunityMark, CommunityRelation, CommunityReport, PushDevice,
 )
+
+
+class ColdBatch(Base):
+    __tablename__ = "cold_batches"
+    __table_args__ = (Index("ix_cold_due", "status", "due_at"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(36), primary_key=True)
+    coffee_id: Mapped[int] = mapped_column(Integer)
+    recipe_id: Mapped[int] = mapped_column(Integer)
+    started_at: Mapped[datetime] = mapped_column(DateTime)
+    due_at: Mapped[datetime] = mapped_column(DateTime)
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    notified: Mapped[bool] = mapped_column(default=False)
+    plan: Mapped[dict] = mapped_column(JSON)
+    movement_id: Mapped[Optional[int]] = mapped_column(Integer)
+    extraction_id: Mapped[Optional[int]] = mapped_column(Integer)
+    result: Mapped[Optional[dict]] = mapped_column(JSON)

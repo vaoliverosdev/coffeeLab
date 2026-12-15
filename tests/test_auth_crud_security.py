@@ -605,6 +605,55 @@ def test_versioned_api_contract():
         assert len(client.get("/api/v1/extractions", headers=auth).json()) == 1
 
 
+def test_cold_batches_and_filtration(monkeypatch):
+    from datetime import datetime, timezone, timedelta
+    from backend import cold_reminders
+
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        a,_ = register_verify_login(client,"iced")
+        b,_ = register_verify_login(client,"othericed")
+        coffee = client.post("/api/coffees",headers=a,json=coffee_payload()).json()["id"]
+        stock = client.get("/api/stock",headers=a).json()[0]["id"]
+        client.put(f"/api/stock/{stock}",headers=a,json={"current_quantity":110})
+        recipe = client.post("/api/recipes",headers=a,json=dict(recipe_payload(None),method="Cold Brew")).json()["id"]
+        now = datetime.now(timezone.utc)
+        data = dict(operation_id=str(uuid4()), recipe_id=recipe, coffee_id=coffee, dose=50,
+                    water=500, minutes=720, style="Concentrado", filtration="Papel",
+                    started_at=(now-timedelta(hours=13)).isoformat(), dilution=100, notify=True)
+        url = "/api/cold"
+        assert client.post(url,headers=b,json=data).status_code == 404
+        for _ in range(2):
+            assert client.post(url,headers=a,json=data).is_success
+        second = dict(data,operation_id=str(uuid4()))
+        assert client.post(url,headers=a,json=second).is_success
+        assert client.post(url,headers=a,json=dict(second,operation_id=str(uuid4()))).status_code == 409
+        assert len(client.get(url,headers=a).json()) == 2
+        assert client.get(url,headers=b).json() == []
+        assert client.delete(f"/api/coffees/{coffee}",headers=a).status_code == 409
+        assert client.delete(f"/api/recipes/{recipe}",headers=a).status_code == 409
+        assert client.get("/api/stock",headers=a).json()[0]["current_quantity"] == 10
+        assert not client.get("/api/extractions",headers=a).json()
+        sent=[]
+        monkeypatch.setattr(cold_reminders,"deliver",lambda uid,kind:sent.append(kind))
+        cold_reminders.dispatch()
+        cold_reminders.dispatch()
+        assert sent == ["cold"]
+        assert len([r for r in client.get("/api/notifications",headers=a).json() if r["type"]=="cold"]) == 2
+        finish = url+"/"+data["operation_id"]+"/finish"
+        result = dict(finished_at=now.isoformat(),filtered=410,dilution=100,rating=5)
+        assert client.put(finish,headers=b,json=result).status_code == 404
+        for _ in range(2):
+            assert client.put(finish,headers=a,json=result).json()["result"]["volume"] == 510
+        assert client.put(finish,headers=a,json=dict(result,filtered=200)).status_code == 409
+        assert client.delete(url+"/"+second["operation_id"],headers=a).is_success
+        assert client.get(url,headers=a).json() == []
+        item, = client.get("/api/extractions",headers=a).json()
+        assert item["total_time"] == 46800 and item["cold_result"]["filtered"] == 410
+        assert client.get("/api/stock",headers=a).json()[0]["current_quantity"] == 10
+
+
 def test_overnight_duration_limits_and_original_method():
     with engine.begin() as conn:
         conn.execute(AuthWindow.__table__.delete())

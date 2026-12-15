@@ -1,4 +1,6 @@
+import asyncio
 import logging
+from backend.cold_reminders import watch
 from contextlib import asynccontextmanager
 from pathlib import Path
 from time import perf_counter
@@ -21,6 +23,7 @@ from backend.routers import (
     barista,
     beverages,
     coffees,
+    cold,
     community,
     dashboard,
     extractions,
@@ -41,7 +44,13 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     ensure_auth_columns()
     ensure_history_index()
-    yield
+    stop = asyncio.Event()
+    worker = asyncio.create_task(watch(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        await worker
 
 
 app = FastAPI(title="Coffee Lab", version="1.0.0", lifespan=lifespan)
@@ -94,6 +103,7 @@ for api in (
     auth,
     images,
     coffees,
+    cold,
     community,
     stock,
     recipes,

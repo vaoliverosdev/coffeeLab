@@ -15,3 +15,4 @@ def record_movement(db, uid, stock, delta, kind, notes, *, purchase=None, extrac
         before_g=stock.current_quantity - delta, after_g=stock.current_quantity,
         opened=stock.is_opened,
     ))
+    return movement.id
