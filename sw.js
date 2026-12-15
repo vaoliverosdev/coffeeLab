@@ -129,8 +129,8 @@ self.addEventListener("push", event => {
         } catch {
             // Private browsing or unavailable storage must not suppress a push.
         }
-        await self.registration.showNotification(cold ? "Moka · Hora de filtrar!" : "Coffee Lab", {
-            body: cold ? "Seu Cold Brew atingiu o tempo planejado." : "Confira suas notificações no Coffee Lab.",
+        return self.registration.showNotification(cold ? "Moka · Hora de filtrar!" : "Coffee Lab", {
+            body: cold ? "Seu Cold Brew atingiu o tempo planejado." : "Há novidades na sua comunidade.",
             icon: cold ? "/static/icons/moka-iced.webp" : "/static/icons/coffee-bean-192.png",
             data: { action_url: cold ? "#/dashboard" : "#/inbox" },
             tag: cold ? "coffee-lab-cold" : "coffee-lab-community"
