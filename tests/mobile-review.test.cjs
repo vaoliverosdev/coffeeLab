@@ -5,7 +5,8 @@ test('Mobile review of 18.39',async()=>{
  const {chromium}=require(dir+'/node_modules/playwright-core');
  const b=await chromium.launch({channel:'chrome'});
  try{
- const p=await b.newPage({isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const context=await b.newContext({isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const p=await context.newPage();
  p.setDefaultTimeout(4000);
  p.on('pageerror',e=>console.log('MOBILE error',e.message));
  const ctx=b.contexts()[0], second=await ctx.newPage();
