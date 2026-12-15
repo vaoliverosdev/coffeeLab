@@ -43,14 +43,14 @@ async def lifespan(app: FastAPI):
     validate_runtime_settings()
     await asyncio.to_thread(migrate)
     stop = asyncio.Event()
-    app.state.cold_changed = asyncio.Event()
-    worker = asyncio.create_task(watch(stop, app.state.cold_changed))
+    cold_changed = asyncio.Event()
+    worker = asyncio.create_task(watch(stop, cold_changed))
     monitor = asyncio.create_task(operations.log_summary(stop))
     try:
-        yield
+        yield {"cold_changed": cold_changed}
     finally:
         stop.set()
-        app.state.cold_changed.set()
+        cold_changed.set()
         await asyncio.gather(worker, monitor)
 
 

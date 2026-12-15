@@ -45,5 +45,5 @@ async def wake_scheduler(event):
 def start(data: StartCold, db: DB, uid: Owner, request: Request, tasks: BackgroundTasks):
     batch = cold.start(db, uid, data)
     if data.notify:
-        tasks.add_task(wake_scheduler, request.app.state.cold_changed)
+        tasks.add_task(wake_scheduler, request.state.cold_changed)
     return batch
