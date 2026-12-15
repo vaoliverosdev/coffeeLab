@@ -1,3 +1,4 @@
+import { parseStep, encodeStep } from './brew-steps.js';
 import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import {
@@ -92,12 +93,23 @@ function addStepRow(val = '') {
   if (!recipeStepsBuilder) return;
   const div = document.createElement('div');
   div.className = 'recipe-step-entry';
+  const step = parseStep(val);
   div.innerHTML = `
-            <input type="text" class="recipe-step-input-field" required placeholder="Ex: Despejar
-    50g de água..." value="${escapeHTML(val)}">
-            <button type="button" class="btn-remove-step"
-    onclick="this.parentElement.remove()">&times;</button>
-            `;
+    <div class="step-head">
+      <input type="text" class="recipe-step-input-field" aria-label="Instrução" maxlength="500" required
+        placeholder="Ex.: Despeje em círculos" value="${escapeHTML(step.text)}">
+      <button type="button" class="btn-remove-step" aria-label="Remover etapa">×</button>
+    </div>
+    <div class="step-plan">
+      <label>Água<select class="step-mode"><option value="add">Adicionar</option>
+      <option value="target">Até o total</option></select></label>
+      <label>Gramas<input class="step-grams" type="number" inputmode="decimal" min="0" max="10000" step="0.1"
+        placeholder="Auto" value="${step.grams ?? ''}"></label>
+      <label>Segundos<input class="step-seconds" type="number" inputmode="numeric" min="1" step="1" max="7200"
+        placeholder="Livre" value="${step.seconds || ''}"></label>
+    </div>`;
+  div.querySelector('.step-mode').value = step.mode || 'add';
+  div.querySelector('button').onclick = () => div.remove();
   recipeStepsBuilder.appendChild(div);
 }
 
@@ -182,10 +194,17 @@ document
 document.getElementById('recipe-form')?.addEventListener('submit', withSubmission(async (e) => {
   e.preventDefault();
   const id = document.getElementById('form-recipe-id').value;
-  const stepInputs = document.querySelectorAll('.recipe-step-input-field');
-  const stepsArray = Array.from(stepInputs)
-    .map((i) => i.value.trim())
-    .filter((v) => v !== '');
+  const rows = [...recipeStepsBuilder.querySelectorAll('.recipe-step-entry')];
+  const stepsArray = rows.map(row => {
+    const grams = row.querySelector('.step-grams').value;
+    const text = row.querySelector('.recipe-step-input-field').value.trim();
+    return text && encodeStep({text, grams: grams === '' ? null : Number(grams),
+      mode: row.querySelector('.step-mode').value, seconds: Number(row.querySelector('.step-seconds').value)});
+  });
+  if (stepsArray.length > 20 || stepsArray.some(s => !s || s.length > 500)) {
+    showToast('Use até 20 etapas com instruções de até 500 caracteres, incluindo água e tempo.', 'error');
+    return;
+  }
   const body = {
     name: document.getElementById('recipe-name-input').value,
     method: document.getElementById('recipe-method-input').value,

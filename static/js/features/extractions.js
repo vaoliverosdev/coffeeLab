@@ -1,3 +1,4 @@
+import { parseStep, encodeStep } from './brew-steps.js';
 import { brewInstant, brewZone } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import { showToast, escapeHTML, safeId, emptyStateHTML } from '../shared/ui.js';
@@ -67,13 +68,21 @@ async function loadHighlights() {
   }
 }
 
+function historicalStep(raw, ext) {
+  const step = parseStep(raw);
+  if (step.grams == null || !ext.planned_water || !ext.recipe.water_weight) return raw;
+  return encodeStep({...step, grams: Math.round(step.grams * ext.planned_water / ext.recipe.water_weight * 10)/10});
+}
+
 function renderPairs() {
   function metrics(a, b) {
     const labels = ['Aroma', 'Acidez', 'Corpo', 'Doçura', 'Finalização'];
     const row = (label, left, right) => `<tr><th scope="row">${label}</th><td>${left ?? '—'}</td><td>${right ?? '—'}</td></tr>`;
     return `<table class="pair-scores">
       <thead><tr><th>Medidas</th><th>#${safeId(a.id)}</th><th>#${safeId(b.id)}</th></tr></thead>
-      <tbody>${row('Dose (g)', a.dose, b.dose)}
+      <tbody>${row('Dose (g)', a.coffee_weight ?? a.dose, b.coffee_weight ?? b.dose)}
+      ${row('Água prevista (g)',a.planned_water,b.planned_water)}
+      ${row('Água usada (g)',a.actual_water,b.actual_water)}
       ${labels.map((label, index) => row(label, a.attributes?.[index], b.attributes?.[index])).join('')}</tbody>
     </table>`;
   }
@@ -199,6 +208,14 @@ function renderExtractionsTimeline() {
     ${escapeHTML(ext.notes)}</div>`
                     : ''
                 }
+                <div class="brew-record">
+                  <span>${ext.coffee_weight != null ? Number(ext.coffee_weight).toLocaleString('pt-BR') + ' g de café' : 'Dose não registrada'}</span>
+                  <span>Água usada: ${ext.actual_water != null ? Number(ext.actual_water).toLocaleString('pt-BR') + ' g' : 'não informada'}</span>
+                  ${ext.has_snapshot && ext.recipe ? `<details><summary>Parâmetros do preparo</summary>
+                    <p>Água prevista: ${Number(ext.planned_water).toLocaleString('pt-BR')} g · Moagem: ${escapeHTML(ext.recipe.grind_size || '—')} · Temperatura: ${ext.recipe.water_temp == null ? '—' : Number(ext.recipe.water_temp)+' °C'}</p>
+                    <ol>${(ext.recipe.steps || []).map(step => '<li>'+escapeHTML(historicalStep(step,ext))+'</li>').join('')}</ol>
+                  </details>` : ext.recipe ? '<small>Registro antigo · receita atual como referência</small>' : ''}
+                </div>
                 <div class="brew-meta">
                   <strong>${scoreLabel(ext.score)}${ext.rating ? ' · ★ ' + Number(ext.rating) + '/5' : ''}</strong>
                   <span>${escapeHTML(ext.recipe?.method || 'Manual')} · #${id}</span>

@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.37">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.37">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.37">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.37">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.37">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.37">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.38">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.38">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.38">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.38">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.38">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.38">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -1165,6 +1165,7 @@
             </div>
             <div class="form-group">
                 <label>Etapas</label>
+                <small>Água e tempo são opcionais. Informe o volume a adicionar ou o total na balança. Em branco, a água é estimada pelo texto.</small>
                 <div id="recipe-steps-builder" style="display:flex; flex-direction:column; gap:8px;"></div>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-add-step-row" style="margin-top:8px;">Adicionar etapa</button>
             </div>
@@ -1181,10 +1182,13 @@
     <form method="dialog">
         <h2 id="review-title">Como ficou seu café?</h2>
         <p id="guided-summary"></p>
+        <label for="actual-water">Água usada (g) · opcional</label>
+        <div class="actual-row"><input type="number" id="actual-water" inputmode="decimal" min="0.1" max="10000" step="0.1" placeholder="Não medida">
+        <button type="button" id="copy-water" class="btn btn-secondary">Usar previsão</button></div>
         <label>Avaliação opcional<select id="guided-rating"><option value="">Sem nota</option><option value="5">5 · Excelente</option><option value="4">4 · Muito bom</option><option value="3">3 · Bom</option><option value="2">2 · Regular</option><option value="1">1 · Ruim</option></select></label>
         <label>Observações<textarea rows="3" maxlength="1000" id="guided-notes" placeholder="O que manter ou mudar na próxima vez?"></textarea></label>
         <button class="btn btn-primary" value="save">Salvar preparo</button>
-        <button class="btn btn-secondary" value="cancel">Voltar ao cronômetro</button>
+        <button class="btn btn-secondary" value="cancel" formnovalidate>Voltar ao cronômetro</button>
     </form>
 </dialog>
 <div id="guided-mode-modal" class="modal-overlay hidden">
@@ -1199,7 +1203,7 @@
         <div class="modal-body" style="align-items:center; text-align:center;">
             <div id="guided-timer" style="font-size:72px; font-family:monospace; font-weight:700;">00:00</div>
             <progress id="guided-progress" aria-label="Progresso das etapas"></progress>
-            <strong id="guided-stage"></strong>
+            <strong id="guided-stage"></strong><span id="stage-time" hidden></span>
             <div id="repeat-reference" hidden></div>
             <div id="guided-step-indicator" aria-live="polite" style="font-size:18px; color:var(--accent); margin-top:8px;">Pronto para iniciar.</div>
             <div class="guided-next-step-box" id="next-step-box">
@@ -1374,6 +1378,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.37"></script>
+    <script type="module" src="/static/js/app.js?v=18.38"></script>
 </body>
 </html>

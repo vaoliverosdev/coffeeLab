@@ -173,6 +173,11 @@ def test_crud_validation_and_user_isolation():
         )
         assert extraction.status_code == 200
         extraction_id = extraction.json()["id"]
+        assert extraction.json()["coffee_weight"] == 15 and extraction.json()["has_snapshot"]
+        # Simulate a pre-014 entry with neither receipt nor snapshot.
+        from backend.models import BrewSnapshot
+        with engine.begin() as conn:
+            conn.execute(BrewSnapshot.__table__.delete().where(BrewSnapshot.extraction_id == extraction_id))
         legacy = client.get(f"/api/extractions/{extraction_id}/repeat", headers=headers_a).json()
         assert legacy["recorded"] is False and legacy["dose"] == 15
         assert extraction.json()["coffee_id"] == coffee_id
@@ -219,7 +224,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.37" in sw
+    assert "coffee-lab-v18.38" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")

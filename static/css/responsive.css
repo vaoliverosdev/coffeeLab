@@ -1406,3 +1406,21 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
   #guided-mode-modal .guided-controls .btn.btn-primary {min-height:60px!important}
   #guided-mode-modal .guided-controls {padding-top:4px;gap:6px}
 }
+
+#recipe-steps-builder .recipe-step-entry { display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border:1px solid var(--border);border-radius:16px;padding:10px }
+.step-head,.actual-row { display:flex;gap:8px;align-items:center }
+.step-head input,.actual-row input { min-width:0;flex:1 }
+.step-head .btn-remove-step { min-width:44px;min-height:44px;position:static }
+.step-plan { display:grid;grid-template-columns:1.36fr 1fr 1fr;gap:6px }
+.step-plan label { font-size:.8rem;min-width:0 }
+#recipe-steps-builder :is(input,select),#guided-review #actual-water {
+  background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;
+  width:100%;min-width:0;min-height:44px;font-size:16px;padding:7px;box-sizing:border-box
+}
+#guided-review { max-height:92dvh;overflow:auto }
+#guided-review #copy-water { width:auto;flex:none;min-height:44px!important }
+#stage-time { font-weight:700;color:var(--action);font-variant-numeric:tabular-nums }
+.brew-record { display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.9rem;overflow-wrap:anywhere }
+.brew-record details { flex-basis:100%;min-width:0 }
+.brew-record summary { padding-block:10px;color:var(--action);cursor:pointer }
+.brew-record ol { padding-inline-start:22px }

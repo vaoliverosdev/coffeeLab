@@ -9,7 +9,7 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     const messages = [];
     const controls = {};
     const context = vm.createContext({
-        navigator: {vibrate(){}}, Event, window: {dispatchEvent(){},addEventListener(name, fn) { this[name] = fn; }}, Date: {now: () => now},
+        navigator: {vibrate(){}}, Event, window: {dispatchEvent(){},addEventListener(name, fn) { this[name] = fn; }}, Date: class extends Date {static now() { return now }},
         document: {
             addEventListener() {},
             getElementById: id => controls[id] ??= {focus(){}, showModal(){this.open=true}, classList: {toggle(name, on) {this[name] = on}, add() {this.hidden = true}, remove() {this.hidden = false}}, addEventListener(name, fn) {this[name] = fn}}
@@ -22,12 +22,18 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
         apiFetch: async (_, {body}) => {
             calls++;
             assert.equal(body.total_time, 65);
+            assert.equal(body.actual_water, 245.5);
+            assert.equal(body.finished_at, new Date(83100).toISOString());
             assert.equal(body.operation_id, 'test-id');
             return {offlineQueued: true};
         }
     });
-    const guided = new vm.SourceTextModule(code, {context});
+    const steps = new vm.SourceTextModule(fs.readFileSync('static/js/features/brew-steps.js','utf8'),{context});
+    await steps.link(()=>{});
+    await steps.evaluate();
+    const guided = new vm.SourceTextModule(code,{context});
     const mocks = {
+        './brew-steps.js': steps.namespace,
         '../shared/state.js': {state: {recipes: [{id: 1, coffee_id: 1, coffee_weight: 15, water_weight: 250,
           steps: ['Pré-infusão com 50 g de água', 'Aguarde 30 segundos', 'Verta mais 80 ml', 'Complete até 250 g']}]}},
         '../shared/ui.js': {showToast: context.showToast, isQueuedResponse: context.isQueuedResponse},
@@ -38,8 +44,8 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
         for (const [key, value] of Object.entries(mocks[name])) this.setExport(key, value);
     }, {context}));
     await guided.evaluate();
-    const helpers = new vm.SourceTextModule(code.slice(code.indexOf('function stepWater'),code.indexOf('let waterStep')) + '\nexport {stepWater, scaledStep};', {context});
-    await helpers.link(()=>{});
+    const helpers = new vm.SourceTextModule("import {parseStep, encodeStep} from './brew-steps.js';\n"+code.slice(code.indexOf('function stepWater'),code.indexOf('let waterStep')) + '\nexport {stepWater, scaledStep};', {context});
+    await helpers.link(()=>steps);
     await helpers.evaluate();
     const {stepWater, scaledStep} = helpers.namespace;
     assert.equal(stepWater('Despeje 2 vezes 50 g',0,250),100);
@@ -47,6 +53,10 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     assert.equal(stepWater('50 g x 2',0,250),100);
     assert.equal(stepWater('Enxágue o filtro com 100 ml',0,250),0);
     assert.equal(scaledStep('Despeje 2 vezes 50 g em 20 s',{baseWater:250,water_weight:125}),'Despeje 2 vezes 25 g em 20 s');
+    const step = steps.namespace.encodeStep({text:'Adicionar 70 g',mode:'add',grams:50,seconds:30});
+    assert.equal(stepWater(step,0,250),50);
+    assert.equal(stepWater('Final · [até 180 g · 15 s]',100,250),180);
+    assert.equal(steps.namespace.parseStep(step).seconds,30);
     context.window.recipeActions.startExtraction(1);
     const click = id => controls['btn-guided-' + id].click();
     const decide=async value=>{
@@ -86,6 +96,7 @@ test('guided timer, cancel, pause, double click and offline feedback', async () 
     confirmed = true;
     click('next'); click('next');
     assert.equal(controls['guided-timer'].innerText,'01:05');
+    controls['actual-water'].value = '245.5';
     await decide('save');
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(calls, 1);

@@ -1,3 +1,4 @@
+import { parseStep, encodeStep } from './brew-steps.js';
 import { state } from '../shared/state.js';
 import { showToast, isQueuedResponse } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -61,6 +62,7 @@ function remember() {
         accumulatedMs,
         isTimerRunning,
         currentStepIndex,
+        stageStartMs, finishedAt, actualWater: el("actual-water").value,
         preparationId,
         water: el('guided-water').value,
         rating: el('guided-rating').value,
@@ -91,7 +93,11 @@ el('water-add').onclick = () => {
   el('guided-water').value = Math.min(10000, Number(el('guided-water').value) + 50);
   remember();
 };
-for (const id of ['guided-water', 'guided-notes', 'guided-rating'])
+el('copy-water').onclick = () => {
+  el('actual-water').value = el('guided-water').value;
+  remember();
+};
+for (const id of ['actual-water', 'guided-water', 'guided-notes', 'guided-rating'])
   el(id).addEventListener('input', remember);
 if (!navigator.vibrate) el('guided-haptic').parentElement.hidden = true;
 window.addEventListener('pagehide', remember);
@@ -110,6 +116,10 @@ let preparationId = null;
 let secondsElapsed = 0;
 
 let currentStepIndex = 0;
+let stageStartMs = 0;
+let finishedAt = null;
+let stageSignalled = false;
+let lastCheckpoint = 0;
 
 let activeRecipeForExtraction = null;
 
@@ -119,7 +129,7 @@ window.recipeActions = window.recipeActions || {};
 
 window.recipeActions.startExtraction = (id, selection) => {
   const r = state.recipes.find((item) => item.id === id);
-  if (r) openGuided(selection ? { ...r, ...selection, baseWater: r.water_weight } : r);
+  if (r) openGuided(selection ? { ...r, ...selection, baseDose: r.coffee_weight, baseWater: r.water_weight } : r);
 };
 
 window.recipeActions.repeatExtraction = (sourceId, preview) => {
@@ -136,7 +146,13 @@ window.recipeActions.repeatExtraction = (sourceId, preview) => {
 
 // An amount describes this pour unless an explicit target overrides it.
 function stepWater(step, current, target, scale = 1, labels = []) {
-  const text = String(step || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const plan = parseStep(step);
+  if (plan.grams != null) {
+    const amount = Math.round(plan.grams * scale * 10) / 10;
+    return Math.max(current, Math.min(Number(target) || 10000,
+      plan.mode === 'target' ? amount : Math.round((current + amount) * 10) / 10));
+  }
+  const text = String(plan.text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/\b(enxagu\w*|escald\w*|pre-?aquec\w*|descart\w*|sem agua)\b/.test(text)) return current;
   if (/\d+\s*(?:g|ml)?\s*(?:a|ou|-|–)\s*\d+\s*(g|ml)\b/.test(text)) return current;
   const amount = /(\d+(?:[.,]\d+)?)\s*(gramas?|g|ml|mililitros?|l|litros?)\b/g;
@@ -166,6 +182,11 @@ function stepWater(step, current, target, scale = 1, labels = []) {
 }
 
 function scaledStep(step, recipe) {
+  const plan = parseStep(step);
+  if (plan.grams != null) {
+    const scale = recipe.baseWater ? recipe.water_weight / recipe.baseWater : 1;
+    return encodeStep({...plan, grams: Math.round(plan.grams * scale * 10) / 10});
+  }
   if (!recipe.baseWater || !step) return step;
   const labels = [];
   stepWater(step, 0, recipe.water_weight, recipe.water_weight / recipe.baseWater, labels);
@@ -195,6 +216,11 @@ function openGuided(r, restore) {
   if (!restore && draft() && !confirm('Descartar o preparo interrompido e começar outro?')) return;
   if (!restore) forget();
   el('guided-resume').hidden = true;
+  stageStartMs = restore?.stageStartMs || 0;
+  finishedAt = restore?.finishedAt || null;
+  el('actual-water').value = restore?.actualWater || '';
+  stageSignalled = false;
+  lastCheckpoint = 0;
   waterStep = restore ? restore.currentStepIndex : -1;
   el('water-hint').textContent = restore ? 'Água recuperada' : 'A água será somada a cada etapa';
   el('guided-water').value = restore?.water || 0;
@@ -215,7 +241,7 @@ function openGuided(r, restore) {
         time +
         (p.previous_score == null ? ' · sem avaliação' : ' · nota ' + p.previous_score + '/10'),
       p.recorded
-        ? 'Dose anterior. Água e etapas da receita atual.'
+        ? (p.historical ? 'Parâmetros originais do preparo.' : 'Dose anterior. Água e etapas da receita atual.')
         : 'Dose anterior desconhecida. Usando a receita atual.',
       'Água: ' + r.water_weight + ' g · Moagem: ' + (r.grind_size || 'não informada'),
     ].join('\n');
@@ -237,12 +263,14 @@ function openGuided(r, restore) {
   if (restore) {
     currentStepIndex = restore.currentStepIndex;
     preparationId = restore.preparationId;
-    accumulatedMs =
-      restore.accumulatedMs + (restore.isTimerRunning ? Math.max(0, Date.now() - restore.startedAt) : 0);
-    if (accumulatedMs >= 7201000) {
-      accumulatedMs =
-        restore.accumulatedMs + Math.max(0, restore.isTimerRunning ? restore.saved - restore.startedAt : 0);
-      showToast('Intervalo superior ao limite. Voltamos ao último registro.');
+    const stopped = restore.isTimerRunning ? Math.max(0, restore.saved - restore.startedAt) : 0;
+    accumulatedMs = Math.min(7200000, restore.accumulatedMs + stopped);
+    if (restore.isTimerRunning) {
+      const gap = Math.max(0, Date.now() - restore.saved);
+      if (gap <= 30000) accumulatedMs = Math.min(7200000, accumulatedMs + gap);
+      else if (accumulatedMs + gap <= 7200000 &&
+        confirm('Somar os ' + Math.round(gap / 1000) + ' segundos desde o último registro?')) accumulatedMs += gap;
+      else showToast('Tempo recuperado até o último registro. O cronômetro está pausado.');
     }
     updateGuidedStepsDisplay();
     renderGuidedTime();
@@ -262,6 +290,7 @@ function updateGuidedStepsDisplay() {
   document.getElementById('btn-guided-next').innerText =
     currentStepIndex >= steps.length - 1 ? 'Finalizar' : 'Próximo passo';
   syncBrewControls();
+  renderStageTime(accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0));
   if (currentStepIndex < steps.length) {
     document.getElementById('guided-step-indicator').innerText = scaledStep(steps[currentStepIndex], r);
     if (currentStepIndex + 1 < steps.length) {
@@ -275,8 +304,26 @@ function updateGuidedStepsDisplay() {
   }
 }
 
+function renderStageTime(ms) {
+  const step = parseStep(activeRecipeForExtraction?.steps?.[currentStepIndex]);
+  const timer = el('stage-time');
+  timer.hidden = !step.seconds;
+  if (!step.seconds) return;
+  const remaining = Math.max(0, step.seconds - Math.floor((ms - stageStartMs) / 1000));
+  timer.textContent = remaining ? remaining + ' s nesta etapa' : 'Tempo da etapa concluído';
+  if (!remaining && isTimerRunning && !stageSignalled) {
+    stageSignalled = true;
+    signal();
+  }
+}
+
 function renderGuidedTime() {
   const ms = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0);
+  renderStageTime(ms);
+  if (isTimerRunning && Date.now() - lastCheckpoint >= 5000) {
+    lastCheckpoint = Date.now();
+    remember();
+  }
   secondsElapsed = Math.max(0, Math.floor(ms / 1000));
   const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
   const secs = String(secondsElapsed % 60).padStart(2, '0');
@@ -290,6 +337,7 @@ function toggleGuidedTimer() {
     clearInterval(timerInterval);
   } else {
     applyStepWater();
+    finishedAt = null;
     startedAt = Date.now();
     timerInterval = setInterval(renderGuidedTime, 250);
   }
@@ -323,6 +371,8 @@ document.getElementById('btn-guided-next')?.addEventListener('click', () => {
   if (!activeRecipeForExtraction) return;
   const steps = activeRecipeForExtraction.steps || [];
   if (currentStepIndex < steps.length - 1) {
+    stageStartMs = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0);
+    stageSignalled = false;
     currentStepIndex++;
     applyStepWater();
     signal();
@@ -337,6 +387,10 @@ document.getElementById('btn-guided-reset')?.addEventListener('click', () => {
   if (savingExtraction) return;
   if ((isTimerRunning || accumulatedMs) && !confirm('Zerar o tempo e a água?')) return;
   forget();
+  stageStartMs = 0;
+  finishedAt = null;
+  stageSignalled = false;
+  el('actual-water').value = '';
   waterStep = -1;
   el('water-hint').textContent = 'A água será somada a cada etapa';
   el('guided-water').value = 0;
@@ -366,6 +420,11 @@ async function finalizeExtractionProcess() {
   const resume = isTimerRunning;
   if (resume) toggleGuidedTimer();
   const elapsed = secondsElapsed;
+  finishedAt ??= new Date(Date.now()).toISOString();
+  const expected = Number(el('guided-water').value);
+  el('copy-water').disabled = !(expected > 0 && expected <= 10000);
+  el('copy-water').textContent = expected > 0 ? 'Usar ' + expected + ' g' : 'Sem previsão';
+  remember();
   signal();
   el('guided-summary').textContent = el('guided-timer').innerText + ' · ' + message;
   review.returnValue = '';
@@ -389,6 +448,15 @@ async function finalizeExtractionProcess() {
       method: 'POST',
       body: {
         operation_id: preparationId,
+        finished_at: finishedAt,
+        actual_water: Number(el('actual-water').value) || null,
+        ...(recipe.selectedName && !recipe.repeatOf ? {recipe_at_start: {
+          name: recipe.name, method: recipe.method,
+          coffee_weight: recipe.baseDose || recipe.coffee_weight,
+          water_weight: recipe.baseWater || recipe.water_weight,
+          water_temp: recipe.water_temp, grind_size: recipe.grind_size,
+          steps: recipe.steps, description: recipe.description,
+        }} : {}),
         ...(recipe.selectedName ? { brew_dose: recipe.coffee_weight } : {}),
         ...(recipe.repeatOf ? { repeat_of: recipe.repeatOf, repeat_dose: recipe.coffee_weight } : {}),
         recipe_id: recipe.id,

@@ -45,7 +45,7 @@ async function fetchAndRenderStats() {
     let extractions = extractionsRaw.filter((ext) => {
       const extDate = new Date(brewDay(ext.extraction_date || ext.created_at || Date.now()));
       const method = ext.method || (ext.recipe ? ext.recipe.method : 'Outro');
-      const coffeeId = ext.coffee_id || (ext.recipe ? ext.recipe.coffee_id : null);
+      const coffeeId = ext.coffee_id;
       const coffeeObj = coffees.find((c) => c.id == coffeeId);
 
       // Filtro de Tempo
@@ -93,7 +93,7 @@ async function fetchAndRenderStats() {
     }
 
     extractions.forEach((ext) => {
-      const weight = ext.coffee_weight || (ext.recipe ? ext.recipe.coffee_weight : 0) || 15;
+      const weight = ext.coffee_weight ?? 0;
       totalConsumption += weight;
 
       const extDate = new Date(brewDay(ext.extraction_date || ext.created_at || Date.now()));
@@ -107,7 +107,7 @@ async function fetchAndRenderStats() {
       const method = ext.method || (ext.recipe ? ext.recipe.method : 'Outro');
       methodCounts[method] = (methodCounts[method] || 0) + 1;
 
-      const coffeeId = ext.coffee_id || (ext.recipe ? ext.recipe.coffee_id : null);
+      const coffeeId = ext.coffee_id;
       if (coffeeId) coffeeCounts[coffeeId] = (coffeeCounts[coffeeId] || 0) + 1;
     });
 
@@ -127,7 +127,18 @@ async function fetchAndRenderStats() {
 
     // Calcular Média de Avaliações (apenas dos cafés extraídos neste filtro)
     let avgRating = 'N/A';
-    const filteredSensory = sensory.filter((log) => extractions.some((e) => e.id === log.extraction_id));
+    const included = new Set(extractions.map(e => e.id));
+    const latest = new Map();
+    for (const log of sensory) {
+      if (!included.has(log.extraction_id)) continue;
+      const prev = latest.get(log.extraction_id);
+      if (!prev || log.created_at > prev.created_at ||
+          (log.created_at === prev.created_at && log.id > prev.id)) latest.set(log.extraction_id, log);
+    }
+    const filteredSensory = [...latest.values()];
+    const missingDose = extractions.filter(e => e.coffee_weight == null).length;
+    const measured = extractions.filter(e => e.actual_water != null);
+    const water = measured.reduce((sum,e) => sum + e.actual_water, 0);
     if (filteredSensory.length > 0) {
       const total = filteredSensory.reduce(
         (acc, log) =>
@@ -157,10 +168,16 @@ async function fetchAndRenderStats() {
                         <div style="font-size: 12px; color: var(--text-secondary);">Consumo
     (Filtro)</div>
                         <div style="font-size: 26px; font-weight: 700; color:
-    var(--accent);">${escapeHTML(totalConsumption.toFixed(0))}g</div>
+    var(--accent);">${totalExtractions && missingDose === totalExtractions ? '—' : totalConsumption.toLocaleString('pt-BR') + ' g'}</div>
+                        ${missingDose ? '<small>' + missingDose + ' sem dose registrada</small>' : ''}
+                    </div>
+                    <div class="card" style="padding:16px">
+                        <small>Água informada</small>
+                        <div style="font-size:24px;font-weight:700">${measured.length ? water.toLocaleString('pt-BR') + ' g' : '—'}</div>
+                        <small>${measured.length} de ${totalExtractions} preparos</small>
                     </div>
                     <div class="card" style="padding: 16px;">
-                        <div style="font-size: 12px; color: var(--text-secondary);">Método Favorito</div>
+                        <div style="font-size: 12px; color: var(--text-secondary);">Método mais usado</div>
                         <div style="font-size: 18px; font-weight: 700; color: var(--text); margin-top:
     6px;">${escapeHTML(favMethod)}</div>
                     </div>
