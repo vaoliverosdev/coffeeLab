@@ -563,6 +563,31 @@ def test_dashboard_and_history_pages(monkeypatch):
         assert len(evening.json()["items"]) == 2
 
 
+def test_versioned_api_contract():
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        auth, _ = register_verify_login(client, "contract")
+        schema = client.get("/api/v1/openapi.json").json()
+        assert "/api/v1/extractions" in schema["paths"]
+        assert "/api/extractions" in client.get("/openapi.json").json()["paths"]
+        for prefix in ("/api", "/api/v1"):
+            assert client.get(prefix + "/dashboard").status_code == 401
+            assert client.get(prefix + "/missing").json()["code"] == "not_found"
+            response = client.get(prefix + "/stock", headers=auth)
+            assert response.json() == [] and response.headers["API-Version"] == "v1"
+            missing = client.get(prefix + "/extractions/999999/repeat", headers=auth)
+            assert missing.status_code == 404 and missing.json()["code"] == "not_found"
+            invalid = client.post(prefix + "/extractions", headers=auth, json={"total_time":"bad-value"})
+            assert invalid.status_code == 422 and "bad-value" not in invalid.text
+            assert invalid.json()["detail"][0]["loc"][-1] == "total_time"
+        assert client.get("/api/v2/dashboard", headers=auth).status_code == 404
+        body = {"operation_id":str(uuid4()), "total_time":60}
+        saved = client.post("/api/v1/extractions", headers=auth, json=body).json()
+        assert client.post("/api/extractions", headers=auth, json=body).json()["id"] == saved["id"]
+        assert len(client.get("/api/v1/extractions", headers=auth).json()) == 1
+
+
 def test_overnight_duration_limits_and_original_method():
     with engine.begin() as conn:
         conn.execute(AuthWindow.__table__.delete())

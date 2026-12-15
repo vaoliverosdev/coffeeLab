@@ -2,13 +2,15 @@
 
 import base64
 import hashlib
-import os
 import unicodedata
 from datetime import timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, ConfigDict, Field
+from backend.community_schemas import Device, Flag, Kind, Message, Post
+from backend.services.community import (
+    accessible, entries, find, interaction, like_counts, lock_members, locked_entry, moderator, targets,
+)
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -37,7 +39,6 @@ from image_storage import encode_image
 
 router = APIRouter(prefix="/api/community")
 DB = Annotated[Session, Depends(get_db)]
-Kind = Literal["brew", "taste", "coffee", "recipe"]
 MODELS = {"coffee": Coffee, "recipe": Recipe, "brew": Extraction, "taste": SensoryLog}
 Cursor = Annotated[int | None, Query(gt=0)]
 PAGE = 10
@@ -53,20 +54,6 @@ async def viewer(
 Member = Annotated[User, Depends(viewer)]
 
 
-class Message(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
-    body: str = Field(min_length=1, max_length=800)
-
-
-class Post(Message):
-    kind: Kind | None = None
-    rating: int | None = Field(None, ge=1, le=5)
-    source: int | None = Field(None, gt=0)
-    photo: str | None = Field(None, max_length=800000)
-
-
-class Flag(BaseModel):
-    reason: Literal["Spam", "Assédio", "Conteúdo impróprio", "Privacidade", "Outro"]
 
 
 def commit(db):
@@ -77,88 +64,6 @@ def commit(db):
         raise HTTPException(409, "Este item mudou. Atualize a comunidade.")
 
 
-def moderator(user):
-    allowed = os.getenv("COMMUNITY_MODERATORS", "").lower().split(",")
-    return user.email_verified and user.email.lower() in {s.strip() for s in allowed if s.strip()}
-
-
-def targets(uid, kind):
-    return select(Relation.target).where(Relation.actor == uid, Relation.kind == kind)
-
-
-def accessible(uid):
-    return (
-        Profile.visible.is_(True),
-        User.is_active.is_(True),
-        Profile.user_id.notin_(targets(uid, "block")),
-        Profile.user_id.notin_(
-            select(Relation.actor).where(Relation.target == uid, Relation.kind == "block")
-        ),
-    )
-
-
-def lock_members(db, first, second):
-    # Stable order for simultaneous follows, blocks and interactions.
-    db.execute(
-        select(User.id).where(User.id.in_([first, second])).order_by(User.id)
-        .with_for_update(key_share=True)
-    ).all()
-
-
-def locked_entry(db, eid):
-    # Serialize replies, reports and removal on the root before the comment.
-    parent = db.scalar(select(Entry.parent_id).where(Entry.id == eid))
-    query = db.query(Entry).populate_existing().with_for_update(key_share=True)
-    if parent is not None:
-        query.filter(Entry.id == parent).first()
-    row = query.filter(Entry.id == eid).first()
-    if not row or row.hidden:
-        raise HTTPException(404, "Conteúdo indisponível.")
-    return row
-
-
-def interaction(db, uid, eid):
-    row = locked_entry(db, eid)
-    lock_members(db, uid, row.author_id)
-    return find(db, uid, eid, True)
-
-
-def like_counts(db, uid, ids):
-    return dict(
-        db.query(Mark.entry_id, func.count())
-        .join(User, User.id == Mark.user_id)
-        .filter(
-            Mark.kind == "like", Mark.entry_id.in_(ids), User.is_active.is_(True),
-            Mark.user_id.notin_(targets(uid, "block")),
-            Mark.user_id.notin_(select(Relation.actor).where(
-                Relation.target == uid, Relation.kind == "block"
-            )),
-        )
-        .group_by(Mark.entry_id)
-        .all()
-    )
-
-
-def entries(db, uid):
-    return (
-        db.query(Entry, Profile.handle)
-        .join(Profile, Entry.author_id == Profile.user_id)
-        .join(User, User.id == Profile.user_id)
-        .filter(
-            *accessible(uid),
-            Entry.hidden.is_(False),
-            Entry.id.notin_(select(Report.entry_id).where(Report.user_id == uid)),
-        )
-    )
-
-
-def find(db, uid, eid, post_only=False):
-    row = entries(db, uid).filter(Entry.id == eid).first()
-    if not row or (post_only and row[0].parent_id is not None):
-        raise HTTPException(404, "Publicação indisponível.")
-    if row[0].parent_id is not None:
-        find(db, uid, row[0].parent_id, True)
-    return row[0]
 
 
 def snapshot(row):
@@ -576,11 +481,6 @@ def discover(db: DB, user: Member, q: str = Query("", max_length=80)):
     )
 
 
-class Device(BaseModel):
-    endpoint: str = Field(max_length=3000)
-    followers: bool = True
-    interactions: bool = True
-    enabled: bool = True
 
 
 @router.get("/push")

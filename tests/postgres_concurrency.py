@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from backend.services.errors import ServiceError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.schema import CreateSchema, DropSchema
 
@@ -77,7 +78,7 @@ def test_parallel_preparations():
                     barrier.wait()
                     try:
                         return asyncio.run(extractions.record_extraction(data, token, db)).id
-                    except HTTPException as err:
+                    except ServiceError as err:
                         assert err.status_code == 409
                         return None
 
@@ -88,7 +89,7 @@ def test_parallel_preparations():
         assert repeated[0] and len(set(repeated)) == 1
         with sessions() as db:
             assert db.get(Stock, 1).current_quantity == 54
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(ServiceError) as exc:
                 asyncio.run(stock_routes.modify_stock_entry(
                     1, StockUpdate(current_quantity=90, expected_updated_at=version), token, db))
             assert exc.value.status_code == 409

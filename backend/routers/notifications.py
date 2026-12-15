@@ -19,7 +19,8 @@ from backend.models import (
     User,
 )
 from backend.models import CommunityAlert as Alert
-from backend.routers.community import Entry, Profile, accessible, entries, moderator
+from backend.models import CommunityEntry as Entry, BaristaProfile as Profile
+from backend.services.community import accessible, entries, moderator
 from backend.schemas import NotificationItem
 from backend.security import get_current_user, get_token_from_header
 

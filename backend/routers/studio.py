@@ -24,7 +24,7 @@ from backend.models import (
     SensoryLog,
     User,
 )
-from backend.routers.community import accessible
+from backend.services.community import accessible
 from backend.security import get_current_user, get_token_from_header
 from image_storage import encode_image
 

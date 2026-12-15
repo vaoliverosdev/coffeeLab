@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from backend.api import failure, install_api
 from backend.bootstrap import (
     ensure_auth_columns,
     ensure_history_index,
@@ -43,7 +44,8 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Coffee Lab", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="Coffee Lab", version="1.0.0", lifespan=lifespan)
+install_api(app)
 
 
 app.add_middleware(
@@ -144,6 +146,8 @@ async def service_worker():
 
 @app.get("/{full_path:path}")
 async def serve_spa(full_path: str):
+    if full_path.startswith("api/"):
+        return failure(404, "Rota da API indisponível.")
     index_file = static_path / "index.html"
     if index_file.exists():
         return FileResponse(str(index_file))
