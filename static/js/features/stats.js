@@ -79,6 +79,28 @@ async function fetchAndRenderStats() {
     });
 
     // --- CÃLCULO DAS MÃ‰TRICAS COM OS DADOS FILTRADOS ---
+    const cold = extractions.filter(row=>row.recipe?.method === 'Cold Brew');
+    const section = document.getElementById('cold-stats');
+    section.hidden = !cold.length;
+    section.replaceChildren();
+    if (cold.length) {
+      const measured = cold.filter(row=>row.cold_result);
+      const average = (list, fn) => list.reduce((sum,row)=>sum+fn(row),0)/list.length;
+      const common = values => {
+        const counts = new Map();
+        for (const value of values) counts.set(value,(counts.get(value)||0)+1);
+        return [...counts].sort((a,b)=>b[1]-a[1])[0]?.[0] || '—';
+      };
+      const add = (tag,line) => {const node=document.createElement(tag);node.textContent=line;section.append(node)};
+      add('h2','Cold Brew · '+cold.length);
+      add('p','Infusão média · '+average(cold,row=>row.total_time/3600).toFixed(1)+' h');
+      const ratios = cold.filter(row=>row.coffee_weight && row.actual_water).map(row=>'1:'+(row.actual_water/row.coffee_weight).toFixed(1));
+      if (ratios.length) add('p','Proporção mais usada · '+common(ratios));
+      if (measured.length) add('p','Filtrado médio · '+Math.round(average(measured,row=>row.cold_result.filtered))+' ml · Volume final médio '+Math.round(average(measured,row=>row.cold_result.volume))+' ml');
+      const rated = cold.filter(row=>row.rating && row.coffee).sort((a,b)=>b.rating-a.rating);
+      if (rated.length) add('p','Maior nota · '+rated[0].coffee.name+' · '+rated[0].rating+'/5');
+      for (const row of cold.slice(0,5)) add('small',(row.coffee?.name || 'Café')+' · '+(row.total_time/3600).toFixed(1)+' h · '+(row.rating ? row.rating+'/5' : 'Sem nota'));
+    }
     const totalExtractions = extractions.length;
     let totalConsumption = 0;
 

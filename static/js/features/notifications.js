@@ -50,8 +50,8 @@ async function checkPush() {
       activeSubscription = config.devices.includes(key) ? sub : null;
     } else activeSubscription = null;
     pushButton.textContent = activeSubscription
-      ? 'Desativar push da comunidade'
-      : 'Ativar push da comunidade';
+      ? 'Desativar push do Coffee Lab'
+      : 'Ativar push do Coffee Lab';
     pushButton.disabled = false;
   } catch {
     pushButton.textContent = 'Não foi possível verificar o push';
@@ -330,7 +330,7 @@ async function refreshNotifications({ notify = false } = {}) {
     const dismissed = new Set(getStoredIdList(NOTIFICATION_DISMISSED_KEY));
     for (const item of items) {
       if (token !== state.token) return;
-      if (item.type === 'moderation' || social(item)) continue;
+      if (item.type === 'moderation' || item.type === 'cold' || social(item)) continue;
       if (!dismissed.has(item.id) && isNotificationAllowedBySettings(item, settings)) {
         await showNativeNotification(item);
       }

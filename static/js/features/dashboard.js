@@ -1,4 +1,5 @@
 import { brewDay } from '../shared/ui.js';
+import { loadCold } from './cold.js';
 import { repeatExtraction } from './guided.js';
 import { state } from '../shared/state.js';
 import { escapeHTML, showToast } from '../shared/ui.js';
@@ -95,6 +96,7 @@ async function fetchAndRenderDashboard() {
   const currentView = location.hash.replace('#', '').replace('/', '') || 'dashboard';
   if (!state.token || currentView !== 'dashboard') return;
   const token = state.token;
+  loadCold();
   const id = ++loadId;
   const view = document.getElementById('view-dashboard');
   view.setAttribute('aria-busy', 'true');

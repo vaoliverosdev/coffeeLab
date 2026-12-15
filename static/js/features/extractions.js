@@ -226,6 +226,7 @@ function renderExtractionsTimeline() {
                 </div>
                 <div class="coffee-card-actions" style="margin-top:8px;">
                     ${ext.recipe && ext.coffee ? '<button type="button" class="btn btn-primary" data-repeat="' + id + '">Repetir preparo</button>' : ''}
+                    ${ext.cold_result ? '<small>Filtrado ' + Number(ext.cold_result.filtered) + ' ml · Diluição ' + Number(ext.cold_result.dilution) + ' ml · Total ' + Number(ext.cold_result.volume) + ' ml</small>' : ''}
                     ${ext.coffee ? '<button type="button" class="btn btn-secondary" data-taste="' + id + '">Avaliar</button>' : ''}
                     <button type="button" class="btn btn-secondary" data-choose="${id}" aria-pressed="${chosen.includes(id)}">Comparar</button>
                     <button class="btn btn-sm btn-share" data-story="extraction" data-item-id="${id}">Compartilhar PNG</button>

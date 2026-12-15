@@ -1,15 +1,17 @@
-const CACHE_NAME = "coffee-lab-v18.42";
+const CACHE_NAME = "coffee-lab-v18.43";
 
 const APP_SHELL = [
+    "/static/js/features/cold.js",
+    "/static/icons/moka-iced.webp",
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.42",
-    "/static/css/catalog.css?v=18.42",
-    "/static/css/preparation.css?v=18.42",
-    "/static/css/barista.css?v=18.42",
-    "/static/css/components.css?v=18.42",
-    "/static/css/responsive.css?v=18.42",
-    "/static/js/app.js?v=18.42",
+    "/static/css/style.css?v=18.43",
+    "/static/css/catalog.css?v=18.43",
+    "/static/css/preparation.css?v=18.43",
+    "/static/css/barista.css?v=18.43",
+    "/static/css/components.css?v=18.43",
+    "/static/css/responsive.css?v=18.43",
+    "/static/js/app.js?v=18.43",
     "/static/js/features/calculator.js",
     "/static/js/shared/actions.js",
     "/static/js/features/auth.js",
@@ -106,13 +108,29 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(staleWhileRevalidate(request));
 });
 
+// Push messages have no payload. Store only opted-in due times, never coffee or user data.
+const reminders = '/__cold_times__';
+self.addEventListener('message', event => {
+    if (event.data?.type !== 'cold-times') return;
+    const dates = event.data.dates.filter(Number.isFinite);
+    event.waitUntil(caches.open(CACHE_NAME).then(cache =>
+        cache.put(reminders, new Response(JSON.stringify(dates)))));
+});
 self.addEventListener("push", event => {
-    event.waitUntil(self.registration.showNotification("Coffee Lab", {
-        body: "Há novidades na sua comunidade.",
-        icon: "/static/icons/coffee-bean-192.png",
-        data: { action_url: "#/inbox" },
-        tag: "coffee-lab-community"
-    }));
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const entry = await cache.match(reminders);
+        const dates = entry ? await entry.json() : [];
+        const future = dates.filter(date=>date>Date.now()+5000);
+        const cold = future.length < dates.length;
+        if (cold) await cache.put(reminders, new Response(JSON.stringify(future)));
+        await self.registration.showNotification(cold ? "Moka · Hora de filtrar!" : "Coffee Lab", {
+            body: cold ? "Seu Cold Brew atingiu o tempo planejado." : "Confira suas notificações no Coffee Lab.",
+            icon: cold ? "/static/icons/moka-iced.webp" : "/static/icons/coffee-bean-192.png",
+            data: { action_url: cold ? "#/dashboard" : "#/inbox" },
+            tag: cold ? "coffee-lab-cold" : "coffee-lab-community"
+        });
+    })());
 });
 
 self.addEventListener("notificationclick", (event) => {

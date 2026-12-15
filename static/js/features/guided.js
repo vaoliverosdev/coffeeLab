@@ -158,6 +158,10 @@ export const startExtraction = (id, selection) => {
 };
 
 export const repeatExtraction = (sourceId, preview) => {
+  if (preview.recipe.method === 'Cold Brew') {
+    window.dispatchEvent(new CustomEvent('coffee:repeat-cold', {detail:preview}));
+    return;
+  }
   openGuided({
     ...preview.recipe,
     coffee_id: preview.coffee_id,

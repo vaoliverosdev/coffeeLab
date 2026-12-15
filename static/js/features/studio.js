@@ -1,3 +1,4 @@
+import { beginCold, coldPlan, updateEnd } from './cold.js';
 import { startExtraction } from './guided.js';
 import { state } from '../shared/state.js';
 import { apiFetch } from '../shared/api.js';
@@ -31,9 +32,13 @@ window.addEventListener('coffee:logout', () => {
   panel.replaceChildren();
 });
 
-export const plan = async id => {
-  const r = state.recipes.find(item => item.id === id);
+window.addEventListener('coffee:repeat-cold', ({detail})=>plan(detail.recipe.id, detail));
+export const plan = async (id, source) => {
+  const previous = source?.recipe ? source : null;
+  const r = previous ? {...previous.recipe,coffee_weight:previous.dose,water_weight:previous.water} :
+    state.recipes.find(item => item.id === id);
   if (!r) return;
+  const cold = r.method === 'Cold Brew';
   popup(r.name, `<p>${esc(r.method)} · ${esc(r.grind_size || 'Moagem livre')} ${r.water_temp ? '· '+r.water_temp+' °C' : ''}</p>
     <form id="brew-plan">
       <div class="bean-picker"><strong>Escolha o café</strong>
@@ -41,9 +46,10 @@ export const plan = async id => {
       </div>
       <div class="studio-row">${input('brew-grams','Café (g)',`type="number" step="0.1" min="0.1" max="1000" required value="${r.coffee_weight}"`)}
       ${input('brew-water','Água (g)',`type="number" step="0.1" min="0.1" max="10000" required value="${r.water_weight}"`)}</div>
+      ${cold ? coldPlan(r) : ''}
       <output id="brew-total"></output>
-      <small>A água acompanha a dose. Confira os volumes de cada etapa.</small>
-      <button class="btn btn-primary" id="brew-confirm" disabled>Confirmar e preparar</button>
+      ${cold ? '' : '<small>A água acompanha a dose. Confira os volumes de cada etapa.</small>'}
+      <button class="btn btn-primary" id="brew-confirm" disabled>${cold ? "Iniciar infusão" : "Confirmar e preparar"}</button>
     </form>`);
   const form = el('brew-plan');
   const select = el('brew-bean');
@@ -78,6 +84,7 @@ export const plan = async id => {
     }
     const bean = () => chosen;
     function update(event) {
+      if (cold) updateEnd();
       if (event?.target === water) dose.value = (+water.value / ratio).toFixed(1);
       if (event?.target === dose) water.value = (+dose.value * ratio).toFixed(1);
       if (!chosen) {
@@ -95,9 +102,19 @@ export const plan = async id => {
       update();
     };
     update();
-    form.onsubmit = event => {
+    if (previous) select.children[options.findIndex(i=>i.coffee_id===previous.coffee_id)]?.click();
+    form.onsubmit = async event => {
       event.preventDefault();
       if (!chosen || el('brew-confirm').disabled) return;
+      if (cold) {
+        if (form.dataset.busy) return;
+        form.dataset.busy='1';
+        el('brew-confirm').disabled=true;
+        try { await beginCold(r,bean(),+dose.value,+water.value,form); }
+        catch(err) { if (form === el('brew-plan')) { fail(err); update(); } }
+        finally { delete form.dataset.busy; }
+        return;
+      }
       dialog.close();
       startExtraction(id, {
         coffee_id: bean().coffee_id, selectedName: bean().coffee.name,

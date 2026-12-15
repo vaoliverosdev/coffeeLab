@@ -1,4 +1,5 @@
 import { bindActions } from '../shared/actions.js';
+import { coldSettings } from './cold.js';
 import { plan } from './studio.js';
 import { parseStep, encodeStep } from './brew-steps.js';
 import { withSubmission } from '../shared/ui.js';
@@ -58,7 +59,7 @@ function renderRecipeGrid() {
       const ratio = coffeeWeight > 0 ? (waterWeight / coffeeWeight).toFixed(1) : '-';
       const stepsList =
         r.steps && r.steps.length > 0
-          ? `<details><summary>Ver ${r.steps.length} etapas</summary><ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(r.method === 'Cold Brew' ? s.replace(/(\d+) s\]$/, (match, n) => n % 900 ? match : Number(n) / 3600 + ' h]') : s)}</li>`).join('')}</ol></details>`
+          ? `<details><summary>${r.method === 'Cold Brew' ? 'Detalhes da infusão' : 'Ver ' + r.steps.length + ' etapas'}</summary><ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(r.method === 'Cold Brew' ? s.replace(/(\d+) s\]$/, (match, n) => n % 900 ? match : Number(n) / 3600 + ' h]') : s)}</li>`).join('')}</ol></details>`
           : '';
       return `
                 <div class="coffee-card recipe-card">
@@ -111,38 +112,42 @@ function addStepRow(val = '') {
   div.querySelector('.step-mode').value = step.mode || 'add';
   div.querySelector('button').onclick = () => div.remove();
   recipeStepsBuilder.appendChild(div);
-  adaptTime(div);
+  div.querySelector('.step-seconds').dataset.unit = '1';
 
 }
 
 const methodInput = document.getElementById('recipe-method-input');
-function adaptTime(row) {
-  const input = row.querySelector('.step-seconds');
-  const seconds = Number(input.value) * Number(input.dataset.unit || 1);
+const field = id => document.getElementById(id);
+function ratioHint() {
+  const dose = Number(field('recipe-coffee-weight').value);
+  const water = Number(field('recipe-water-weight').value);
+  const guide = field('cold-style').value === 'Concentrado' ? '1:4 a 1:8' : '1:10 a 1:15';
+  field('cold-ratio').textContent = (dose && water ? 'Proporção 1:' + (water / dose).toFixed(1).replace('.',',') + ' · ' : '') + 'Sugestão ' + guide;
+}
+function configureMethod(recipe) {
   const cold = methodInput.value === 'Cold Brew';
-  document.getElementById('cold-tip').hidden = !cold;
-  const hours = cold && seconds % 900 === 0;
-  input.dataset.unit = hours ? '3600' : '1';
-  input.min = input.step = hours ? '0.25' : '1';
-  input.max = hours ? '48' : cold ? '172800' : '7200';
-  input.inputMode = hours ? 'decimal' : 'numeric';
-  input.value = seconds ? String(seconds / Number(input.dataset.unit)) : '';
-  row.querySelector('.step-unit').textContent = hours ? 'Horas' : 'Segundos';
+  const group = field('cold-fields');
+  group.disabled = group.hidden = !cold;
+  field('regular-steps').hidden = cold;
+  field('regular-steps').querySelectorAll('input, select').forEach(control => control.disabled = cold);
+  field('recipe-temp-input').previousElementSibling.textContent = cold ? 'Infusão (°C)' : 'Temperatura (°C)';
+  if (cold) {
+    const config = coldSettings(recipe || {});
+    field('cold-hours').value = config.minutes / 60;
+    field('cold-filter').value = config.filtration;
+    field('cold-style').value = config.style;
+    field('cold-dilution').value = config.dilution;
+    ratioHint();
+  }
 }
 methodInput.addEventListener('change', () => {
-  recipeStepsBuilder.querySelectorAll('.recipe-step-entry').forEach(adaptTime);
+  const cold = methodInput.value === 'Cold Brew';
+  field('recipe-temp-input').value = cold ? 4 : '';
+  if (cold && !field('recipe-grind-input').value) field('recipe-grind-input').value = 'Grossa';
+  configureMethod();
 });
-// Keep a full-immersion target tied to the recipe volume until edited separately.
-const volume = document.getElementById('recipe-water-weight');
-volume.addEventListener('focus', () => { volume.dataset.previous = volume.value; });
-volume.addEventListener('change', () => {
-  const first = recipeStepsBuilder.querySelector('.recipe-step-entry');
-  if (methodInput.value !== 'Cold Brew' || !first || !volume.validity.valid) return;
-  const grams = first.querySelector('.step-grams');
-  if (first.querySelector('.step-mode').value === 'target' &&
-      Number(grams.value) === Number(volume.dataset.previous)) grams.value = volume.value;
-  volume.dataset.previous = volume.value;
-});
+for (const id of ['cold-style','recipe-coffee-weight','recipe-water-weight']) field(id).addEventListener('input', ratioHint);
+
 document.getElementById('cold-template').onclick = () => {
   document.getElementById('btn-add-recipe').click();
   methodInput.value = 'Cold Brew';
@@ -150,9 +155,7 @@ document.getElementById('cold-template').onclick = () => {
     'name-input': 'Cold Brew da casa', 'coffee-weight': 50, 'water-weight': 500,
     'grind-input': 'Grossa', 'temp-input': 4,
   })) document.getElementById('recipe-' + suffix).value = value;
-  recipeStepsBuilder.replaceChildren();
-  addStepRow(encodeStep({text:'Misture toda a água e o café. Tampe e deixe em infusão na geladeira.',mode:'target',grams:500,seconds:43200}));
-  addStepRow('Filtre o café e sirva com gelo.');
+  configureMethod();
 };
 
 const actions = {
@@ -210,6 +213,7 @@ const actions = {
     if (r.steps && Array.isArray(r.steps)) {
       r.steps.forEach((s) => addStepRow(s));
     }
+    configureMethod(r);
     recipeModal.classList.remove('hidden');
   },
 };
@@ -221,6 +225,7 @@ document.getElementById('btn-add-recipe')?.addEventListener('click', async () =>
   document.getElementById('modal-recipe-title').innerText = 'Criar Nova Receita';
   if (recipeStepsBuilder) recipeStepsBuilder.innerHTML = '';
   addStepRow('Pré-infusão inicial com 50g de água por 30 segundos.');
+  configureMethod();
   recipeModal.classList.remove('hidden');
 });
 
@@ -238,7 +243,12 @@ document.getElementById('recipe-form')?.addEventListener('submit', withSubmissio
   e.preventDefault();
   const id = document.getElementById('form-recipe-id').value;
   const rows = [...recipeStepsBuilder.querySelectorAll('.recipe-step-entry')];
-  const stepsArray = rows.map(row => {
+  const stepsArray = methodInput.value === 'Cold Brew' ? [
+    encodeStep({text:'Infusão na geladeira', seconds:Math.round(Number(field('cold-hours').value)*3600)}),
+    'Estilo: ' + field('cold-style').value,
+    'Filtro: ' + field('cold-filter').value,
+    'Diluição: ' + field('cold-dilution').value + ' ml',
+  ] : rows.map(row => {
     const grams = row.querySelector('.step-grams').value;
     const duration = row.querySelector('.step-seconds');
     const text = row.querySelector('.recipe-step-input-field').value.trim();

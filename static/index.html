@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.42">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.42">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.42">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.42">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.42">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.42">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.43">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.43">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.43">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.43">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.43">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.43">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -259,6 +259,7 @@
                     </div>
                     <a href="#/recipes" class="btn btn-primary btn-auto">Preparar café</a>
                 </div>
+                <section id="cold-active" aria-label="Infusões de Cold Brew" hidden></section>
                 <div class="card" id="guided-resume" hidden><p></p><button class="btn btn-primary" id="resume-brew">Retomar preparo</button> <button class="btn btn-secondary" id="discard-brew">Descartar</button></div>
                 <div class="card home-repeat" id="home-repeat" hidden><div><span class="dashboard-label">Último preparo</span><p id="home-last"></p></div><button type="button" id="home-repeat-btn" class="btn btn-primary">Repetir preparo</button></div>
                 <div id="summary-error" class="card" hidden>
@@ -566,6 +567,7 @@
                 </div>
 
                 <button type="button" id="cold-template">
+                    <img src="/static/icons/moka-iced.webp" alt="Moka de óculos escuros com café gelado" width="78" height="78">
                     <span><strong>Cold Brew</strong><small>Infusão a frio · 12 h · 1:10</small></span>
                     <span>Usar receita →</span>
                 </button>
@@ -877,6 +879,7 @@
     </div>
   </div>
 
+  <section class="card" id="cold-stats" hidden></section>
   <!-- NOVO: Barra de Filtros -->
   <div class="filters-container" style="display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; background: var(--bg-secondary); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
     
@@ -1176,10 +1179,21 @@
                     <input type="text" id="recipe-desc-input" placeholder="Objetivo sensorial da receita">
                 </div>
             </div>
-            <div class="form-group">
+            <fieldset id="cold-fields" disabled hidden>
+                <legend>Infusão a frio</legend>
+                <label>Estilo<select id="cold-style"><option>Pronto para beber</option><option>Concentrado</option></select></label>
+                <small id="cold-ratio"></small>
+                <div class="ice-pair">
+                  <label>Horas<input type="number" required min="0.25" max="48" step="0.25" value="12" id="cold-hours"></label>
+                  <label>Filtragem<select id="cold-filter"><option>Papel</option><option>Tecido</option><option>Metal</option></select></label>
+                </div>
+                <label>Água para diluir após filtrar (ml)<input id="cold-dilution" type="number" value="0" min="0" max="10000" step="0.1" required></label>
+                <small>O tempo corre na geladeira mesmo com o aplicativo fechado.</small>
+            </fieldset>
+            <div class="form-group" id="regular-steps">
                 <label>Etapas</label>
                 <small>Água e tempo são opcionais. Informe o volume a adicionar ou o total na balança. Em branco, a água é estimada pelo texto.</small>
-                <p id="cold-tip" hidden>Infusão na geladeira. O relógio continua com o app fechado. Volte à tela inicial para retomar e confirmar a filtragem.</p>
+                
                 <div id="recipe-steps-builder" style="display:flex; flex-direction:column; gap:8px;"></div>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-add-step-row" style="margin-top:8px;">Adicionar etapa</button>
             </div>
@@ -1392,6 +1406,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.42"></script>
+    <script type="module" src="/static/js/app.js?v=18.43"></script>
 </body>
 </html>

@@ -1452,3 +1452,30 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 #cold-template span:last-child {font-weight:700;color:#ffe0af;font-size:.85rem}
 #guided-mode-modal #guided-timer.long-clock {font-size:clamp(30px,11vw,68px)!important}
 #cold-tip {font-size:.9rem;line-height:1.5;color:var(--text-secondary)}
+
+#cold-template {padding:8px 14px;gap:8px}
+#cold-template img {width:clamp(54px,16vw,78px);height:auto}
+#cold-template span:last-child {max-width:7em;text-align:right}
+#cold-active {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;margin:12px 0;grid-column:1/-1}
+#cold-active[hidden],#cold-fields[hidden],#regular-steps[hidden],#cold-stats[hidden] {display:none!important}
+.ice-card {padding:18px;border-radius:22px;color:#fcf6ec;background:linear-gradient(115deg,#132430,#19525c);min-width:0;overflow-wrap:anywhere}
+.ice-card output {display:block;font:bold clamp(1.5rem,6vw,2rem) monospace;color:#ffd099}
+.ice-card progress {width:100%;accent-color:#ffb56e;margin-block:8px}
+.ice-card h3,.ice-card p {color:inherit;margin:6px 0}
+.ice-card button {width:100%;margin-top:10px}
+.ice-banner {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ice-banner small,#cold-stats small {display:block;margin:6px 0}
+#ice-form .ice-banner,#brew-plan .ice-banner {justify-content:flex-start;background:#f1e5cf;color:#422112;padding:8px;border-radius:18px}
+#brew-plan .ice-banner small {color:#57372a}
+.ice-banner img {width:clamp(64px,16vw,90px);height:auto}
+#cold-fields,#cold-dialog {min-width:0;padding:16px;border:1px solid var(--border);border-radius:20px;color:var(--text);background:var(--surface)}
+#cold-dialog {margin:auto;width:min(92vw,440px);max-height:90dvh;overflow:auto;box-sizing:border-box}
+#cold-dialog::backdrop {background:#0a1619ad}
+#ice-form,#cold-fields:not([hidden]) {display:grid;gap:12px}
+#ice-form h2,#ice-form p {margin:0;color:inherit}
+#ice-form :is(button,input,select),#cold-fields :is(input,select) {min-height:44px}
+#ice-form :is(input,select,textarea),#cold-fields :is(input,select) {display:block;min-width:0;width:100%;font:inherit;border-radius:12px;padding:9px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text);box-sizing:border-box}
+.ice-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#brew-plan:has(#ice-start) > small {display:block}
+#ice-start {min-width:0;box-sizing:border-box}
+#ice-end,#ice-final {color:var(--action);font-weight:700}

@@ -134,7 +134,7 @@ function describe(row) {
   const endpoint = endpointOf(row);
   const data = row.body || {};
   const [, , resource, number] = endpoint.split('?')[0].split('/');
-  const name = { stock: 'Estoque', extractions: 'Preparo', recipes: 'Receita', coffees: 'Café',
+  const name = { cold: 'Filtragem Cold Brew', stock: 'Estoque', extractions: 'Preparo', recipes: 'Receita', coffees: 'Café',
     auth: 'Perfil', sensory: 'Degustação', drinks: 'Bebida' }[resource] || 'Registro';
   const verb = { POST: 'Adicionar', PUT: 'Alterar', PATCH: 'Alterar', DELETE: 'Excluir' }[row.method];
   const grams = new URLSearchParams(endpoint.split('?')[1]).get('quantity_added');
