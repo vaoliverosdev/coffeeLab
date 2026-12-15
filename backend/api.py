@@ -12,7 +12,7 @@ PREFIX = f"/api/{VERSION}"
 CODES = {
     400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found",
     405: "method_not_allowed", 409: "conflict", 413: "too_large",
-    422: "validation_error", 429: "rate_limited", 503: "unavailable",
+    422: "validation_error", 429: "rate_limited", 500: "internal_error", 503: "unavailable",
 }
 
 
@@ -25,6 +25,14 @@ def failure(status, detail, headers=None):
 
 
 def install_api(app: FastAPI):
+    @app.exception_handler(Exception)
+    async def unexpected_error(request, exc):
+        # ServerErrorMiddleware re-raises for logging after sending this response.
+        return failure(500, "Erro interno. Tente novamente.", {
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+            "API-Version": VERSION,
+        })
+
     @app.exception_handler(ServiceError)
     @app.exception_handler(HTTPException)
     async def expected_error(request, exc):

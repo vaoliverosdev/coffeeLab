@@ -1,3 +1,4 @@
+import { bindActions } from '../shared/actions.js';
 import { brewInstant, brewZone } from '../shared/ui.js';
 import { refreshNotifications } from './notifications.js';
 import { withSubmission } from '../shared/ui.js';
@@ -64,7 +65,7 @@ function renderOutlook(items) {
       <div><b>${escapeHTML(i.coffee?.name || 'Café')}</b><br>
         ${i.current_quantity <= i.min_quantity ? 'No mínimo ou abaixo' : 'Mínimo em ≈ ' + days(i.forecast.days_to_minimum)}
       </div>
-      <button class="btn btn-secondary" onclick="window.stockActions.openRefill(${safeId(i.id)})">+ Compra</button>
+      <button class="btn btn-secondary" data-stock="openRefill" data-item-id="${safeId(i.id)}">+ Compra</button>
     </div>`).join('')}
     <details><summary>Como calculamos?</summary>
       Cada café precisa de preparos em 3 dias diferentes nos últimos 30 dias.
@@ -104,19 +105,18 @@ function renderStockTable() {
                 <td data-label="Limite">${escapeHTML(minQty)}g</td>
                 <td data-label="Ações" class="stock-actions-cell">
                     <button class="btn btn-sm btn-secondary"
-    onclick="window.stockActions.openRefill(${id})">+ Compra</button>
+    data-stock="openRefill" data-item-id="${id}">+ Compra</button>
                     ${
                       !item.is_opened
                         ? `<button class="btn btn-sm btn-secondary"
     style="color:var(--action); border-color:var(--action);"
-    onclick="window.stockActions.openPackage(${id})">Abrir</button>`
+    data-stock="openPackage" data-item-id="${id}">Abrir</button>`
                         : ''
                     }
                     <button class="btn btn-sm btn-secondary"
-    onclick="window.stockActions.openAdjust(${id}, ${currentQty},
-    ${minQty})">Ajustar</button>
+    data-stock="openAdjust" data-item-id="${id}">Ajustar</button>
                     <button class="btn btn-sm btn-secondary"
-    onclick="window.stockActions.viewHistory(${id})">Histórico</button>
+    data-stock="viewHistory" data-item-id="${id}">Histórico</button>
                 </td>
                 </tr>
             `;
@@ -124,7 +124,7 @@ function renderStockTable() {
     .join('');
 }
 
-window.stockActions = {
+const stockActions = {
   openRefill: (id) => {
     const refill = document.getElementById('stock-refill-form');
     refill.reset();
@@ -132,12 +132,12 @@ window.stockActions = {
     document.getElementById('refill-stock-id').value = id;
     document.getElementById('stock-refill-modal').classList.remove('hidden');
   },
-  openAdjust: (id, curr, min) => {
+  openAdjust: (id) => {
     const item = state.stockItems.find((row) => String(row.id) === String(id));
     document.getElementById('stock-adjust-form').dataset.version = item?.updated_at || '';
     document.getElementById('adjust-stock-id').value = id;
-    document.getElementById('adjust-qty-input').value = curr;
-    document.getElementById('adjust-min-input').value = min;
+    document.getElementById('adjust-qty-input').value = item.current_quantity;
+    document.getElementById('adjust-min-input').value = item.min_quantity;
     document.getElementById('stock-adjust-modal').classList.remove('hidden');
   },
   openPackage: async (id) => {
@@ -266,3 +266,5 @@ document
   ?.addEventListener('click', () => document.getElementById('stock-history-modal').classList.add('hidden'));
 
 export { fetchAndRenderStock };
+
+bindActions(document.getElementById('view-stock'), 'data-stock', stockActions);

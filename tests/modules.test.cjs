@@ -24,10 +24,19 @@ test('the complete module graph links and is available in the offline shell', as
     return modules.get(file);
   }
   const app = load(entry.slice(1).split('?')[0]);
-  await app.link((name, parent) => load(path.posix.join(path.posix.dirname(parent.identifier), name)));
-  assert.ok(!modules.has('static/js/features/stats.js'));
-  const lazy = load('static/js/features/stats.js');
-  await lazy.link((name, parent) => load(path.posix.join(path.posix.dirname(parent.identifier), name)));
+  const resolve = (name, parent) => load(path.posix.join(path.posix.dirname(parent.identifier), name));
+  await app.link(resolve);
+  for (const feature of ['stats','share','community','discover','beverages']) {
+    assert.ok(!modules.has('static/js/features/' + feature + '.js'), feature + ' should be lazy');
+  }
+  // Map iteration also visits newly linked chunks, including their own dynamic imports.
+  for (const parent of modules.values()) {
+    const source = fs.readFileSync(parent.identifier, 'utf8');
+    for (const [,name] of source.matchAll(/\bimport\(['"]([^'"]+\.js)['"]\)/g)) {
+      const chunk = resolve(name, parent);
+      if (chunk.status === 'unlinked') await chunk.link(resolve);
+    }
+  }
   const files = fs.readdirSync('static/js', {recursive: true}).filter(f => f.endsWith('.js'));
   assert.equal(modules.size, files.length);
   const linked = new Set();
@@ -39,6 +48,5 @@ test('the complete module graph links and is available in the offline shell', as
     }
     linked.add(mod.identifier);
   }
-  visit(app, []);
-  visit(lazy, []);
+  for (const mod of modules.values()) visit(mod, []);
 });

@@ -563,6 +563,23 @@ def test_dashboard_and_history_pages(monkeypatch):
         assert len(evening.json()["items"]) == 2
 
 
+def test_unexpected_api_failure_does_not_echo_internal_data(monkeypatch):
+    from backend.services import dashboard
+
+    def broken(*args):
+        raise RuntimeError("private debugging information")
+
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app, raise_server_exceptions=False) as client:
+        auth, _ = register_verify_login(client, "unexpected")
+        monkeypatch.setattr(dashboard, "dashboard", broken)
+        response = client.get("/api/v1/dashboard", headers=auth)
+        assert response.status_code == 500
+        assert response.json()["code"] == "internal_error"
+        assert "private debugging" not in response.text
+
+
 def test_versioned_api_contract():
     with engine.begin() as conn:
         conn.execute(AuthWindow.__table__.delete())

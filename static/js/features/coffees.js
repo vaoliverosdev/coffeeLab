@@ -1,3 +1,4 @@
+import { bindActions } from '../shared/actions.js';
 import { withSubmission } from '../shared/ui.js';
 import { state } from '../shared/state.js';
 import {
@@ -90,10 +91,9 @@ function renderCoffeeGrid() {
       const photoUrl = c.photo_url ? escapeHTML(c.photo_url) : '';
       return `
             <div class="coffee-card">
-                <button class="coffee-card-fav" aria-label="Favorito" aria-pressed="${c.is_favorite}" onclick="window.coffeeActions.toggleFav(${id},
-    ${c.is_favorite})">${c.is_favorite ? '<svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg>'}</button>
+                <button class="coffee-card-fav" aria-label="Favorito" aria-pressed="${c.is_favorite}" data-coffee="toggleFav" data-item-id="${id}">${c.is_favorite ? '<svg class="inline-icon filled" aria-hidden="true"><use href="#lab-star"></use></svg>' : '<svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg>'}</button>
                 <button type="button" class="coffee-card-img-wrapper" aria-label="Alterar foto de ${escapeHTML(c.name)}"
-    onclick="window.coffeeActions.triggerPhotoUpload(${id})">
+    data-coffee="triggerPhotoUpload" data-item-id="${id}">
                 ${photoUrl ? `<img data-photo="${photoUrl}" alt="${escapeHTML(c.name)}" loading="lazy" decoding="async">` : '<span class="placeholder-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span>'}
                 ${Number.isFinite(scaScore) ? `<span class="coffee-card-sca">SCA ${escapeHTML(scaScore.toFixed(1))}</span>` : ''}
                 <span class="photo-action">${photoUrl ? 'Trocar foto' : 'Adicionar foto'}</span>
@@ -114,9 +114,9 @@ function renderCoffeeGrid() {
                     <button class="btn btn-sm btn-share"
     data-story="coffee" data-item-id="${id}">Compartilhar</button>
                     <button class="btn btn-sm btn-secondary"
-    onclick="window.coffeeActions.openEditModal(${id})">Editar</button>
+    data-coffee="openEditModal" data-item-id="${id}">Editar</button>
                     <button class="btn-danger-text"
-    onclick="window.coffeeActions.deleteCoffee(${id})">Excluir</button>
+    data-coffee="deleteCoffee" data-item-id="${id}">Excluir</button>
                 </div>
                 </div>
             </div>
@@ -127,8 +127,9 @@ function renderCoffeeGrid() {
   coffeeGrid.querySelectorAll('img[data-photo]').forEach((img) => photoObserver.observe(img));
 }
 
-window.coffeeActions = {
-  toggleFav: async (id, status) => {
+const coffeeActions = {
+  toggleFav: async (id, button) => {
+    const status = button.getAttribute('aria-pressed') === 'true';
     try {
       const result = await apiFetch(`/api/coffees/${id}`, {
         method: 'PUT',
@@ -260,3 +261,5 @@ document.getElementById('btn-filter-fav')?.addEventListener('click', function ()
 });
 
 export { coffeeGrid, fetchAndRenderCoffees };
+
+bindActions(coffeeGrid, 'data-coffee', coffeeActions);

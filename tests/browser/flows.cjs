@@ -46,6 +46,13 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await api('coffees','POST',{name:'Arara',origin:'BR',roastery:'Lab'});
   const [stock] = await api('stock');
   await api('stock/'+stock.id,'PUT',{current_quantity:200});
+  await page.goto(base + '/#/coffees');
+  await page.click('[data-coffee="toggleFav"]');
+  await page.waitForSelector('[data-coffee="toggleFav"][aria-pressed=true]');
+  await page.goto(base + '/#/stock');
+  await page.click('[data-stock="openAdjust"]');
+  assert.equal(await page.inputValue('#adjust-qty-input'), '200');
+  await page.click('#modal-adjust-close');
   await page.goto(base + '/#/recipes');
   await page.click('#cold-template');
   assert.equal(await page.inputValue('#recipe-method-input'),'Cold Brew');
