@@ -1424,3 +1424,16 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 .brew-record details { flex-basis:100%;min-width:0 }
 .brew-record summary { padding-block:10px;color:var(--action);cursor:pointer }
 .brew-record ol { padding-inline-start:22px }
+
+#sync-center {
+  box-sizing:border-box;width:min(92vw,480px);max-height:82dvh;overflow:auto;
+  margin:auto;padding:18px;border:1px solid var(--border);border-radius:20px;
+  background:var(--surface);color:var(--text);overflow-wrap:anywhere;
+}
+#sync-center::backdrop {background:rgba(0,0,0,.6)}
+#sync-center form {display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:8px}
+#sync-center h2 {font-size:1.1rem;margin:0}
+#sync-center article {padding:14px 0;border-top:1px solid var(--border)}
+#sync-center p,#sync-center small {display:block;line-height:1.5;margin:8px 0;font-size:.9rem}
+#sync-center button {min-height:44px;margin:4px 4px 4px 0}
+#sync-center button:disabled {opacity:.6}
