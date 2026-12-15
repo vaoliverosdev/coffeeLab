@@ -10,7 +10,7 @@ async function account(page, name) {
   const request = page.request;
   const fresh = await request.post(base + '/api/auth/register', {data:{name, email, password}});
   assert.equal(fresh.status(), 200);
-  const token = new URL((await fresh.json()).dev_verification_url).searchParams.get('token');
+  const token = (await fresh.json()).dev_verification_url.split('token=')[1];
   assert.ok((await request.post(base + '/api/auth/verify-email', {data:{token}})).ok());
   await page.goto(base + '/#/dashboard');
   await page.fill('#login-email', email);
@@ -37,7 +37,7 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
     await context.route('**/*', route => route.request().url().startsWith(base + '/') ?
       route.continue() : route.abort());
     const page = await context.newPage();
-    page.on('pageerror', err => errors.push(err.message));
+    page.on('pageerror', err => {errors.push(err.message); console.log('Browser error',err.message)});
     page.setDefaultTimeout(9000);
     return page;
   }
@@ -58,9 +58,10 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await page.clock.setFixedTime(new Date(Date.now() - 12 * 3600000));
   await page.click('#btn-guided-playpause');
   await page.click('#btn-close-guided');
+  const context = page.context();
   await page.close();
 
-  const resume = await page.context().newPage();
+  const resume = await context.newPage();
   resume.setDefaultTimeout(9000);
   resume.on('pageerror', err => errors.push(err.message));
   await resume.goto(base + '/#/dashboard');

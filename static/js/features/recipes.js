@@ -58,7 +58,7 @@ function renderRecipeGrid() {
       const ratio = coffeeWeight > 0 ? (waterWeight / coffeeWeight).toFixed(1) : '-';
       const stepsList =
         r.steps && r.steps.length > 0
-          ? `<details><summary>Ver ${r.steps.length} etapas</summary><ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(s)}</li>`).join('')}</ol></details>`
+          ? `<details><summary>Ver ${r.steps.length} etapas</summary><ol class="recipe-preview-steps">${r.steps.map((s) => `<li>${escapeHTML(r.method === 'Cold Brew' ? s.replace(/(\d+) s\]$/, (_, n) => Number(n) / 3600 + ' h]') : s)}</li>`).join('')}</ol></details>`
           : '';
       return `
                 <div class="coffee-card recipe-card">
@@ -71,7 +71,7 @@ function renderRecipeGrid() {
                             <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-scale"></use></svg></span> <b>Caf&#233;:</b> ${escapeHTML(coffeeWeight)}g</div>
                             <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-water"></use></svg></span> <b>&#193;gua:</b> ${escapeHTML(waterWeight)}g <span class="recipe-ratio-tag">1:${escapeHTML(ratio)}</span></div>
                             <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg></span> <b>Moagem:</b> ${escapeHTML(r.grind_size || 'N/A')}</div>
-                            <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-temp"></use></svg></span> <b>Temp:</b> ${r.water_temp ? `${escapeHTML(safeNumber(r.water_temp))}&deg;C` : 'N/A'}</div>
+                            <div><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-temp"></use></svg></span> <b>Temp:</b> ${r.water_temp != null ? `${escapeHTML(safeNumber(r.water_temp))}&deg;C` : 'N/A'}</div>
                         </div>
                         ${r.description ? `<p class="recipe-card-description"><span class="recipe-card-icon"><svg class="inline-icon" aria-hidden="true"><use href="#lab-note"></use></svg></span> ${escapeHTML(r.description)}</p>` : ''}
                         ${stepsList}
@@ -192,7 +192,7 @@ window.recipeActions = {
     document.getElementById('recipe-grind-input').value = r.grind_size || '';
     document.getElementById('recipe-coffee-weight').value = r.coffee_weight;
     document.getElementById('recipe-water-weight').value = r.water_weight;
-    document.getElementById('recipe-temp-input').value = r.water_temp || '';
+    document.getElementById('recipe-temp-input').value = r.water_temp ?? '';
     document.getElementById('recipe-desc-input').value = r.description || '';
     if (recipeStepsBuilder) recipeStepsBuilder.innerHTML = '';
     if (r.steps && Array.isArray(r.steps)) {

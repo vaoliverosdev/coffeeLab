@@ -563,6 +563,27 @@ def test_dashboard_and_history_pages(monkeypatch):
         assert len(evening.json()["items"]) == 2
 
 
+def test_overnight_duration_limits_and_original_method():
+    with engine.begin() as conn:
+        conn.execute(AuthWindow.__table__.delete())
+    with TestClient(app) as client:
+        auth, _ = register_verify_login(client, "cold")
+        url = "/api/extractions"
+        assert client.post(url, headers=auth, json={"total_time":7201}).status_code == 422
+        payload = dict(recipe_payload(None), method="Cold Brew", water_temp=4)
+        rid = client.post("/api/recipes", headers=auth, json=payload).json()["id"]
+        body = dict(recipe_id=rid, total_time=172800, operation_id=str(uuid4()))
+        first = client.post(url, headers=auth, json=body)
+        assert first.is_success and first.json()["total_time"] == 172800
+        assert client.post(url, headers=auth, json=body).json()["id"] == first.json()["id"]
+        body.update(total_time=172801, operation_id=str(uuid4()))
+        assert client.post(url, headers=auth, json=body).status_code == 422
+        assert client.put(f"/api/recipes/{rid}", headers=auth, json={"method":"V60"}).is_success
+        body.update(total_time=43200)
+        assert client.post(url, headers=auth, json=body).status_code == 422
+        assert client.get(url, headers=auth).json()[0]["recipe"]["method"] == "Cold Brew"
+
+
 def test_repeat_uses_original_dose_and_isolation():
     from uuid import uuid4
 

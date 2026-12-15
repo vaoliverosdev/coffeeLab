@@ -115,7 +115,18 @@ for (const id of ['actual-water', 'guided-water', 'guided-notes', 'guided-rating
 if (!navigator.vibrate) el('guided-haptic').parentElement.hidden = true;
 window.addEventListener('pagehide', remember);
 window.addEventListener('coffee:signed-in', offer);
-window.addEventListener('coffee:signing-out', forget);
+window.addEventListener('coffee:signing-out', () => {
+  if (cold(draft()?.recipe)) remember();
+  else forget();
+});
+window.addEventListener('storage', event => {
+  if (event.key !== key()) return;
+  if (!activeRecipeForExtraction) offer();
+  else if (cold(activeRecipeForExtraction) && preparationId && draft()?.preparationId !== preparationId && !savingExtraction) {
+    closeGuided();
+    showToast('O preparo foi encerrado ou substituído em outra aba.');
+  }
+});
 let timerInterval = null;
 
 let accumulatedMs = 0;
@@ -272,6 +283,7 @@ function openGuided(r, restore) {
   document.getElementById('guided-method-badge').innerText = r.method;
   document.getElementById('guided-timer').innerText = '00:00';
   updateGuidedStepsDisplay();
+  if (cold(r)) el('guided-timer').innerText = '00:00:00';
   el('guided-mode-modal').classList.remove('hidden');
   el('app').inert = true;
   if (restore) {
@@ -365,6 +377,7 @@ function toggleGuidedTimer() {
     accumulatedMs += Date.now() - startedAt;
     clearInterval(timerInterval);
   } else {
+    if (cold(activeRecipeForExtraction)) preparationId ??= crypto.randomUUID();
     applyStepWater();
     finishedAt = null;
     startedAt = Date.now();
