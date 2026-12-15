@@ -89,7 +89,7 @@ function render() {
       <p>${request.dose} g de café · ${request.water} g de água</p>
       <p>Início ${stamp(batch.started)} · Filtrar ${stamp(batch.due)}</p>
       ${queued ? '<p>Filtragem pendente · confira a sincronização.</p>' :
-        '<button class="btn btn-primary" data-finish="'+esc(batch.key)+'">Ver preparo e filtrar</button>'}
+        '<button class="btn btn-primary" data-finish="'+esc(batch.key)+'">Iniciar filtragem</button>'}
     </article>`;
   }).join('');
   tick();

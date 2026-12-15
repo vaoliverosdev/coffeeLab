@@ -524,11 +524,13 @@ Abra **Menu → Sincronização** ou toque em **Revisar** no aviso de pendência
 - Excluir uma publicação remove o conteúdo e os comentários da comunidade, limpa alertas e marcações vinculados e encerra denúncias da conversa. O registro original no diário permanece intacto.
 - As datas da comunidade e os desafios das notificações seguem o horário de São Paulo.
 
-## Cold Brew e regressão (18.41)
+## Cold Brew 2.0 (18.43)
 
-Em **Preparo → Cold Brew → Usar receita**, ajuste o modelo de 50 g de café, 500 g de água e 12 h de infusão. A duração aceita intervalos de 15 minutos, até 48 horas no total. Salve, toque em Preparar, escolha o café e inicie o relógio. A dose escolhida será descontada na confirmação final.
+Em **Preparo → Cold Brew**, defina o estilo, a moagem, a água, a dose, o filtro e o tempo na geladeira (15 minutos a 48 horas). Salve a receita. Em **Preparar**, escolha o café e confirme o horário de início, inclusive se já começou nas últimas 48 horas.
 
-Fechar a tela mantém a infusão em andamento sem manter o aparelho acordado. **Pausar** interrompe o relógio. Em **Início → Retomar preparo**, o app calcula o intervalo pelo relógio do aparelho. O rascunho depende do mesmo navegador, dispositivo e conta. Só há um preparo em andamento por vez. O app não dispara alarme com o navegador fechado. Confirme a filtragem e a água usada ao finalizar.
+O início exige conexão e desconta os grãos uma vez. Acompanhe várias infusões em **Início**, mesmo durante outro preparo. O relógio continua com o app fechado. Ative as notificações do navegador e marque o lembrete para receber o aviso. A entrega pode atrasar se o servidor estiver suspenso.
+
+Toque em **Iniciar filtragem** ao retirar o café da infusão. Registre o volume filtrado, a diluição, a nota e as observações. A finalização offline fica na fila local até reconectar na mesma conta e navegador. Descartar exige conexão e mantém o consumo dos grãos.
 
 ### Testes de navegador
 

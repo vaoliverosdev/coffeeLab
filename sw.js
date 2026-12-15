@@ -112,18 +112,23 @@ self.addEventListener("fetch", (event) => {
 const reminders = '/__cold_times__';
 self.addEventListener('message', event => {
     if (event.data?.type !== 'cold-times') return;
-    const dates = event.data.dates.filter(Number.isFinite);
+    const dates = event.data.dates.filter(date=>Number.isFinite(date) && date>Date.now());
     event.waitUntil(caches.open(CACHE_NAME).then(cache =>
         cache.put(reminders, new Response(JSON.stringify(dates)))));
 });
 self.addEventListener("push", event => {
     event.waitUntil((async () => {
-        const cache = await caches.open(CACHE_NAME);
-        const entry = await cache.match(reminders);
-        const dates = entry ? await entry.json() : [];
-        const future = dates.filter(date=>date>Date.now()+5000);
-        const cold = future.length < dates.length;
-        if (cold) await cache.put(reminders, new Response(JSON.stringify(future)));
+        let cold = false;
+        try {
+            const cache = await caches.open(CACHE_NAME);
+            const entry = await cache.match(reminders);
+            const dates = entry ? await entry.json() : [];
+            const future = dates.filter(date=>date>Date.now()+5000);
+            cold = future.length < dates.length;
+            if (cold) await cache.put(reminders, new Response(JSON.stringify(future)));
+        } catch {
+            // Private browsing or unavailable storage must not suppress a push.
+        }
         await self.registration.showNotification(cold ? "Moka · Hora de filtrar!" : "Coffee Lab", {
             body: cold ? "Seu Cold Brew atingiu o tempo planejado." : "Confira suas notificações no Coffee Lab.",
             icon: cold ? "/static/icons/moka-iced.webp" : "/static/icons/coffee-bean-192.png",

@@ -137,6 +137,24 @@ def test_parallel_preparations():
             social.delete(1, db, db.get(User, 1))
             assert db.query(social.Mark).count() == 0
             assert db.query(social.CommunityAlert).one().kind == "follow"
+
+        from datetime import datetime, timedelta, timezone
+        from backend.services import cold
+        from backend.cold_schemas import StartCold, FinishCold
+        with sessions.begin() as db:
+            db.add(Recipe(id=2, user_id=1, coffee_id=1, name="Gelo", method="Cold Brew",
+                          coffee_weight=50, water_weight=500))
+        now = datetime.now(timezone.utc)
+        plan = StartCold(operation_id=uuid4(), coffee_id=1, recipe_id=2, dose=50, water=500,
+                         minutes=720, started_at=now-timedelta(hours=12), style="Concentrado",
+                         filtration="Papel", dilution=100)
+        key = str(plan.operation_id)
+        assert race(lambda db: cold.start(db, 1, plan)["key"]) == [key] * 4
+        finish = FinishCold(finished_at=now, filtered=420, dilution=100)
+        assert race(lambda db: cold.close(db, 1, key, finish)["status"]) == ["finished"] * 4
+        with sessions() as db:
+            assert db.get(Stock, 1).current_quantity == 450
+            assert db.query(Extraction).filter_by(recipe_id=2).count() == 1
     finally:
         with engine.begin() as conn:
             conn.execute(DropSchema(schema, cascade=True))
