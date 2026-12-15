@@ -1347,7 +1347,18 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 .story-tabs button[aria-pressed=true] {background:var(--action);color:var(--action-text,var(--bg));font-weight:700}
 .story-strip {position:relative;scroll-padding:6px}
 #share-editor-modal .share-controls {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start}
-#share-editor-modal .share-preview-wrap {display:flex;align-items:center;justify-content:center}
+#share-editor-modal .share-preview-wrap {display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box}
+#lab-dialog #brew-confirm, #lab-dialog #lab-close {min-height:44px}
+@media(max-height:680px) {
+  #lab-dialog[open]:has(#brew-plan) {padding:12px;max-height:96dvh;gap:6px}
+  #lab-dialog:has(#brew-plan) header h2 {font-size:1rem;margin:0}
+  #lab-dialog:has(#brew-plan) > p {margin:0;font-size:.85rem}
+  #lab-dialog #brew-plan {gap:6px}
+  #brew-plan .bean-choice {padding:10px}
+  #brew-plan > small {display:none}
+  #lab-dialog #brew-confirm {position:sticky;bottom:0}
+  #brew-plan .studio-row input {margin-block:3px}
+}
 #share-editor-modal .story-frame {display:flex;align-items:center;gap:8px;justify-content:center}
 .story-frame .story-photo-tools {position:static;flex-direction:column}
 #share-editor-modal .modal-footer button,#notifications-mark-read,#btn-close-guided,#share-editor-close,#guided-mode-modal #water-add {min-height:44px;min-width:44px}

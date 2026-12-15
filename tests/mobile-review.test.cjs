@@ -61,7 +61,9 @@ test('Mobile review of 18.37',async()=>{
  await p.locator('#share-editor-close').click();
  await p.evaluate(()=>{localStorage.clear();window.recipeActions.plan(1)});
  await p.waitForSelector('.bean-choice');if(!await p.isDisabled('#brew-confirm'))throw Error('auto-selected');
- await p.locator('.bean-choice').nth(1).click();await audit('beans',['#brew-bean','#brew-confirm']);await p.click('#brew-confirm');
+ await p.locator('.bean-choice').nth(1).click();await audit('beans',['#brew-bean','#brew-confirm']);
+ const box = await p.locator('#brew-confirm').boundingBox();
+ if(box.y+box.height>height || box.height<44) throw Error('Confirm button clipped '+JSON.stringify(box));await p.click('#brew-confirm');
  await p.locator('#btn-guided-playpause').click();
  await p.locator('#btn-guided-next').click();
  if(width!==390)await p.locator('#btn-guided-next').click();
