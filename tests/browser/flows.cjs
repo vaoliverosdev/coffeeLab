@@ -171,3 +171,25 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   assert.equal((await api('extractions')).length,1);
   assert.deepEqual(errors,[]);
 });
+
+
+test('installed app reopens without hosting and does not cache API responses', async t => {
+  const browser = await chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const context = await browser.newContext({viewport:{width:360,height:740},isMobile:true});
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  await page.route('**/*', route=>route.request().url().startsWith(base+'/') ?
+    route.continue() : route.abort());
+  await page.goto(base+'/');
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#login-form');
+  await page.click('#go-to-register');
+  await page.waitForSelector('#register-form');
+  assert.ok(await page.evaluate(async ()=>{
+    const cache = await caches.open((await caches.keys()).find(key=>key.startsWith('coffee-lab-v')));
+    return (await cache.keys()).every(req=>!new URL(req.url).pathname.startsWith('/api/'));
+  }));
+});

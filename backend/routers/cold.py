@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from backend.cold_schemas import FinishCold, StartCold
@@ -37,6 +37,13 @@ def discard(key: UUID, db: DB, uid: Owner):
     return cold.close(db, uid, str(key))
 
 
+async def wake_scheduler(event):
+    event.set()
+
+
 @router.post("")
-def start(data: StartCold, db: DB, uid: Owner):
-    return cold.start(db, uid, data)
+def start(data: StartCold, db: DB, uid: Owner, request: Request, tasks: BackgroundTasks):
+    batch = cold.start(db, uid, data)
+    if data.notify:
+        tasks.add_task(wake_scheduler, request.app.state.cold_changed)
+    return batch

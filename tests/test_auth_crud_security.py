@@ -631,6 +631,8 @@ def test_cold_batches_and_filtration(monkeypatch):
     with engine.begin() as conn:
         conn.execute(AuthWindow.__table__.delete())
     with TestClient(app) as client:
+        actual_delay = cold_reminders.next_delay
+        monkeypatch.setattr(cold_reminders, "next_delay", lambda: 21600)
         a,_ = register_verify_login(client,"iced")
         b,_ = register_verify_login(client,"othericed")
         coffee = client.post("/api/coffees",headers=a,json=coffee_payload()).json()["id"]
@@ -656,8 +658,10 @@ def test_cold_batches_and_filtration(monkeypatch):
         assert not client.get("/api/extractions",headers=a).json()
         sent=[]
         monkeypatch.setattr(cold_reminders,"deliver",lambda uid,kind:sent.append(kind))
+        assert actual_delay() == 0
         cold_reminders.dispatch()
         cold_reminders.dispatch()
+        assert actual_delay() == 21600
         assert sent == ["cold"]
         assert len([r for r in client.get("/api/notifications",headers=a).json() if r["type"]=="cold"]) == 2
         finish = url+"/"+data["operation_id"]+"/finish"
@@ -1269,3 +1273,29 @@ def test_operational_metrics_are_private(monkeypatch):
         assert report.json()["samples"] > 0 and "pool" in report.json()
         assert secret not in report.text
         assert "no-store" in report.headers["cache-control"]
+
+
+def test_cold_scheduler_sleeps_and_wakes_on_new_batch(monkeypatch):
+    import asyncio
+    from backend import cold_reminders
+    async def run():
+        stop, changed, delivered = asyncio.Event(), asyncio.Event(), asyncio.Event()
+        loop = asyncio.get_running_loop()
+        waiting = asyncio.Event()
+        calls = []
+        def delay():
+            calls.append(True)
+            if len(calls) == 1:
+                loop.call_soon_threadsafe(waiting.set)
+            return 0 if len(calls) == 2 else 21600
+        monkeypatch.setattr(cold_reminders, "next_delay", delay)
+        monkeypatch.setattr(cold_reminders, "dispatch", lambda: loop.call_soon_threadsafe(delivered.set))
+        task = asyncio.create_task(cold_reminders.watch(stop, changed))
+        await asyncio.wait_for(waiting.wait(), 3)
+        changed.set()
+        await asyncio.wait_for(delivered.wait(), 3)
+        stop.set()
+        changed.set()
+        await asyncio.wait_for(task, 3)
+        assert 2 <= len(calls) <= 3
+    asyncio.run(run())

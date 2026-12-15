@@ -23,12 +23,29 @@ def dispatch():
                 deliver(uid, "cold")
 
 
-async def watch(stop):
+def next_delay():
+    with SessionLocal() as db:
+        due = (db.query(ColdBatch.due_at)
+               .filter(ColdBatch.status == "active", ColdBatch.notified.is_(False))
+               .order_by(ColdBatch.due_at).limit(1).scalar())
+    # Reconcile infrequently for deployments with multiple workers.
+    return 21600 if due is None else min(21600, max(0, (due - utc_now()).total_seconds()))
+
+
+async def watch(stop, changed):
     while not stop.is_set():
+        changed.clear()
         try:
-            await asyncio.wait_for(stop.wait(), 60)
-        except asyncio.TimeoutError:
-            try:
+            delay = await asyncio.to_thread(next_delay)
+            if delay <= 0:
                 await asyncio.to_thread(dispatch)
-            except Exception:
-                logging.getLogger("uvicorn.error").exception("Cold Brew reminder failed")
+                continue
+        except Exception:
+            logging.getLogger("uvicorn.error").exception("Cold Brew reminder failed")
+            delay = 60
+        if stop.is_set():
+            break
+        try:
+            await asyncio.wait_for(changed.wait(), timeout=delay)
+        except asyncio.TimeoutError:
+            pass
