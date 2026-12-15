@@ -19,12 +19,12 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.40">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.40">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.40">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.40">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.40">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.40">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.41">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.41">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.41">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.41">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.41">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.41">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -565,6 +565,10 @@
                     <button class="btn btn-primary btn-auto" id="btn-add-recipe">+ Criar Receita</button>
                 </div>
 
+                <button type="button" id="cold-template">
+                    <span><strong>Cold Brew</strong><small>Infusão a frio · 12 h · 1:10</small></span>
+                    <span>Usar receita →</span>
+                </button>
                 <!-- PANEL DO MOTOR INTELIGENTE (FASE 6) -->
                 <details class="card motor-card" style="margin-bottom: 24px; background: color-mix(in srgb, var(--accent) 5%, var(--surface-raised)); border-color: var(--accent);">
                     <summary style="cursor:pointer">
@@ -601,6 +605,7 @@
                         <option value="Chemex">Chemex</option>
                         <option value="Prensa Francesa">Prensa Francesa</option>
                         <option value="Espresso">Espresso</option>
+                        <option value="Cold Brew">Cold Brew</option>
                     </select>
                     <button class="icon-btn" aria-pressed="false" aria-label="Apenas favoritas" id="btn-filter-recipe-fav" title="Apenas Favoritas"><svg class="inline-icon" aria-hidden="true"><use href="#lab-star"></use></svg></button>
                 </div>
@@ -1136,13 +1141,14 @@
                     <input type="text" id="recipe-name-input" required placeholder="Ex: V60 doce e limpa">
                 </div>
                 <div class="form-group">
-                    <label for="recipe-method-input">Metodo *</label>
+                    <label for="recipe-method-input">Método *</label>
                     <select id="recipe-method-input" required>
                         <option value="Hario V60">Hario V60</option>
                         <option value="Aeropress">Aeropress</option>
                         <option value="Chemex">Chemex</option>
                         <option value="Prensa Francesa">Prensa Francesa</option>
                         <option value="Espresso">Espresso</option>
+                        <option value="Cold Brew">Cold Brew</option>
                     </select>
                 </div>
             </div>
@@ -1173,6 +1179,7 @@
             <div class="form-group">
                 <label>Etapas</label>
                 <small>Água e tempo são opcionais. Informe o volume a adicionar ou o total na balança. Em branco, a água é estimada pelo texto.</small>
+                <p id="cold-tip" hidden>Infusão na geladeira. O relógio continua com o app fechado. Volte à tela inicial para retomar e confirmar a filtragem.</p>
                 <div id="recipe-steps-builder" style="display:flex; flex-direction:column; gap:8px;"></div>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-add-step-row" style="margin-top:8px;">Adicionar etapa</button>
             </div>
@@ -1385,6 +1392,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.40"></script>
+    <script type="module" src="/static/js/app.js?v=18.41"></script>
 </body>
 </html>

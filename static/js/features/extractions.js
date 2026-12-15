@@ -193,7 +193,7 @@ function renderExtractionsTimeline() {
                     </div>
                     <span class="recipe-ratio-tag" style="background: var(--surface-raised);
     font-family: monospace; font-size: 14px; padding: 4px 8px; border-radius: 4px; border: 1px
-    solid var(--border);">${escapeHTML(mins)}:${escapeHTML(secs)}</span>
+    solid var(--border);">${ext.total_time >= 3600 ? Math.floor(ext.total_time / 3600) + ':' + String(Number(mins) % 60).padStart(2, '0') : escapeHTML(mins)}:${escapeHTML(secs)}</span>
                 </div>
                 <div style="font-size: 13px; color: var(--text-secondary);">
                     <b>Grão utilizado:</b> <span style="color:

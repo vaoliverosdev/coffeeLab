@@ -7,12 +7,22 @@ import { fetchAndRenderStock } from './stock.js';
 const el = (id) => document.getElementById(id);
 const review = el('guided-review');
 const key = () => 'coffee_lab_brew_' + state.user?.id;
+const cold = recipe => recipe?.method === 'Cold Brew';
+const clock = seconds => [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+  .map(n => String(n).padStart(2, '0')).join(':');
+function dueAt(saved) {
+  const seconds = parseStep(saved.recipe.steps?.[saved.currentStepIndex]).seconds;
+  if (!seconds || !saved.isTimerRunning) return '';
+  const end = saved.startedAt + saved.stageStartMs + seconds * 1000 - saved.accumulatedMs;
+  return end <= Date.now() ? ' · Etapa concluída' : ' · Até ' +
+    new Date(end).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
 let wake,
   audio,
   wakeVersion = 0;
 async function screen() {
   const version = ++wakeVersion;
-  if (!isTimerRunning || document.hidden) {
+  if (!isTimerRunning || document.hidden || cold(activeRecipeForExtraction)) {
     const old = wake;
     wake = null;
     await old?.release().catch(() => {});
@@ -47,7 +57,7 @@ function signal() {
 function draft() {
   try {
     const d = JSON.parse(localStorage.getItem(key()));
-    if (d?.recipe?.id && Date.now() - d.saved < 86400000) return d;
+    if (d?.recipe?.id && Date.now() - d.saved < (cold(d.recipe) ? 7 : 1) * 86400000) return d;
   } catch {}
 }
 function remember() {
@@ -81,7 +91,7 @@ function offer() {
   const saved = draft();
   el('guided-resume').hidden = !saved || !!activeRecipeForExtraction;
   if (saved)
-    el('guided-resume').querySelector('p').textContent = 'Preparo interrompido · ' + saved.recipe.name;
+    el('guided-resume').querySelector('p').textContent = cold(saved.recipe) && saved.isTimerRunning ? saved.recipe.name + dueAt(saved) : 'Preparo interrompido · ' + saved.recipe.name;
 }
 el('discard-brew').onclick = forget;
 el('resume-brew').onclick = () => {
@@ -230,6 +240,7 @@ function openGuided(r, restore) {
   el('guided-target').textContent = ' / ' + r.water_weight + ' g';
   el('guided-notes').value = restore?.notes || '';
   el('guided-rating').value = restore?.rating || '';
+  el('guided-timer').classList.toggle('long-clock', cold(r));
   const reference = document.getElementById('repeat-reference');
   reference.hidden = !r.preview && !r.selectedName;
   if (r.selectedName)
@@ -237,7 +248,7 @@ function openGuided(r, restore) {
   if (r.preview) {
     const p = r.preview;
     const time =
-      Math.floor(p.previous_seconds / 60) + ':' + String(p.previous_seconds % 60).padStart(2, '0');
+      cold(r) ? clock(p.previous_seconds) : Math.floor(p.previous_seconds / 60) + ':' + String(p.previous_seconds % 60).padStart(2, '0');
     reference.textContent = [
       p.coffee_name + ' · ' + p.dose + ' g · ' + p.available + ' g em estoque',
       'Anterior: ' +
@@ -267,7 +278,13 @@ function openGuided(r, restore) {
     currentStepIndex = restore.currentStepIndex;
     preparationId = restore.preparationId;
     const stopped = restore.isTimerRunning ? Math.max(0, restore.saved - restore.startedAt) : 0;
-    accumulatedMs = Math.min(7200000, restore.accumulatedMs + stopped);
+    if (cold(r) && restore.isTimerRunning) {
+      accumulatedMs = restore.accumulatedMs + Math.max(0, Date.now() - restore.startedAt);
+      toggleGuidedTimer();
+      updateGuidedStepsDisplay();
+      return;
+    }
+    accumulatedMs = Math.min(cold(r) ? 172800000 : 7200000, restore.accumulatedMs + stopped);
     if (restore.isTimerRunning) {
       const gap = Math.max(0, Date.now() - restore.saved);
       if (gap <= 30000) accumulatedMs = Math.min(7200000, accumulatedMs + gap);
@@ -295,9 +312,10 @@ function updateGuidedStepsDisplay() {
   syncBrewControls();
   renderStageTime(accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0));
   if (currentStepIndex < steps.length) {
-    document.getElementById('guided-step-indicator').innerText = scaledStep(steps[currentStepIndex], r);
+    document.getElementById('guided-step-indicator').innerText = cold(r)
+      ? parseStep(steps[currentStepIndex]).text : scaledStep(steps[currentStepIndex], r);
     if (currentStepIndex + 1 < steps.length) {
-      document.getElementById('guided-next-step-text').innerText = scaledStep(steps[currentStepIndex + 1], r);
+      document.getElementById('guided-next-step-text').innerText = cold(r) ? parseStep(steps[currentStepIndex + 1]).text : scaledStep(steps[currentStepIndex + 1], r);
     } else {
       document.getElementById('guided-next-step-text').innerText = 'Finalizar Extração';
     }
@@ -313,7 +331,7 @@ function renderStageTime(ms) {
   timer.hidden = !step.seconds;
   if (!step.seconds) return;
   const remaining = Math.max(0, step.seconds - Math.floor((ms - stageStartMs) / 1000));
-  timer.textContent = remaining ? remaining + ' s nesta etapa' : 'Tempo da etapa concluído';
+  timer.textContent = remaining ? (cold(activeRecipeForExtraction) ? 'Faltam ' + clock(remaining) : remaining + ' s nesta etapa') : 'Tempo da etapa concluído';
   if (!remaining && isTimerRunning && !stageSignalled) {
     stageSignalled = true;
     signal();
@@ -321,7 +339,15 @@ function renderStageTime(ms) {
 }
 
 function renderGuidedTime() {
-  const ms = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0);
+  let ms = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0);
+  if (cold(activeRecipeForExtraction) && ms >= 172800000) {
+    ms = accumulatedMs = 172800000;
+    clearInterval(timerInterval);
+    isTimerRunning = false;
+    syncBrewControls();
+    el('water-hint').textContent = 'Limite de 48 h atingido. Finalize o preparo.';
+    remember();
+  }
   renderStageTime(ms);
   if (isTimerRunning && Date.now() - lastCheckpoint >= 5000) {
     lastCheckpoint = Date.now();
@@ -330,7 +356,7 @@ function renderGuidedTime() {
   secondsElapsed = Math.max(0, Math.floor(ms / 1000));
   const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
   const secs = String(secondsElapsed % 60).padStart(2, '0');
-  document.getElementById('guided-timer').innerText = `${mins}:${secs}`;
+  document.getElementById('guided-timer').innerText = cold(activeRecipeForExtraction) ? clock(secondsElapsed) : `${mins}:${secs}`;
 }
 
 function toggleGuidedTimer() {
@@ -514,6 +540,12 @@ function closeGuided() {
 window.addEventListener('coffee:logout', closeGuided);
 document.getElementById('btn-close-guided')?.addEventListener('click', () => {
   if (savingExtraction) return;
+  if (isTimerRunning && cold(activeRecipeForExtraction)) {
+    remember();
+    closeGuided();
+    showToast('Infusão em andamento. Retome na tela inicial.');
+    return;
+  }
   if (isTimerRunning) toggleGuidedTimer();
   if (accumulatedMs) {
     remember();

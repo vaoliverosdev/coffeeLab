@@ -1440,3 +1440,15 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 #sync-center p,#sync-center small {display:block;line-height:1.5;margin:8px 0;font-size:.9rem}
 #sync-center button {min-height:44px;margin:4px 4px 4px 0}
 #sync-center button:disabled {opacity:.6}
+
+#cold-template {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:linear-gradient(115deg,#142735,#244653);color:#fff;
+  border:1px solid #53707a;border-radius:18px;width:100%;padding:16px;
+  margin-bottom:16px;font:inherit;text-align:left;cursor:pointer
+}
+#cold-template strong {font-size:1.15rem}
+#cold-template small {display:block;color:#c7e6ee;margin-top:5px}
+#cold-template span:last-child {font-weight:700;color:#ffe0af;font-size:.85rem}
+#guided-mode-modal #guided-timer.long-clock {font-size:clamp(30px,11vw,68px)!important}
+#cold-tip {font-size:.9rem;line-height:1.5;color:var(--text-secondary)}

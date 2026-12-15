@@ -105,13 +105,44 @@ function addStepRow(val = '') {
       <option value="target">Até o total</option></select></label>
       <label>Gramas<input class="step-grams" type="number" inputmode="decimal" min="0" max="10000" step="0.1"
         placeholder="Auto" value="${step.grams ?? ''}"></label>
-      <label>Segundos<input class="step-seconds" type="number" inputmode="numeric" min="1" step="1" max="7200"
+      <label><span class="step-unit">Segundos</span><input class="step-seconds" type="number" inputmode="numeric" min="1" step="1" max="7200"
         placeholder="Livre" value="${step.seconds || ''}"></label>
     </div>`;
   div.querySelector('.step-mode').value = step.mode || 'add';
   div.querySelector('button').onclick = () => div.remove();
   recipeStepsBuilder.appendChild(div);
+  adaptTime(div);
+
 }
+
+const methodInput = document.getElementById('recipe-method-input');
+function adaptTime(row) {
+  const input = row.querySelector('.step-seconds');
+  const seconds = Number(input.value) * Number(input.dataset.unit || 1);
+  const cold = methodInput.value === 'Cold Brew';
+  document.getElementById('cold-tip').hidden = !cold;
+  const hours = cold && seconds % 900 === 0;
+  input.dataset.unit = hours ? '3600' : '1';
+  input.min = input.step = hours ? '0.25' : '1';
+  input.max = hours ? '48' : cold ? '172800' : '7200';
+  input.inputMode = hours ? 'decimal' : 'numeric';
+  input.value = seconds ? String(seconds / Number(input.dataset.unit)) : '';
+  row.querySelector('.step-unit').textContent = hours ? 'Horas' : 'Segundos';
+}
+methodInput.addEventListener('change', () => {
+  recipeStepsBuilder.querySelectorAll('.recipe-step-entry').forEach(adaptTime);
+});
+document.getElementById('cold-template').onclick = () => {
+  document.getElementById('btn-add-recipe').click();
+  methodInput.value = 'Cold Brew';
+  for (const [suffix, value] of Object.entries({
+    'name-input': 'Cold Brew da casa', 'coffee-weight': 50, 'water-weight': 500,
+    'grind-input': 'Grossa', 'temp-input': 4,
+  })) document.getElementById('recipe-' + suffix).value = value;
+  recipeStepsBuilder.replaceChildren();
+  addStepRow(encodeStep({text:'Misture toda a água e o café. Tampe e deixe em infusão na geladeira.',mode:'target',grams:500,seconds:43200}));
+  addStepRow('Filtre o café e sirva com gelo.');
+};
 
 window.recipeActions = {
   ...(window.recipeActions || {}),
@@ -197,10 +228,16 @@ document.getElementById('recipe-form')?.addEventListener('submit', withSubmissio
   const rows = [...recipeStepsBuilder.querySelectorAll('.recipe-step-entry')];
   const stepsArray = rows.map(row => {
     const grams = row.querySelector('.step-grams').value;
+    const duration = row.querySelector('.step-seconds');
     const text = row.querySelector('.recipe-step-input-field').value.trim();
     return text && encodeStep({text, grams: grams === '' ? null : Number(grams),
-      mode: row.querySelector('.step-mode').value, seconds: Number(row.querySelector('.step-seconds').value)});
+      mode: row.querySelector('.step-mode').value, seconds: Number(duration.value) * Number(duration.dataset.unit)});
   });
+  if (methodInput.value === 'Cold Brew' &&
+      stepsArray.reduce((sum, step) => sum + (parseStep(step).seconds || 0), 0) > 172800) {
+    showToast('A soma das etapas do Cold Brew deve ser de até 48 horas.', 'error');
+    return;
+  }
   if (stepsArray.length > 20 || stepsArray.some(s => !s || s.length > 500)) {
     showToast('Use até 20 etapas com instruções de até 500 caracteres, incluindo água e tempo.', 'error');
     return;

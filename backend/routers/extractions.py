@@ -205,6 +205,8 @@ async def record_extraction(
             saved.update(ext_in.recipe_at_start.model_dump(exclude={"coffee_id"}))
         saved["coffee_id"] = coffee_id
         target = target or round(saved["water_weight"] * (dose or saved["coffee_weight"]) / saved["coffee_weight"], 1)
+    if ext_in.total_time > 7200 and (not saved or saved["method"] != "Cold Brew"):
+        raise HTTPException(422, "Apenas Cold Brew aceita preparos acima de duas horas.")
     extraction = Extraction(**payload, user_id=user_id)
     extraction.snapshot = BrewSnapshot(
         recipe_data=saved, recipe_name=saved["name"] if saved else None,

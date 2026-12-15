@@ -284,7 +284,7 @@ class ExtractionCreate(BaseModel):
     operation_id: Optional[UUID] = None
     recipe_id: Optional[int] = None
     coffee_id: Optional[int] = None
-    total_time: int = Field(..., gt=0, le=7200)
+    total_time: int = Field(..., gt=0, le=48 * 3600)
     rating: Optional[int] = Field(None, ge=1, le=5)
     notes: Optional[str] = Field(None, max_length=1000)
 
