@@ -1,5 +1,6 @@
 import asyncio
-import logging
+import secrets
+from backend import operations
 from backend.cold_reminders import watch
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -52,6 +53,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Coffee Lab", version="1.0.0", lifespan=lifespan)
 install_api(app)
+app.include_router(operations.router)
 
 
 app.add_middleware(
@@ -67,20 +69,19 @@ app.add_middleware(
 async def add_security_headers(request: Request, call_next):
     start = perf_counter()
     status = 500
+    error = None
+    request.state.request_id = secrets.token_hex(12)
     try:
         response = await call_next(request)
         status = response.status_code
+    except Exception as exc:
+        error = exc
+        raise
     finally:
         elapsed = (perf_counter() - start) * 1000
-        if request.url.path.startswith("/api/") and (elapsed >= 500 or status >= 400):
-            route = getattr(request.scope.get("route"), "path", "unmatched")
-            logging.getLogger("uvicorn.error").warning(
-                "api method=%s route=%s status=%d duration_ms=%.1f",
-                request.method,
-                route,
-                status,
-                elapsed,
-            )
+        if request.url.path.startswith(("/api/", "/health/")):
+            operations.record(request, status, elapsed, error)
+    response.headers["X-Request-ID"] = request.state.request_id
     if request.url.path.startswith("/api/"):
         if request.url.path.startswith(("/api/auth/", "/api/v1/auth/")):
             response.headers["Cache-Control"] = "private, no-store"

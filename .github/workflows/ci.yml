@@ -84,6 +84,20 @@ jobs:
           sudo apt-get install -y age
           export PG_IMAGE=postgres:17
           bash ops/restore-test.sh
+      - name: Isolated staging on the restored PostgreSQL database
+        env:
+          APP_ENV: development
+          DATABASE_URL: postgresql+psycopg://postgres:ci_only@127.0.0.1:5432/coffee_recovery
+          PUBLIC_BASE_URL: http://127.0.0.1:8101
+          ALLOWED_ORIGINS: http://127.0.0.1:8101
+        run: |
+          export SECRET_KEY="$(openssl rand -hex 32)"
+          export OPS_METRICS_TOKEN="$(openssl rand -hex 32)"
+          python -m uvicorn main:app --host 127.0.0.1 --port 8101 --no-access-log &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$PUBLIC_BASE_URL/health/ready"
+          python ops/staging.py
 
   javascript:
     name: JavaScript / PWA

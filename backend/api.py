@@ -30,7 +30,7 @@ def install_api(app: FastAPI):
         # ServerErrorMiddleware re-raises for logging after sending this response.
         return failure(500, "Erro interno. Tente novamente.", {
             "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
-            "API-Version": VERSION,
+            "API-Version": VERSION, "X-Request-ID": getattr(request.state, "request_id", ""),
         })
 
     @app.exception_handler(ServiceError)
