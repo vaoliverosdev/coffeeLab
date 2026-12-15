@@ -102,6 +102,15 @@ jobs:
           test "$(docker exec coffee-staging id -u)" = 10001
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$PUBLIC_BASE_URL/health/ready"
           python ops/staging.py
+          docker rm -f coffee-staging
+          docker run -d --name coffee-staging --network host --read-only --memory=512m --cpus=0.5 \
+            --tmpfs /tmp:rw,nosuid,size=32m -e SECRET_KEY -e DATABASE_URL \
+            -e NF_HOSTS=web--coffee-lab.code.run coffee-lab:ci
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health/ready
+          curl -fsS http://127.0.0.1:8080/sw.js | grep -F 'coffee-lab-v' > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/dashboard)" = 401
+          curl -fsS -D - -o /dev/null -H 'Origin: https://web--coffee-lab.code.run' \
+            http://127.0.0.1:8080/health/live | grep -i '^access-control-allow-origin: https://web--coffee-lab.code.run'
 
   javascript:
     name: JavaScript / PWA
@@ -149,3 +158,22 @@ jobs:
           trap 'kill "$server" || true' EXIT
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$PUBLIC_BASE_URL/" -o /dev/null
           node --test tests/browser/*.cjs
+
+  promote:
+    name: Promote validated main to Northflank
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.NORTHFLANK_PROMOTE == 'true'
+    needs: [python, postgres, javascript, browser]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 3
+    steps:
+      - name: Fast-forward the deployment branch only after all checks pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/git/ref/heads/main" --jq '.object.sha')" = "$GITHUB_SHA"
+          gh api --method PATCH "$repo/git/refs/heads/deploy/northflank" \
+            -f sha="$GITHUB_SHA" -F force=false --silent

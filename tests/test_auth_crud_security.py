@@ -1299,3 +1299,23 @@ def test_cold_scheduler_sleeps_and_wakes_on_new_batch(monkeypatch):
         await asyncio.wait_for(task, 3)
         assert 2 <= len(calls) <= 3
     asyncio.run(run())
+
+
+def test_northflank_origin(monkeypatch):
+    import pytest
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("NF_HOSTS", "web--coffee-lab.code.run")
+    monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    try:
+        get_settings.cache_clear()
+        assert get_settings().public_base_url == get_settings().allowed_origins == "https://web--coffee-lab.code.run"
+        monkeypatch.setenv("NF_HOSTS", "web.code.run.evil.invalid")
+        get_settings.cache_clear()
+        with pytest.raises(RuntimeError):
+            get_settings()
+        monkeypatch.setenv("PUBLIC_BASE_URL", "https://coffee.example.com")
+        get_settings.cache_clear()
+        assert get_settings().allowed_origins == "https://coffee.example.com"
+    finally:
+        get_settings.cache_clear()

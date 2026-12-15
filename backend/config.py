@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import re
 from decimal import Decimal
 from functools import lru_cache
 from typing import Optional
@@ -19,6 +20,7 @@ class Settings(BaseSettings):
     ai_minute_limit: int = Field(4, ge=1, le=1000)
     ai_daily_credit_limit: Optional[Decimal] = Field(None, gt=0, allow_inf_nan=False)
     app_env: str = "development"
+    nf_hosts: str = ""
     public_base_url: str = "http://localhost:8000"
     allowed_origins: str = "*"
     google_client_id: Optional[str] = None
@@ -32,7 +34,18 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    # Trust only the provider-supplied runtime variable, never inbound Host headers.
+    if settings.nf_hosts and settings.app_env.lower() == "production":
+        if "public_base_url" not in settings.model_fields_set:
+            hosts = [name.strip().lower() for name in settings.nf_hosts.split(",")
+                     if re.fullmatch(r"[a-z0-9-]+\.code\.run", name.strip().lower())]
+            if len(hosts) != 1:
+                raise RuntimeError("Defina PUBLIC_BASE_URL para o domínio HTTPS do Coffee Lab.")
+            settings.public_base_url = "https://" + hosts[0]
+        if "allowed_origins" not in settings.model_fields_set:
+            settings.allowed_origins = settings.public_base_url.rstrip("/")
+    return settings
 
 
 def utc_now() -> datetime:

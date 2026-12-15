@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '23 */6 * * *'
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: URL HTTPS opcional do novo serviço para teste antes da troca
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
@@ -12,8 +17,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check service, database readiness and API without user data
+        env:
+          TARGET: ${{ inputs.candidate || vars.COFFEE_LAB_URL || 'https://coffee-lab.onrender.com' }}
         run: |
-          base=https://coffee-lab.onrender.com
+          base="${TARGET%/}"
+          [[ "$base" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || exit 1
+          curl -fsS --max-time 75 "$base/sw.js" | grep -F 'coffee-lab-v' > /dev/null
           for path in live ready; do
             curl --fail --silent --show-error --retry 2 --retry-delay 5 --max-time 75 \
               "$base/health/$path" | jq -e '.status=="ok"'
