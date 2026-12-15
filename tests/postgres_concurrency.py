@@ -112,6 +112,30 @@ def test_parallel_preparations():
             assert db.get(Stock, 1).current_quantity == 500
             assert db.query(StockMovement).filter_by(action_type="compra").count() == 5
             assert sum(m.quantity_changed for m in db.query(StockMovement)) == 428
+        # Four independent sessions submit the same social actions.
+        from fastapi import BackgroundTasks
+        from backend.routers import community as social
+
+        with sessions.begin() as db:
+            db.add(User(id=2, email="reader@example.com", name="Reader",
+                        hashed_password="unused", email_verified=True))
+            db.flush()
+            for uid in (1, 2):
+                db.add(social.Profile(user_id=uid, handle=f"coffee_{uid}",
+                                      visible=True, bio="", methods=""))
+            db.add(social.Entry(id=1, author_id=1, body="V60"))
+        assert race(lambda db: social.relation(
+            BackgroundTasks(), "coffee_1", "follow", db, db.get(User, 2)
+        )) == [{"ok": True}] * 4
+        assert race(lambda db: social.mark(
+            BackgroundTasks(), 1, "like", True, db, db.get(User, 2)
+        )) == [{"ok": True}] * 4
+        with sessions() as db:
+            assert db.query(social.Mark).count() == db.query(social.Relation).count() == 1
+            assert db.query(social.CommunityAlert).count() == 2
+            social.delete(1, db, db.get(User, 1))
+            assert db.query(social.Mark).count() == 0
+            assert db.query(social.CommunityAlert).one().kind == "follow"
     finally:
         with engine.begin() as conn:
             conn.execute(DropSchema(schema, cascade=True))
