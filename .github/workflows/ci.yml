@@ -78,6 +78,12 @@ jobs:
       - run: python -m alembic upgrade head
       - run: python -m alembic check
       - run: python -m pytest -q tests/postgres_concurrency.py
+      - name: Restore encrypted PostgreSQL backup in a separate database
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age postgresql-client-17
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          bash ops/restore-test.sh
 
   javascript:
     name: JavaScript / PWA
