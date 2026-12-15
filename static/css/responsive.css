@@ -1085,9 +1085,12 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
   border:0; background:transparent; border-radius:14px; padding:8px 10px; min-height:40px;
 }
 .social-tabs button { flex:1; padding:8px 4px; font-size:clamp(.74rem,3.1vw,.88rem); }
-.social-tabs button[aria-pressed=true], [data-act=follow] { background:var(--action); color:var(--on-action); }
+.social-tabs button[aria-pressed=true], [data-act=my-comments][aria-pressed=true], [data-act=follow] { background:var(--action); color:var(--on-action); }
 .social-tools { justify-content:flex-end; gap:2px; }
-.social-tools button { font-size:.79rem; }
+.social-tools button { font-size:.79rem; min-height:44px; }
+@media(max-width:420px) {
+  #view-community .social-tools > button { padding-inline:5px; font-size:.75rem; }
+}
 [data-act]:hover, .social-post summary:hover { text-decoration:underline; }
 #social-status:not(:empty), #social-feedback:not(:empty) { padding:14px 0; color:var(--text-secondary); }
 .social-post, #social-dialog {
