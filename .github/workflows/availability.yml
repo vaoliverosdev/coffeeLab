@@ -1,0 +1,21 @@
+name: Coffee Lab availability
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.repository == 'vaoliverosdev/coffeeLab' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check service, database readiness and API without user data
+        run: |
+          base=https://coffee-lab.onrender.com
+          for path in live ready; do
+            curl --fail --silent --show-error --retry 2 --retry-delay 5 --max-time 75 \
+              "$base/health/$path" | jq -e '.status=="ok"'
+          done
+          test "$(curl -sS -o /dev/null --max-time 30 -w '%{http_code}' "$base/api/v1/dashboard")" = 401

@@ -1,0 +1,52 @@
+name: Render recovery
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_id:
+        description: ID de um deploy anterior validado e compatível com o banco atual
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: render-recovery
+  cancel-in-progress: false
+jobs:
+  restore:
+    if: github.ref == 'refs/heads/main'
+    environment: render-recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Request a rollback and wait for the recovered deployment
+        env:
+          RENDER_TOKEN: ${{ secrets.RENDER_API_KEY }}
+          SERVICE: ${{ secrets.RENDER_SERVICE_ID }}
+          DEPLOY: ${{ inputs.deploy_id }}
+        run: |
+          python - <<'PY'
+          import json, os, re, time, urllib.request
+          service, deploy, key = (os.environ[k] for k in ('SERVICE','DEPLOY','RENDER_TOKEN'))
+          if not key or not re.fullmatch(r'srv-[a-zA-Z0-9-]+',service) or not re.fullmatch(r'dep-[a-zA-Z0-9-]+',deploy):
+              raise SystemExit("Confira as credenciais do ambiente e o ID do deploy.")
+          def api(path, payload=None):
+              req = urllib.request.Request('https://api.render.com/v1/services/'+service+path,
+                  data=json.dumps(payload).encode() if payload else None,
+                  headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=30) as response:
+                  return json.load(response)
+          target = api('/deploys/'+deploy)
+          if target['status'] != 'deactivated':
+              raise SystemExit('Selecione um deploy anterior que já esteve ativo.')
+          result = api('/rollback',{'deployId':deploy})
+          identifier = result['id']
+          for _ in range(50):
+              time.sleep(10)
+              state = api('/deploys/'+identifier)['status']
+              if state == 'live':
+                  print('Render confirmou a recuperação.')
+                  break
+              if state.endswith('failed') or state in ('canceled','deactivated'):
+                  raise SystemExit(state)
+          else:
+              raise SystemExit('Tempo esgotado. Confira o painel do Render.')
+          PY

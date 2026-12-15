@@ -15,6 +15,7 @@ def upgrade():
         sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
         sa.Column("version", sa.Integer, nullable=False),
         sa.Column("label", sa.String(80), nullable=False),
+        sa.Column("push_key", sa.String(64)),
         sa.Column("created", sa.DateTime, nullable=False),
         sa.Column("expires", sa.DateTime, nullable=False),
     )

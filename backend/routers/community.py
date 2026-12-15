@@ -18,7 +18,8 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.config import utc_now
 from backend.database import get_db
-from backend.models import BaristaProfile as Profile
+from backend.models import BaristaProfile as Profile, DeviceSession
+from backend.security import hash_token
 from backend.models import (
     Coffee,
     CommunityAlert,
@@ -492,11 +493,15 @@ def push_config(db: DB, user: Member):
 
 
 @router.put("/push")
-def subscribe(data: Device, db: DB, user: Member):
+def subscribe(data: Device, db: DB, user: Member,
+              token: Annotated[str | None, Depends(get_token_from_header)]):
     if not origin(data.endpoint):
         raise HTTPException(422, "Serviço de push incompatível.")
     key = hashlib.sha256(data.endpoint.encode()).hexdigest()
     device = db.get(PushDevice, key)
+    session = db.query(DeviceSession).filter_by(user_id=user.id, key=hash_token(token)).with_for_update().first()
+    if not session:
+        raise HTTPException(401, "Sessão encerrada.")
     if not data.enabled:
         if device and device.owner == user.id:
             db.delete(device)
@@ -508,6 +513,10 @@ def subscribe(data: Device, db: DB, user: Member):
                 raise HTTPException(409, "Limite de cinco dispositivos.")
             device = PushDevice(key=key, endpoint=data.endpoint, owner=user.id)
             db.add(device)
+        db.query(DeviceSession).filter_by(user_id=user.id, push_key=key).update(
+            {DeviceSession.push_key: None}, synchronize_session=False)
+        db.query(DeviceSession).filter_by(user_id=user.id, key=session.key).update(
+            {DeviceSession.push_key: key}, synchronize_session=False)
         device.followers = data.followers
         device.interactions = data.interactions
     commit(db)

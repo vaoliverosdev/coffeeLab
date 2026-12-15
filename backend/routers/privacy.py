@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from backend.config import utc_now
 from backend.credentials import verify_password
 from backend.database import get_db
-from backend.models import DeviceSession, User
+from backend.models import DeviceSession, User, PushDevice
 from backend.security import get_current_user, get_token_from_header, hash_token, verify_google_credential
 from backend.services.privacy import erase, export_rows
 from usage_limits import check_auth_rate_limit
@@ -38,8 +38,12 @@ async def revoke(key: str, db: DB, token: Token, user: Owner, request: Request, 
     uid = user.id
     check_auth_rate_limit(db, request, "revoke", account=uid, limit=30)
     await get_current_user(db, token=token)
-    if not db.query(DeviceSession).filter_by(user_id=uid, key=key).delete():
+    target = db.query(DeviceSession).filter_by(user_id=uid, key=key).with_for_update().first()
+    if not target:
         raise HTTPException(404, "Sessão indisponível.")
+    if target.push_key:
+        db.query(PushDevice).filter_by(owner=uid, key=target.push_key).delete()
+    db.delete(target)
     db.commit()
     if key == hash_token(token) and request.cookies.get("cl_session") == token:
         response.delete_cookie("cl_session", path="/api")

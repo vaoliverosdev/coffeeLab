@@ -1232,8 +1232,12 @@ def test_privacy_sessions_and_erasure():
         rows = client.get(sessions, headers=here).json()
         assert len(rows) == 2 and sum(r["current"] for r in rows) == 1
         path = sessions + "/" + next(r["id"] for r in rows if not r["current"])
+        push = "/api/community/push"
+        assert client.put(push, headers=first, json={"endpoint":"https://fcm.googleapis.com/fcm/send/session"}).is_success
+        assert client.get(push, headers=here).json()["devices"]
         assert client.delete(path, headers=other).status_code == 404
         assert client.delete(path, headers=here).is_success
+        assert not client.get(push, headers=here).json()["devices"]
         assert client.get("/api/auth/me", headers=first).status_code == 401
         assert client.post("/api/coffees", headers=here, json=coffee_payload("Personal")).is_success
         assert client.post("/api/coffees", headers=other, json=coffee_payload("Unrelated")).is_success

@@ -8,7 +8,7 @@ import httpx
 
 def exercise():
     with httpx.Client(base_url="http://127.0.0.1:8101", timeout=10, trust_env=False) as client:
-        login = {"email": "stage@example.com", "password":"StageDemo41!"}
+        login = {"email": "stage@example.com", "password":"LabDemo41!"}
         user = client.post("/api/auth/register", json={"name":"Stage", **login}).raise_for_status().json()
         verification = user["dev_verification_url"].split("token=")[1]
         client.post("/api/auth/verify-email",json={"token": verification}).raise_for_status()

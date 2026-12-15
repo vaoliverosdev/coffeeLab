@@ -361,5 +361,6 @@ class DeviceSession(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     version: Mapped[int]
     label: Mapped[str] = mapped_column(String(80))
+    push_key: Mapped[Optional[str]] = mapped_column(String(64))
     created: Mapped[datetime]
     expires: Mapped[datetime] = mapped_column(index=True)

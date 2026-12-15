@@ -9,7 +9,7 @@ from backend.config import get_settings, utc_now
 from backend.credentials import hash_password, verify_password
 from backend.database import get_db
 from backend.mail import app_url, send_password_reset_email, send_verification_email
-from backend.models import User
+from backend.models import User, PushDevice, DeviceSession
 from backend.schemas import (
     AuthActionResponse,
     EmailVerificationRequest,
@@ -174,7 +174,8 @@ def reset_password(req: PasswordResetRequest, request: Request, db: Session = De
         User.password_reset_expires_at > utc_now(),
         User.is_active.is_(True),
     )
-    if not valid.first():
+    account = valid.first()
+    if not account:
         raise HTTPException(400, "Link inválido ou expirado. Solicite um novo.")
     # Consume the link and revoke existing sessions in the same conditional write.
     changed = valid.update(
@@ -190,6 +191,8 @@ def reset_password(req: PasswordResetRequest, request: Request, db: Session = De
     )
     if changed != 1:
         raise HTTPException(400, "Link inválido ou expirado. Solicite um novo.")
+    db.query(PushDevice).filter_by(owner=account.id).delete()
+    db.query(DeviceSession).filter_by(user_id=account.id).delete()
     db.commit()
     return {"detail": "Senha atualizada. Todas as sessões foram encerradas. Entre novamente."}
 
@@ -285,7 +288,6 @@ async def change_password(
         )
 
     version = u.session_version + 1
-    email = u.email
     changed = (
         db.query(User)
         .filter_by(id=u.id, session_version=u.session_version, is_active=True)
@@ -302,7 +304,9 @@ async def change_password(
     )
     if changed != 1:
         raise HTTPException(401, "Sessão encerrada. Entre novamente.")
-    db.commit()
+    db.query(PushDevice).filter_by(owner=u.id).delete()
+    db.query(DeviceSession).filter_by(user_id=u.id).delete()
+    db.refresh(u)
     return {
         "detail": "Senha atualizada. Os outros dispositivos foram desconectados.",
         "access_token": issue_session(db, u, request, response),
@@ -312,6 +316,7 @@ async def change_password(
 @router.post("/api/auth/logout-all", response_model=AuthActionResponse)
 async def logout_all(
     request: Request,
+    response: Response,
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
@@ -325,7 +330,11 @@ async def logout_all(
     )
     if not changed:
         raise HTTPException(401, "Sessão encerrada.")
+    db.query(PushDevice).filter_by(owner=user.id).delete()
+    db.query(DeviceSession).filter_by(user_id=user.id).delete()
     db.commit()
+    if request.cookies.get("cl_session") == authorization:
+        response.delete_cookie("cl_session", path="/api")
     return {"detail": "Todas as sessões foram encerradas."}
 
 
