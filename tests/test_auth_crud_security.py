@@ -224,7 +224,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.46" in sw
+    assert "coffee-lab-v18.47" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -1327,3 +1327,18 @@ def test_deployed_revision_header(monkeypatch):
     assert live().headers["X-Coffee-Revision"] == "a"*40
     monkeypatch.setenv("NF_DEPLOYMENT_SHA", "invalid")
     assert "X-Coffee-Revision" not in live().headers
+
+
+def test_cold_intervals():
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from backend.services.cold import schedule
+    from backend.cold_schemas import StartCold
+    start = datetime(2026, 12, 16, 0)  # 21h São Paulo
+    zone = ZoneInfo("America/Sao_Paulo")
+    due = start + timedelta(hours=12)
+    for hours in [1, 2, 4]:
+        assert len(schedule(start, due, start, hours, zone, False)) == 12 // hours - 1
+    assert schedule(start, due, start, 2, zone, True) == ["2026-12-16T10:00:00+00:00"]
+    assert not schedule(start, due, due, 1, zone, False)
+    assert StartCold.model_fields["interval_hours"].default == 0

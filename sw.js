@@ -1,17 +1,17 @@
-const CACHE_NAME = "coffee-lab-v18.46";
+const CACHE_NAME = "coffee-lab-v18.47";
 
 const APP_SHELL = [
     "/static/js/features/cold.js",
     "/static/icons/moka-iced.webp",
     "/",
     "/static/index.html",
-    "/static/css/style.css?v=18.46",
-    "/static/css/catalog.css?v=18.46",
-    "/static/css/preparation.css?v=18.46",
-    "/static/css/barista.css?v=18.46",
-    "/static/css/components.css?v=18.46",
-    "/static/css/responsive.css?v=18.46",
-    "/static/js/app.js?v=18.46",
+    "/static/css/style.css?v=18.47",
+    "/static/css/catalog.css?v=18.47",
+    "/static/css/preparation.css?v=18.47",
+    "/static/css/barista.css?v=18.47",
+    "/static/css/components.css?v=18.47",
+    "/static/css/responsive.css?v=18.47",
+    "/static/js/app.js?v=18.47",
     "/static/js/features/calculator.js",
     "/static/js/shared/actions.js",
     "/static/js/features/auth.js",
@@ -112,25 +112,40 @@ self.addEventListener("fetch", (event) => {
 const reminders = '/__cold_times__';
 self.addEventListener('message', event => {
     if (event.data?.type !== 'cold-times') return;
-    const dates = event.data.dates.filter(date=>Number.isFinite(date) && date>Date.now());
-    event.waitUntil(caches.open(CACHE_NAME).then(cache =>
+    const dates = event.data.dates.filter(d=>Number.isFinite(d.time) && d.time>Date.now());
+    event.waitUntil(caches.open('cold-reminders').then(cache =>
         cache.put(reminders, new Response(JSON.stringify(dates)))));
 });
 self.addEventListener("push", event => {
     event.waitUntil((async () => {
         let cold = false;
+        let title = "Coffee Lab", body = "Há novidades na sua comunidade.";
         try {
-            const cache = await caches.open(CACHE_NAME);
+            const cache = await caches.open('cold-reminders');
             const entry = await cache.match(reminders);
             const dates = entry ? await entry.json() : [];
-            const future = dates.filter(date=>date>Date.now()+5000);
-            cold = future.length < dates.length;
-            if (cold) await cache.put(reminders, new Response(JSON.stringify(future)));
+            const now = Date.now();
+            const pending = dates.filter(d=>d.time<=now+5000 && d.time>=now-300000);
+            const future = dates.filter(d=>d.time>now+5000);
+            if (future.length !== dates.length) await cache.put(reminders,new Response(JSON.stringify(future)));
+            const final = pending.filter(d=>d.time===d.due);
+            cold = pending.length>0;
+            if (final.length) {
+                title = "Moka · Hora de filtrar!";
+                body = final.length===1 ? "Seu Cold Brew atingiu o tempo planejado." : final.length+" infusões prontas para filtrar.";
+            } else if (cold) {
+                title = "Moka · Cold Brew em infusão";
+                body = pending.map(d=>{
+                    const pct = Math.max(0,Math.min(99,Math.floor(100*(now-d.started)/(d.due-d.started))));
+                    const mins = Math.max(1,Math.ceil((d.due-now)/60000));
+                    return pct+'% · faltam '+Math.floor(mins/60)+'h '+(mins%60)+'min';
+                }).join(' • ');
+            }
         } catch {
-            // Private browsing or unavailable storage must not suppress a push.
+            // Storage may be unavailable.
         }
-        return self.registration.showNotification(cold ? "Moka · Hora de filtrar!" : "Coffee Lab", {
-            body: cold ? "Seu Cold Brew atingiu o tempo planejado." : "Há novidades na sua comunidade.",
+        return self.registration.showNotification(title, {
+            body,
             icon: cold ? "/static/icons/moka-iced.webp" : "/static/icons/coffee-bean-192.png",
             data: { action_url: cold ? "#/dashboard" : "#/inbox" },
             tag: cold ? "coffee-lab-cold" : "coffee-lab-community"

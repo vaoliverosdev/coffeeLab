@@ -1,3 +1,4 @@
+import { loadCold } from './features/cold.js';
 import { initCalculator } from './features/calculator.js';
 import { state } from './shared/state.js';
 import { showToast } from './shared/ui.js';
@@ -74,6 +75,7 @@ async function route() {
   }
 
   if (!token) return;
+  if (name === 'recipes') loadCold();
   try {
     const render = deferred.has(name) ? await deferred.get(name)() : screens.get(name);
     if (navigation === id && token === state.token) await render?.();

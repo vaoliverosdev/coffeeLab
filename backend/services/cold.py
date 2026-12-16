@@ -2,6 +2,7 @@
 from datetime import timedelta, timezone
 from sqlalchemy.exc import IntegrityError
 
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from backend.config import utc_now
 from backend.inventory import record_movement
 from backend.models import BrewSnapshot, Coffee, ColdBatch, Extraction, Recipe, Stock, StockAudit
@@ -24,9 +25,29 @@ def view(batch):
                 extraction_id=batch.extraction_id, result=batch.result)
 
 
+def schedule(start, due, now, hours, zone, quiet):
+    step = timedelta(hours=hours)
+    when = start + step
+    updates = []
+    while when < due:
+        instant = when.replace(tzinfo=timezone.utc)
+        if when > now and (not quiet or 7 <= instant.astimezone(zone).hour < 22):
+            updates.append(instant.isoformat())
+        when += step
+    return updates
+
+
 def start(db, uid, data):
     key = str(data.operation_id)
     request = data.model_dump(mode="json")
+
+    for field in ("interval_hours", "quiet", "zone"):
+        if request[field] == StartCold.model_fields[field].default:
+            request.pop(field)
+    try:
+        zone = ZoneInfo(data.zone)
+    except (ValueError, ZoneInfoNotFoundError):
+        raise ServiceError(422, "Fuso horário indisponível.") from None
 
     def replay(batch):
         if batch.plan["request"] != request:
@@ -51,6 +72,8 @@ def start(db, uid, data):
                       started_at=started, due_at=started + timedelta(minutes=data.minutes),
                       notified=not data.notify,
                       plan=dict(request=request, recipe=snapshot, coffee=coffee.name))
+    if data.notify and data.interval_hours:
+        batch.plan["updates"] = schedule(started, batch.due_at, now, data.interval_hours, zone, data.quiet)
     try:
         db.add(batch)
         db.flush()

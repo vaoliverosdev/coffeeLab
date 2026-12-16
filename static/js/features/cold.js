@@ -32,7 +32,12 @@ export function coldPlan(recipe) {
     <label>Início da infusão<input required type="datetime-local" id="ice-start" value="${localTime()}"></label>
     <label>Tempo na geladeira (h)<input required type="number" min="0.25" max="48" step="0.25" id="ice-duration" value="${settings.minutes/60}"></label>
     <strong id="ice-end"></strong>
-    <label class="ice-notify"><input type="checkbox" id="ice-notify"> Lembrar de filtrar</label>
+    <label>Avisos da Moka<select id="ice-notify">
+      <option value="-1">Desativados</option><option value="0">Só na filtragem</option>
+      <option value="1">A cada hora</option><option value="2">A cada 2 horas</option>
+      <option value="4">A cada 4 horas</option></select></label>
+    <label class="ice-notify"><input type="checkbox" id="ice-quiet" checked> Silenciar andamento das 22h às 7h</label>
+    <small>O aviso final toca mesmo no período silencioso.</small>
     <small>Ative o push nas notificações para receber com o app fechado. O café sai do estoque ao iniciar.</small>`;
 }
 
@@ -46,7 +51,10 @@ export async function beginCold(recipe, coffee, dose, water, form) {
   if (!navigator.onLine) throw Error('Conecte-se para confirmar o saldo antes de iniciar.');
   const data = { ...coldSettings(recipe), coffee_id:coffee.coffee_id, recipe_id:recipe.id, dose, water,
     minutes: Math.round(Number(el('ice-duration').value)*60),
-    started_at:new Date(el('ice-start').value).toISOString(), notify:el('ice-notify').checked };
+    started_at:new Date(el('ice-start').value).toISOString(), notify:+el('ice-notify').value >= 0,
+    interval_hours:Math.max(0,+el('ice-notify').value),
+    quiet:+el('ice-notify').value > 0 && el('ice-quiet').checked,
+    zone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
   form.dataset.operation ||= crypto.randomUUID();
   const batch = await apiFetch('/api/cold',{method:'POST',body:{...data,operation_id:form.dataset.operation}});
   if (form !== el('brew-plan')) return;
@@ -58,6 +66,20 @@ export async function beginCold(recipe, coffee, dose, water, form) {
 }
 
 const panel = el('cold-active');
+const prep = el('cold-prep');
+function mascot(phase) {
+  const mouth = ['M31 50q6 6 12 0','M32 50q5 -3 10 0','M29 49q8 15 16 0Z'][phase];
+  return `<svg class="ice-moka" viewBox="0 0 108 96" aria-hidden="true">
+    <path stroke="#68341e" stroke-width="9" stroke-linecap="round" d="M32 75v10h-5M53 75v10h5M72 63l13 -7M19 56L7 ${phase===2?31:66}"/>
+    <ellipse cx="46" cy="45" rx="31" ry="40" transform="rotate(32 46 45)" fill="#612b1b"/>
+    <path d="M60 6C84 37 21 50 31 83C7 50 74 34 60 6" fill="#ffb454"/>
+    <path d="M15 31h44" stroke="#ffc575" stroke-width="4"/>
+    <path d="M16 31h19q-1 23 -19 7ZM39 31h19q-1 23 -19 7Z" fill="#091d2a" stroke="#ffc575" stroke-width="2"/>
+    <path d="${mouth}" stroke="#fff4db" stroke-width="3" fill="${phase===2?'#fff4db':'none'}" stroke-linecap="round"/>
+    <path d="M91 49l6 -22h7M79 44h22l-4 27H83Z" stroke="#c8ffff" fill="#ab572c" stroke-width="3"/>
+    <path d="M84 49h6v6h-6ZM92 53h5v5h-5Z" fill="#ffefd6"/>
+    <text x="77" y="22" font-size="18" fill="#ffd099">${['✦','…','✧!'][phase]}</text></svg>`;
+}
 const dialog = document.createElement('dialog');
 dialog.id = 'cold-dialog';
 dialog.setAttribute('aria-labelledby','cold-title');
@@ -67,31 +89,42 @@ let sequence = 0;
 let interval;
 function tick() {
   for (const batch of batches) {
-    const node = el('ice-'+batch.key);
-    if (!node) continue;
-    const due = Date.parse(batch.due);
-    const remaining = Math.max(0,Math.ceil((due-Date.now())/1000));
-    node.querySelector('output').textContent = remaining ? clock(remaining) : 'Hora de filtrar!';
-    node.querySelector('progress').value = 1 - Math.max(0,due-Date.now())/(due-Date.parse(batch.started));
+    const due = Date.parse(batch.due), now = Date.now();
+    const remaining = Math.max(0, Math.ceil((due-now)/1000));
+    const progress = Math.max(0, Math.min(1, 1-(due-now)/(due-Date.parse(batch.started))));
+    const phase = progress===1 ? 2 : progress>=0.5 ? 1 : 0;
+    for (const node of document.querySelectorAll('[data-ice-key="'+CSS.escape(batch.key)+'"]')) {
+      node.querySelector('output').textContent = remaining ? clock(remaining) : 'Hora de filtrar!';
+      node.querySelector('progress').value = progress;
+      node.querySelector('.ice-percent').textContent = Math.floor(progress*100)+'%';
+      if (node.dataset.phase !== String(phase)) {
+        node.dataset.phase = phase;
+        node.querySelector('.ice-face').innerHTML = mascot(phase);
+        node.querySelector('.ice-caption').textContent = ['Restantes · em infusão','Restantes · mais da metade','Tempo de infusão concluído'][phase];
+      }
+    }
   }
 }
 
 function render() {
   clearInterval(interval);
-  panel.hidden = !batches.length;
+  if (dialog.querySelector('.ice-detail')) dialog.close();
+  document.querySelector('.quick-nav [data-view="recipes"]')?.classList.toggle('ice-dot',!!batches.length);
+  panel.hidden = prep.hidden = !batches.length;
   panel.innerHTML = batches.map(batch=>{
     const {coffee, request, recipe} = batch.plan;
     const queued = getOfflineQueue().some(row=>row.endpoint === '/api/cold/'+batch.key+'/finish');
-    return `<article class="ice-card" id="ice-${esc(batch.key)}">
+    return `<article class="ice-card" data-ice-key="${esc(batch.key)}">
       <div class="ice-banner"><div><small>COLD BREW · ${esc(recipe.name)}</small>
-      <h3>${esc(coffee)}</h3><output></output></div>${image}</div>
-      <progress max="1" aria-label="Progresso da infusão"></progress>
+      <h3>${esc(coffee)}</h3><output aria-live="off"></output><small class="ice-caption"></small></div><span class="ice-face"></span></div>
+      <div class="ice-meter"><progress max="1" aria-label="Progresso da infusão"></progress><b class="ice-percent"></b></div>
       <p>${request.dose} g de café · ${request.water} g de água</p>
       <p>Início ${stamp(batch.started)} · Filtrar ${stamp(batch.due)}</p>
       ${queued ? '<p>Filtragem pendente · confira a sincronização.</p>' :
-        '<button class="btn btn-primary" data-finish="'+esc(batch.key)+'">Iniciar filtragem</button>'}
+        '<button class="btn btn-primary" data-detail="'+esc(batch.key)+'">Ver preparo</button><button class="btn btn-secondary" data-finish="'+esc(batch.key)+'">Iniciar filtragem</button>'}
     </article>`;
   }).join('');
+  prep.innerHTML = panel.innerHTML;
   tick();
   if (batches.length && !document.hidden) interval = setInterval(tick,1000);
 }
@@ -104,19 +137,47 @@ export async function loadCold() {
     if (id !== sequence || token !== state.token) return;
     batches = rows;
     render();
-    if (navigator.onLine) navigator.serviceWorker?.controller?.postMessage({
-      type:'cold-times', dates:rows.filter(b=>b.plan.request.notify).map(b=>Date.parse(b.due))
-    });
+    if (navigator.onLine && navigator.serviceWorker) {
+      const dates = rows.filter(b=>b.plan.request.notify).flatMap(b=>
+        [...(b.plan.updates || []), b.due].map(t=>({
+          time:Date.parse(t), started:Date.parse(b.started), due:Date.parse(b.due)
+        })));
+      navigator.serviceWorker.ready.then(reg=>{
+        if (sequence===id && state.token===token) reg.active?.postMessage({type:'cold-times',dates});
+      });
+    }
   } catch {
     if (id === sequence && navigator.onLine) showToast('Não foi possível atualizar as infusões.', 'error');
   }
 }
 
-panel.onclick = event=>{
+panel.onclick = prep.onclick = dialog.onclick = event=>{
+  const detail = event.target.closest('[data-detail]');
+  if (detail) {
+    const item = batches.find(row=>row.key===detail.dataset.detail);
+    if (!item) return;
+    const r = item.plan.request;
+    dialog.replaceChildren(detail.closest('article').cloneNode(true));
+    const card = dialog.firstElementChild;
+    card.classList.add('ice-detail');
+    card.removeAttribute('data-phase');
+    card.querySelector('h3').id='cold-title';
+    card.querySelector('[data-detail]').remove();
+    card.querySelector('[data-finish]').insertAdjacentHTML('beforebegin',
+      `<p>${esc(r.style)} · Filtro de ${esc(r.filtration)} · ${r.minutes/60} h</p>
+       <p>${esc(item.plan.recipe.grind_size || 'Moagem livre')} · Diluição ${r.dilution} ml</p>
+       <p>Avisos: ${!r.notify?'desativados':r.interval_hours?'a cada '+r.interval_hours+' h e ao filtrar':'só na filtragem'}${r.quiet?' · pausa 22h–7h':''}</p>`);
+    card.insertAdjacentHTML('beforeend','<button class="btn btn-primary" id="ice-close">Voltar</button>');
+    el('ice-close').onclick=()=>dialog.close();
+    tick();
+    dialog.showModal();
+    return;
+  }
   const key = event.target.closest('[data-finish]')?.dataset.finish;
   const batch = batches.find(row=>row.key===key);
   if (!batch) return;
   const {request:r,coffee,recipe} = batch.plan;
+  if (dialog.open) dialog.close();
   const finished = new Date();
   const elapsed = Math.max(0,Math.floor((finished-Date.parse(batch.started))/1000));
   dialog.innerHTML = `<form id="ice-form"><div class="ice-banner">${image}<div>
@@ -177,6 +238,6 @@ window.addEventListener('coffee:logout',()=>{
 });
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) clearInterval(interval);
-  else if (location.hash === '#/dashboard') { render(); loadCold(); }
+  else if (batches.length || ['#/dashboard','#/recipes'].includes(location.hash)) { render(); loadCold(); }
 });
 window.addEventListener('coffee:queue',()=>{ if (batches.length) render(); });

@@ -394,3 +394,18 @@ html, body { height: 100%; margin: 0; padding: 0; font-family: var(--font); back
   .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 260px; z-index: 100; transform: translateX(-110%); transition: transform .3s ease; box-shadow: 4px 0 24px rgba(0,0,0,0.15); }
   #app.mobile-sidebar-open .sidebar { transform: translateX(0); }
 }
+
+#cold-prep:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;margin-block:14px}
+.ice-meter {display:flex;align-items:center;gap:12px;font-variant-numeric:tabular-nums;color:#ffcf98}
+.ice-meter progress {min-width:0;flex:1}
+.ice-face {flex:0 0 30%;max-width:105px}
+.ice-moka {width:100%;display:block}
+.ice-card .ice-banner>div {min-width:0}
+.ice-card[data-phase="2"] {background:linear-gradient(135deg,#123e39,#126354)}
+.ice-card .btn {min-height:44px}
+.ice-card .btn-secondary {background:transparent;color:white;border:1px solid #91babc}
+.quick-nav a.ice-dot {position:relative}
+.quick-nav a.ice-dot:after {content:"";position:absolute;top:5px;left:65%;width:8px;height:8px;border-radius:50%;background:#62dfe4;box-shadow:0 0 0 2px #174050}
+#ice-notify {display:block;width:100%;min-height:44px}
+#brew-plan .ice-notify {display:flex;align-items:center;gap:8px;min-height:44px}
+#brew-plan #ice-quiet {width:20px;flex-shrink:0}

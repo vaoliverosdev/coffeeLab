@@ -15,6 +15,9 @@ class StartCold(BaseModel):
     filtration: Literal["Papel", "Metal", "Tecido"]
     dilution: float = Field(ge=0, le=10000)
     notify: bool = False
+    interval_hours: Literal[0, 1, 2, 4] = 0
+    quiet: bool = False
+    zone: str = Field(default="UTC", max_length=80)
 
 
 class FinishCold(BaseModel):

@@ -1,5 +1,6 @@
 """Claim due alerts once across workers. The inbox is derived independently."""
 import asyncio
+from datetime import datetime, timedelta
 import logging
 
 from backend.config import utc_now
@@ -10,26 +11,40 @@ from backend.webpush import deliver
 
 def dispatch():
     with SessionLocal() as db:
-        pending = db.query(ColdBatch).filter(
-            ColdBatch.status == "active", ColdBatch.notified.is_(False),
-            ColdBatch.due_at <= utc_now(),
-        )
-        owners = pending.with_entities(ColdBatch.user_id).distinct().limit(50).all()
-        for (uid,) in owners:
-            query = pending.filter_by(user_id=uid)
-            claimed = query.update({ColdBatch.notified: True}, synchronize_session=False)
-            db.commit()
-            if claimed:
-                deliver(uid, "cold")
+        now = utc_now()
+        owners = set()
+        rows = (db.query(ColdBatch).filter_by(status="active", notified=False)
+                .order_by(ColdBatch.user_id, ColdBatch.key).with_for_update())
+        for row in rows:
+            if row.due_at <= now:
+                row.notified = True
+                owners.add(row.user_id)
+                continue
+            updates = row.plan.get("updates", [])
+            remaining = [t for t in updates if naive(t) > now]
+            if len(remaining) < len(updates):
+                latest = naive(updates[len(updates) - len(remaining) - 1])
+                row.plan = {**row.plan, "updates": remaining}
+                if now - latest < timedelta(minutes=5):
+                    owners.add(row.user_id)
+        db.commit()
+    for uid in owners:
+        deliver(uid, "cold")
+
+
+def naive(value):
+    # schedule() serializes UTC instants.
+    return datetime.fromisoformat(value).replace(tzinfo=None)
 
 
 def next_delay():
     with SessionLocal() as db:
-        due = (db.query(ColdBatch.due_at)
-               .filter(ColdBatch.status == "active", ColdBatch.notified.is_(False))
-               .order_by(ColdBatch.due_at).limit(1).scalar())
-    # Reconcile infrequently for deployments with multiple workers.
-    return 21600 if due is None else min(21600, max(0, (due - utc_now()).total_seconds()))
+        events = []
+        for due, plan in db.query(ColdBatch.due_at, ColdBatch.plan).filter_by(status="active", notified=False):
+            events.append(due)
+            if plan.get("updates"):
+                events.append(naive(plan["updates"][0]))
+    return 21600 if not events else min(300, max(0, (min(events) - utc_now()).total_seconds()))
 
 
 async def watch(stop, changed):
