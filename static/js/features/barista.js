@@ -186,6 +186,16 @@ async function refreshAiUsage() {
   }
 }
 
+// Keep the composer in place while the mobile keyboard is visible.
+const sendButton = chatForm.querySelector('button[type=submit]');
+sendButton.addEventListener('pointerdown', event => {
+  if (document.activeElement === chatInput && event.button === 0) event.preventDefault();
+});
+sendButton.addEventListener('click', event => {
+  event.preventDefault();
+  chatForm.requestSubmit(sendButton);
+});
+
 chatForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = chatInput.value.trim();
