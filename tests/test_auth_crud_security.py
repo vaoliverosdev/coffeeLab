@@ -658,6 +658,24 @@ def test_cold_batches_and_filtration(monkeypatch):
         assert not client.get("/api/extractions",headers=a).json()
         sent=[]
         monkeypatch.setattr(cold_reminders,"deliver",lambda uid,kind:sent.append(kind))
+        from backend.models import ColdBatch
+        from backend.database import SessionLocal
+        with SessionLocal() as db:
+            row = db.query(ColdBatch).filter_by(key=data["operation_id"]).one()
+            db.query(ColdBatch).filter_by(key=second["operation_id"]).update({"notified":True})
+            original_due = row.due_at
+            row.due_at = (now + timedelta(hours=2)).replace(tzinfo=None)
+            row.plan = {**row.plan, "updates": [(now-timedelta(seconds=5)).isoformat()]}
+            db.commit()
+            cold_reminders.dispatch()
+            cold_reminders.dispatch()
+            assert sent == ["cold"]
+            sent.clear()
+            db.refresh(row)
+            assert not row.notified and not row.plan["updates"]
+            row.due_at = original_due
+            db.query(ColdBatch).filter_by(key=second["operation_id"]).update({"notified":False})
+            db.commit()
         assert actual_delay() == 0
         cold_reminders.dispatch()
         cold_reminders.dispatch()
