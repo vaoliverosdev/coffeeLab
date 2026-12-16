@@ -67,7 +67,7 @@ function renderCoffeeGrid() {
     }
     coffeeGrid.innerHTML = emptyStateHTML({
       title: 'Sua prateleira ainda está vazia',
-      copy: 'Cadastre um café com origem, torrefação e notas de sabor para começar.',
+      copy: 'Fotografe a embalagem ou digite os dados do café. Confira o cadastro e informe o peso no Estoque.',
       action: 'btn-add-coffee',
       label: 'Adicionar café',
     });

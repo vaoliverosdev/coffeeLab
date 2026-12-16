@@ -19,13 +19,13 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.50">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.50">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.50">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.50">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.50">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.50">
-    <link rel="stylesheet" href="/static/css/design-system.css?v=18.50">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.51">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.51">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.51">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.51">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.51">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.51">
+    <link rel="stylesheet" href="/static/css/design-system.css?v=18.51">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -85,7 +85,7 @@
         <div class="auth-card">
             <div class="auth-header">
                 <img class="brand-bean" src="/static/icons/coffee-bean-192.png" alt="" width="28" height="28">
-                <h2>Coffee Lab</h2>
+                <h1 class="auth-title">Coffee Lab</h1>
                 <p id="auth-subtitle">Entre na sua conta para acessar seus cafés e receitas</p>
             </div>
             
@@ -98,11 +98,11 @@
                 <p id="google-login-status" class="auth-provider-note hidden"></p>
                 <div class="form-group">
                     <label for="login-email">E-mail</label>
-                    <input type="email" id="login-email" required placeholder="seu@email.com">
+                    <input type="email" id="login-email" autocomplete="username" required placeholder="seu@email.com">
                 </div>
                 <div class="form-group">
                     <label for="login-password">Senha</label>
-                    <input type="password" id="login-password" required placeholder="••••••••">
+                    <input type="password" id="login-password" autocomplete="current-password" required placeholder="••••••••">
                 </div>
                 <button type="submit" class="btn btn-primary">Entrar</button>
                 <p class="auth-switch">Não tem conta? <a href="#" id="go-to-register">Criar conta</a></p>
@@ -171,6 +171,8 @@
 
     <!-- CONTEÚDO PRINCIPAL DA APLICAÇÃO (SÓ EXIBIDO SE LOGADO) -->
     <div id="app" class="hidden">
+        <button type="button" class="skip-main" id="skip-main">Ir para o conteúdo</button>
+        <span id="route-status" class="lab-sr" role="status"></span>
         <header class="topbar">
             <div class="brand">
                 <button id="app-menu-toggle" class="icon-btn app-menu-toggle" type="button" aria-label="Menu principal" aria-controls="app-sidebar" aria-expanded="false"><svg class="inline-icon" aria-hidden="true"><use href="#lab-menu"></use></svg></button>
@@ -228,7 +230,8 @@
             </nav>
         </aside>
 
-<main class="main" id="main">
+<main class="main" id="main" tabindex="-1">
+            <div id="view-loading" aria-hidden="true" hidden>Carregando…</div>
             <!-- VIEW: DASHBOARD -->
             <section id="view-dashboard" class="view">
                 <div class="dashboard-hero">
@@ -268,6 +271,12 @@
                     <p role="alert"></p>
                     <button class="btn btn-secondary" type="button">Tentar novamente</button>
                 </div>
+                <section class="card ritual-intro" id="ritual-intro" aria-labelledby="ritual-title" hidden>
+                    <span class="moka moka-wave" aria-hidden="true"></span>
+                    <div><h2 id="ritual-title">Oi, sou a Moka!</h2><p id="ritual-copy"></p></div>
+                    <div class="ritual-actions"><button type="button" class="btn btn-primary" id="ritual-start" aria-haspopup="dialog">Começar</button>
+                    <button type="button" class="btn btn-secondary" id="ritual-skip">Agora não</button></div>
+                </section>
                 <div class="home-heading"><h2>Meu painel</h2><button id="home-edit" class="btn btn-secondary" type="button">Personalizar</button></div>
                 <dialog id="home-tools" aria-labelledby="home-tools-title">
                     <header><h2 id="home-tools-title"></h2><button id="home-close" type="button" aria-label="Fechar" class="btn btn-secondary">×</button></header>
@@ -372,6 +381,7 @@
             <section id="view-profile" class="view">
                 <h1>Meu perfil</h1>
                 <p>Seu progresso, sua identidade e suas preferências.</p>
+                <button type="button" class="btn btn-secondary" id="ritual-profile" aria-haspopup="dialog">Meu guia com a Moka</button>
                 <nav id="settings-nav" aria-label="Atalhos de configurações">
                     <button type="button" data-jump="studio">Jornada</button>
                     <button type="button" data-jump="profile-form">Conta</button>
@@ -1025,12 +1035,24 @@
         </div>
         <p id="scan-error" role="status"></p>
     </dialog>
-    <div id="coffee-modal" class="modal-overlay hidden">
+    <dialog id="ritual-guide" aria-labelledby="ritual-heading">
+      <header><span class="moka moka-wave" aria-hidden="true"></span><span id="ritual-index"></span>
+        <button id="ritual-close" type="button" class="btn btn-secondary" aria-label="Pausar e fechar o guia">×</button></header>
+      <progress aria-label="Progresso do guia" id="ritual-progress" max="5" value="1"></progress>
+      <h2 id="ritual-heading" tabindex="-1"></h2>
+      <p id="ritual-description"></p>
+      <div id="ritual-options"></div>
+      <p id="ritual-storage" role="status"></p>
+      <footer><button type="button" class="btn btn-secondary" id="ritual-back">Voltar</button>
+        <button type="button" class="btn btn-primary" id="ritual-next">Continuar</button>
+        <button type="button" class="btn btn-secondary" id="ritual-later">Pular por enquanto</button></footer>
+    </dialog>
+    <div id="coffee-modal" role="dialog" aria-modal="true" aria-labelledby="modal-coffee-title" class="modal-overlay hidden">
         <div class="modal-card">
             <div class="modal-header">
                 <h2 id="modal-coffee-title">Adicionar Grão Especial</h2>
                 <button id="scan-open" type="button" title="Ler embalagem por foto" aria-label="Ler embalagem por foto" aria-haspopup="dialog"><svg class="inline-icon" aria-hidden="true"><use href="#lab-camera"></use></svg></button>
-                <button class="modal-close" id="modal-coffee-close">&times;</button>
+                <button class="modal-close" id="modal-coffee-close" aria-label="Fechar cadastro de café">&times;</button>
             </div>
             <form id="coffee-form" class="modal-body">
                 <input id="scan-file" type="file" accept="image/*" hidden>
@@ -1174,11 +1196,11 @@
     </div>
 
 <!-- MODAL RECEITA -->
-<div id="recipe-modal" class="modal-overlay hidden">
+<div id="recipe-modal" role="dialog" aria-modal="true" aria-labelledby="modal-recipe-title" class="modal-overlay hidden">
     <div class="modal-card" style="max-width: 680px;">
         <div class="modal-header">
             <h2 id="modal-recipe-title">Criar Nova Receita</h2>
-            <button class="modal-close" id="modal-recipe-close" type="button">x</button>
+            <button class="modal-close" id="modal-recipe-close" aria-label="Fechar receita" type="button">x</button>
         </div>
         <form id="recipe-form" class="modal-body">
             <input type="hidden" id="form-recipe-id">
@@ -1469,6 +1491,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.50"></script>
+    <script type="module" src="/static/js/app.js?v=18.51"></script>
 </body>
 </html>

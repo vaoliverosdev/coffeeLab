@@ -1,4 +1,5 @@
 import { bindActions } from '../shared/actions.js';
+import { preferredMethod } from './onboarding.js';
 import { coldSettings } from './cold.js';
 import { plan } from './studio.js';
 import { parseStep, encodeStep } from './brew-steps.js';
@@ -45,7 +46,7 @@ function renderRecipeGrid() {
   if (state.recipes.length === 0) {
     recipeGrid.innerHTML = emptyStateHTML({
       title: 'Nenhuma receita calibrada ainda',
-      copy: 'Crie uma receita base para repetir seus melhores preparos e usar o modo guiado com cronômetro.',
+      copy: 'Escolha o método e defina a dose e a água. Você seleciona o café ao tocar em Preparar.',
       action: 'btn-add-recipe',
       label: 'Criar receita',
     });
@@ -221,6 +222,11 @@ const actions = {
 document.getElementById('btn-add-recipe')?.addEventListener('click', async () => {
 
   document.getElementById('recipe-form').reset();
+  const preferred = preferredMethod();
+  if (preferred) {
+    methodInput.value = preferred;
+    methodInput.dispatchEvent(new Event('change'));
+  }
   document.getElementById('form-recipe-id').value = '';
   document.getElementById('modal-recipe-title').innerText = 'Criar Nova Receita';
   if (recipeStepsBuilder) recipeStepsBuilder.innerHTML = '';

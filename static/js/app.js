@@ -118,3 +118,53 @@ document.addEventListener('DOMContentLoaded', () => {
   sidebar.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', dismiss));
   route();
 });
+
+// Navigation by keyboard and focus return for the two catalog editors.
+const mainContent=document.getElementById('main');
+document.getElementById('skip-main').onclick=()=>{
+  mainContent.focus();
+  mainContent.scrollTop=0;
+};
+window.addEventListener('coffee:logout',()=>{
+  document.title='Coffee Lab';
+  document.getElementById('route-status').textContent='';
+  document.getElementById('view-loading').hidden=true;
+});
+for(const type of ['coffee','recipe']){
+  const editor=document.getElementById(type+'-modal');
+  const app=document.getElementById('app');
+  let trigger, active=false;
+  const targets=()=>[...editor.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')]
+    .filter(item=>item.tabIndex>=0 && !item.matches(':disabled') && item.getClientRects().length);
+  new MutationObserver(()=>{
+    const showing=!editor.classList.contains('hidden') && editor.style.display!=='none';
+    if(showing===active) return;
+    active=showing;
+    if(showing){
+      trigger=document.activeElement;
+      app.inert=true;
+      const title=editor.querySelector('h2');
+      title.tabIndex=-1;
+      title.focus({preventScroll:true});
+    } else {
+      app.inert=!!document.querySelector('#guided-mode-modal:not(.hidden)');
+      if(trigger?.isConnected && !app.inert) trigger.focus({preventScroll:true});
+      trigger=null;
+    }
+  }).observe(editor,{attributes:true,attributeFilter:['class','style']});
+  editor.addEventListener('keydown',event=>{
+    if(event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if(event.key==='Escape'){
+      event.preventDefault();
+      document.getElementById('modal-'+type+'-close').click();
+    } else if(event.key==='Tab'){
+      const nodes=targets();
+      const index=nodes.indexOf(document.activeElement);
+      if(nodes.length && ((event.shiftKey && index<=0)||(!event.shiftKey && index===nodes.length-1))){
+        event.preventDefault();
+        nodes[event.shiftKey?nodes.length-1:0].focus();
+      }
+    }
+  });
+  window.addEventListener('coffee:logout',()=>editor.classList.add('hidden'));
+}

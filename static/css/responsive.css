@@ -1566,3 +1566,47 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
   #guided-mode-modal .modal-header {grid-column:1/-1;padding-block:2px}
   #guided-mode-modal .guided-controls {align-self:center;max-height:100%;overflow:auto}
 }
+
+/* 8.4–8.5 · Guia pessoal e navegação */
+.lab-sr,.skip-main:not(:focus) {position:absolute;inline-size:1px;block-size:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip-main:focus {position:fixed;inset:12px auto auto 12px;background:var(--action);color:var(--on-action);padding:14px;z-index:6000;border-radius:var(--radius)}
+#view-loading:not([hidden]) {position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:1410;padding:8px 16px;background:var(--action);color:var(--on-action);border-radius:var(--radius-pill);pointer-events:none}
+#main :where(button,a,input,select,textarea,[tabindex]) {scroll-margin-block:12px calc(var(--dock,0px) + 16px)}
+.auth-title {font-size:1.65rem;letter-spacing:-.04em;margin:8px 0}
+.auth-switch a {display:inline-flex;align-items:center;min-height:36px;text-underline-offset:3px;text-decoration:underline}
+#main .empty-state-card {overflow-wrap:anywhere}
+#main .empty-state-card p {line-height:1.55;color:var(--text-secondary)}
+#ritual-intro:not([hidden]) {display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin-block:16px;background:linear-gradient(115deg,var(--surface-raised),color-mix(in srgb,var(--action) 12%,var(--surface-raised)));padding:16px}
+#ritual-intro h2 {font-size:1.12rem;margin:0}
+#ritual-intro p,#ritual-guide p,#ritual-guide li {font-size:.94rem;line-height:1.5;margin:6px 0;color:var(--text-secondary)}
+.ritual-actions,#ritual-guide footer {display:flex;align-items:center;gap:8px;flex-wrap:wrap;grid-column:1/-1}
+.ritual-actions button,#ritual-guide footer button {flex:1 1 auto;min-height:44px;white-space:normal}
+#ritual-profile {margin-top:12px}
+#ritual-guide {width:min(92vw,490px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface-raised);color:var(--text);padding:clamp(14px,4vw,24px);border:1px solid var(--border);margin:auto}
+#ritual-guide header {display:flex;align-items:center;gap:10px;color:var(--action);font-weight:700}
+#ritual-guide .moka,#ritual-intro .moka {width:52px;aspect-ratio:1;flex:none;animation:none;background-image:url('/static/icons/moka-poses.png');background-size:208%;background-position:2% 4%}
+#ritual-close {margin-left:auto;width:44px;flex:none;font-size:1.3rem}
+#ritual-progress {width:100%;height:8px;accent-color:var(--action);margin:12px 0}
+#ritual-heading {margin:0;font-size:clamp(1.25rem,4.8vw,1.55rem);letter-spacing:-.03em;line-height:1.25}
+#ritual-options fieldset {padding:0;min-width:0;border:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:8px;margin:16px 0}
+#ritual-options label {border:1px solid var(--field-border);padding:10px;display:flex;align-items:center;gap:8px;min-height:48px;border-radius:var(--radius);font-size:.94rem;cursor:pointer}
+#ritual-options input {width:20px;height:20px;min-height:20px!important;flex:none;margin:0}
+#ritual-options label:has(:checked) {border-color:var(--action);background:color-mix(in srgb,var(--action) 12%,var(--surface-raised));font-weight:600}
+#ritual-options ul {padding-inline-start:20px}
+#ritual-later {flex-basis:100%!important}
+#ritual-guide :focus-visible {outline-offset:2px}
+#settings-nav button,.notifications-header button {min-height:44px}
+html.coffee-lab-mobile .quick-nav a {min-width:0;min-height:48px;font-size:clamp(.72rem,3vw,.82rem);line-height:1.25;gap:3px}
+html.coffee-lab-mobile .quick-nav a:focus-visible {outline-offset:-3px}
+html.coffee-lab-mobile .quick-nav a[aria-current=page] {font-weight:750}
+html.coffee-lab-mobile .quick-nav svg {max-width:100%}
+html.coffee-lab-mobile .topbar .icon-btn {width:44px!important;height:44px!important;min-height:44px!important;flex-basis:44px!important}
+@media(max-width:360px){.topbar .brand .logo-text {display:none} #ritual-intro .ritual-actions button {width:100%}}
+@media(prefers-reduced-motion:reduce){
+  .moka.moka-wave {background-image:url('/static/icons/moka-poses.png')!important;background-size:208%!important;background-position:2% 4%!important}
+  html:focus-within {scroll-behavior:auto}
+}
+@media(forced-colors:active){
+  .quick-nav a.active,#ritual-options label:has(:checked) {outline:2px solid Highlight;outline-offset:-3px}
+  :is(a,button,input,textarea,select):focus-visible {outline:3px solid Highlight!important}
+}

@@ -6,6 +6,7 @@ import { state } from '../shared/state.js';
 import { escapeHTML, showToast } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
 
+import { welcome } from './onboarding.js';
 import { greet } from './profile.js';
 import { plan } from './studio.js';
 
@@ -248,6 +249,7 @@ function renderSummary(summary, token) {
       setText('dashboard-next-copy','Na última semana, sua média de acidez foi maior que a de doçura. Se achou a xícara ácida demais, teste uma moagem um pouco mais fina e mantenha a dose.');
     }
   }
+  welcome(summary);
   renderOnboardingSteps({
     coffeesCount: summary.coffees,
     stockCount: summary.stock,

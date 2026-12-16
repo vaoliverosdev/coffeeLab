@@ -74,7 +74,25 @@ async function route() {
     }
   }
 
-  if (!token) return;
+  if (!token || !activeView) return;
+  const status=document.getElementById('route-status');
+  const heading=activeView.querySelector('h1');
+  const label=document.querySelector('.nav-link[aria-current="page"]')?.textContent.trim() || heading?.textContent || 'Coffee Lab';
+  document.title=label+' · Coffee Lab';
+  const main=document.getElementById('main');
+  const indicator=document.getElementById('view-loading');
+  if (!document.querySelector('dialog[open], .modal-overlay:not(.hidden)') && heading &&
+      !activeView.contains(document.activeElement) && !document.activeElement.closest('.quick-nav')) {
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+  }
+  const delay=setTimeout(()=>{
+    if(id===navigation && token===state.token){
+      indicator.hidden=false;
+      status.textContent='Carregando '+label+'…';
+    }
+  },350);
+  indicator.hidden=true;
   if (name === 'recipes') loadCold();
   try {
     const render = deferred.has(name) ? await deferred.get(name)() : screens.get(name);
@@ -83,6 +101,12 @@ async function route() {
     if (id === navigation && token === state.token) {
       showToast('Não foi possível abrir esta tela. Confira a conexão e tente novamente.', 'error');
       console.error('Falha ao carregar a tela', name, error.name);
+    }
+  } finally {
+    clearTimeout(delay);
+    if(id===navigation){
+      indicator.hidden=true;
+      status.textContent=token===state.token?label:'';
     }
   }
 }

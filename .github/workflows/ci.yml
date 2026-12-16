@@ -144,7 +144,7 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install --require-hashes -r requirements.txt
-      - run: npm install --prefix tests/browser --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+      - run: npm install --prefix tests/browser --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.51.1 axe-core@4.10.3
       - name: Test isolated app in Chrome
         env:
           DATABASE_URL: sqlite:///${{ runner.temp }}/brew-e2e.db

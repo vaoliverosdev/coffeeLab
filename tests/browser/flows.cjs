@@ -260,3 +260,56 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   assert.equal(record.notes,'Doce e equilibrado');
   assert.equal((await api('stock'))[0].current_quantity,105);
 });
+
+test('Guia da Moka, teclado, preferências, telas estreitas e acessibilidade', async t=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:700},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(12000);
+  const api=await account(page,'ritualguide');
+  async function audit(selector){
+    await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+    const violations=await page.evaluate(async selector=>{
+      const report=await window.axe.run(document.querySelector(selector),{
+        runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}
+      });
+      return report.violations.map(v=>[v.id,v.nodes.map(n=>n.target)]);
+    },selector);
+    assert.deepEqual(violations,[]);
+  }
+  await page.waitForSelector('#ritual-start');
+  await audit('.quick-nav');
+  await page.click('#ritual-start');
+  await page.check('#ritual-options input >> nth=0');
+  await page.click('#ritual-next');
+  await page.getByLabel('Chemex',{exact:true}).check();
+  await audit('#ritual-guide');
+  await page.keyboard.press('Escape');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.click('#ritual-start');
+  assert.ok(await page.getByLabel('Chemex',{exact:true}).isChecked());
+  await page.click('#ritual-later');
+  await page.goto(base+'/#/profile');
+  await page.click('#ritual-profile');
+  await page.click('#ritual-next');
+  await page.getByLabel('Chocolate',{exact:true}).check();
+  await page.click('#ritual-next');
+  await page.getByLabel('Moedor',{exact:true}).check();
+  await page.click('#ritual-next');
+  assert.match(await page.innerText('#ritual-options'),/Chemex/);
+  await page.click('#ritual-next');
+  await page.click('.quick-nav [data-view="recipes"]');
+  await page.click('#btn-add-recipe');
+  assert.equal(await page.inputValue('#recipe-method-input'),'Chemex');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#recipe-modal',{state:'hidden'});
+  await page.locator('#skip-main').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'main');
+  for(const width of [320,390,820]){
+    await page.setViewportSize({width,height:760});
+    assert.ok(await page.locator('.quick-nav').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.ok(await page.locator('.topbar').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
+  assert.deepEqual(await api('extractions'),[]);
+});
