@@ -22,19 +22,28 @@ let wake,
   wakeVersion = 0;
 async function screen() {
   const version = ++wakeVersion;
+  const status = el('wake-status');
+  status.textContent = !navigator.wakeLock ? 'Bloqueio de suspensão indisponível neste aparelho.' :
+    !isTimerRunning ? 'Ao iniciar, tentaremos manter a tela acesa.' : 'Solicitando tela ativa…';
   if (!isTimerRunning || document.hidden || cold(activeRecipeForExtraction)) {
     const old = wake;
     wake = null;
     await old?.release().catch(() => {});
     return;
   }
-  if (wake && !wake.released) return;
+  if (wake && !wake.released) { status.textContent='Tela ativa durante o preparo.'; return; }
   try {
     const lock = await navigator.wakeLock?.request('screen');
-    if (version === wakeVersion) wake = lock;
+    if (version === wakeVersion) {
+      wake = lock;
+      if (lock) {
+        status.textContent='Tela ativa durante o preparo.';
+        lock.addEventListener?.('release',()=>{if(wake===lock) status.textContent='O dispositivo pode apagar a tela.';});
+      }
+    }
     else await lock?.release();
   } catch {
-    /* dispositivo sem permissão ou em economia de bateria */
+    if (version===wakeVersion) status.textContent='O dispositivo pode apagar a tela.';
   }
 }
 function signal() {
@@ -72,7 +81,7 @@ function remember() {
         accumulatedMs,
         isTimerRunning,
         currentStepIndex,
-        stageStartMs, finishedAt, actualWater: el("actual-water").value,
+        stageStartMs, finishedAt, durations, checkpoints, stageSignalled, actualWater: el("actual-water").value,
         preparationId,
         water: el('guided-water').value,
         rating: el('guided-rating').value,
@@ -147,6 +156,10 @@ let stageStartMs = 0;
 let finishedAt = null;
 let stageSignalled = false;
 let lastCheckpoint = 0;
+let durations = {};
+let checkpoints = [];
+let fullRequested = false;
+let previousFocus;
 
 let activeRecipeForExtraction = null;
 
@@ -245,10 +258,16 @@ function openGuided(r, restore) {
   if (!restore && draft() && !confirm('Descartar o preparo interrompido e começar outro?')) return;
   if (!restore) forget();
   el('guided-resume').hidden = true;
+  previousFocus=document.activeElement;
+  durations = restore?.durations || {};
+  checkpoints = restore?.checkpoints || [];
+  el('brew-settings').open=false;
+  el('guided-mode-modal').querySelector?.('.modal-body')?.scrollTo(0,0);
+  loadPreferences();
   stageStartMs = restore?.stageStartMs || 0;
   finishedAt = restore?.finishedAt || null;
   el('actual-water').value = restore?.actualWater || '';
-  stageSignalled = false;
+  stageSignalled = !!restore?.stageSignalled;
   lastCheckpoint = 0;
   waterStep = restore ? restore.currentStepIndex : -1;
   el('water-hint').textContent = restore ? 'Água recuperada' : 'A água será somada a cada etapa';
@@ -312,6 +331,7 @@ function openGuided(r, restore) {
     updateGuidedStepsDisplay();
     renderGuidedTime();
   }
+  screen();
   el('btn-guided-playpause').focus();
 }
 
@@ -323,6 +343,11 @@ function updateGuidedStepsDisplay() {
   const count = Math.max(steps.length, 1);
   el('guided-progress').max = count;
   el('guided-progress').value = currentStepIndex + 1;
+  el('stage-seconds').value = duration() || '';
+  el('stage-feedback').textContent='Use 0 para remover o alerta. Só vale neste preparo.';
+  el('brew-prev').disabled = !checkpoints.length || savingExtraction;
+  el('brew-prev').hidden = cold(r);
+  el('stage-apply').disabled = cold(r);
   el('guided-stage').textContent = 'Etapa ' + (currentStepIndex + 1) + ' de ' + count;
   document.getElementById('btn-guided-next').innerText =
     currentStepIndex >= steps.length - 1 ? 'Finalizar' : 'Próximo passo';
@@ -342,8 +367,18 @@ function updateGuidedStepsDisplay() {
   }
 }
 
+function duration(){
+  return durations[currentStepIndex] ?? (parseStep(activeRecipeForExtraction?.steps?.[currentStepIndex]).seconds || 0);
+}
+
 function renderStageTime(ms) {
-  const step = parseStep(activeRecipeForExtraction?.steps?.[currentStepIndex]);
+  const step = {seconds:duration()};
+  const progress=el('stage-progress');
+  progress.hidden=!step.seconds;
+  if(step.seconds){
+    progress.max=step.seconds*1000;
+    progress.value=Math.min(progress.max,Math.max(0,ms-stageStartMs));
+  }
   const timer = el('stage-time');
   timer.hidden = !step.seconds;
   if (!step.seconds) return;
@@ -377,7 +412,8 @@ function renderGuidedTime() {
 }
 
 function toggleGuidedTimer() {
-  if (savingExtraction) return;
+  if (savingExtraction || !activeRecipeForExtraction) return;
+  if (!isTimerRunning) primeSound();
   if (isTimerRunning) {
     accumulatedMs += Date.now() - startedAt;
     clearInterval(timerInterval);
@@ -398,6 +434,7 @@ function toggleGuidedTimer() {
 function syncBrewControls() {
   const play = el('btn-guided-playpause');
   const next = el('btn-guided-next');
+  el('brew-state').textContent = isTimerRunning ? 'Em preparo' : accumulatedMs ? 'Pausado' : 'Pronto para iniciar';
   play.innerText = isTimerRunning ? 'Pausar' : accumulatedMs ? 'Retomar' : 'Iniciar';
   for (const button of [play, next]) {
     const primary = button === (isTimerRunning ? next : play);
@@ -409,6 +446,7 @@ function syncBrewControls() {
 
 document.addEventListener('visibilitychange', () => {
   screen();
+  if (document.hidden) remember();
   if (isTimerRunning && !document.hidden) renderGuidedTime();
 });
 
@@ -423,9 +461,11 @@ document.getElementById('btn-guided-next')?.addEventListener('click', () => {
       const used = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0) - stageStartMs;
       if (planned * 1000 > used && !confirm('A infusão ainda não terminou. Avançar mesmo assim?')) return;
     }
+    checkpoints.push({index:currentStepIndex,water:el('guided-water').value,start:stageStartMs,signalled:stageSignalled});
     stageStartMs = accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0);
     stageSignalled = false;
     currentStepIndex++;
+    showClock();
     applyStepWater();
     signal();
     remember();
@@ -439,6 +479,9 @@ document.getElementById('btn-guided-reset')?.addEventListener('click', () => {
   if (savingExtraction) return;
   if ((isTimerRunning || accumulatedMs) && !confirm('Zerar o tempo e a água?')) return;
   forget();
+  durations={};
+  checkpoints=[];
+  showClock();
   stageStartMs = 0;
   finishedAt = null;
   stageSignalled = false;
@@ -483,6 +526,7 @@ async function finalizeExtractionProcess() {
   const decision = new Promise((resolve) =>
     review.addEventListener('close', () => resolve(review.returnValue), { once: true }),
   );
+  paintStars();
   review.showModal();
   const choice = await decision;
   if (activeRecipeForExtraction !== recipe) return;
@@ -491,6 +535,7 @@ async function finalizeExtractionProcess() {
     return;
   }
   savingExtraction = true;
+  el('guided-mode-modal').inert=true;
   const next = document.getElementById('btn-guided-next');
   next.disabled = true;
   try {
@@ -542,12 +587,15 @@ async function finalizeExtractionProcess() {
     showToast(err.message, 'error');
   } finally {
     savingExtraction = false;
+    el('guided-mode-modal').inert=false;
     next.disabled = false;
   }
 }
 
 function closeGuided() {
   if (review.open) review.close();
+  if(fullRequested && document.fullscreenElement) document.exitFullscreen?.().catch(()=>{});
+  fullRequested=false;
   el('app').inert = false;
   el('guided-notes').value = '';
   el('guided-rating').value = '';
@@ -558,6 +606,8 @@ function closeGuided() {
   screen();
   offer();
   document.getElementById('guided-mode-modal').classList.add('hidden');
+  if (previousFocus?.isConnected) previousFocus.focus();
+  previousFocus=null;
 }
 
 window.addEventListener('coffee:logout', closeGuided);
@@ -578,3 +628,84 @@ document.getElementById('btn-close-guided')?.addEventListener('click', () => {
 });
 
 offer();
+
+function showClock(){
+  el('brew-settings').open=false;
+  el('guided-mode-modal').querySelector?.('.modal-body')?.scrollTo(0,0);
+}
+function primeSound(){
+  if(!el('guided-sound').checked) return;
+  try {
+    audio ??= new AudioContext();
+    audio.resume().catch(()=>{el('guided-sound').checked=false;});
+  } catch {el('guided-sound').checked=false;}
+}
+
+const preferences=['guided-sound','guided-haptic','brew-left'];
+function loadPreferences(){
+  let saved;
+  try { saved=JSON.parse(localStorage.getItem(key()+'_prefs')); } catch {}
+  for(const id of preferences) el(id).checked=saved?.[id]===true;
+  el('guided-mode-modal').classList.toggle('brew-left',el('brew-left').checked);
+}
+for(const id of preferences) el(id).addEventListener('change',()=>{
+  if(id==='guided-sound') primeSound();
+  el('guided-mode-modal').classList.toggle('brew-left',el('brew-left').checked);
+  try {localStorage.setItem(key()+'_prefs',JSON.stringify(Object.fromEntries(preferences.map(k=>[k,el(k).checked]))));}catch{}
+});
+
+el('stage-apply').onclick=()=>{
+  const input=el('stage-seconds');
+  if(!activeRecipeForExtraction || cold(activeRecipeForExtraction) || !input.reportValidity()) return;
+  const seconds=Number(input.value);
+  durations[currentStepIndex]=seconds;
+  stageSignalled=false;
+  renderGuidedTime();
+  el('stage-feedback').textContent=seconds?'Meta ajustada para '+seconds+' s desde o início da etapa.':'Alerta removido desta etapa.';
+  remember();
+};
+el('brew-prev').onclick=()=>{
+  if(!activeRecipeForExtraction || savingExtraction || !checkpoints.length) return;
+  const last=checkpoints.pop();
+  currentStepIndex=waterStep=last.index;
+  stageStartMs=last.start;
+  stageSignalled=last.signalled;
+  el('guided-water').value=last.water;
+  el('water-hint').textContent='Meta anterior recuperada. Confira a balança.';
+  showClock();
+  updateGuidedStepsDisplay();
+  remember();
+};
+
+const expand=el('brew-expand');
+expand.hidden=!document.fullscreenEnabled;
+expand.onclick=async()=>{
+  try {
+    if(document.fullscreenElement) await document.exitFullscreen();
+    else {
+      await document.documentElement.requestFullscreen();
+      fullRequested=true;
+      if(!activeRecipeForExtraction) await document.exitFullscreen();
+    }
+  } catch {showToast('Tela cheia indisponível neste navegador.','info');}
+};
+document.addEventListener('fullscreenchange',()=>{
+  expand.textContent=document.fullscreenElement?'Sair da tela cheia':'Tela cheia';
+  if(!document.fullscreenElement) fullRequested=false;
+});
+function paintStars(){
+  const score=Number(el('guided-rating').value);
+  for(const btn of el('brew-stars').querySelectorAll?.('button')||[]){
+    btn.classList.toggle('lit',+btn.dataset.score<=score);
+    btn.setAttribute('aria-pressed',String(+btn.dataset.score===score));
+  }
+  el('brew-score').textContent=score?['','Ruim','Regular','Bom','Muito bom','Excelente'][score]+' · '+score+'/5':'Sem nota · toque nas estrelas para avaliar';
+}
+el('brew-stars').onclick=event=>{
+  const score=event.target.closest('[data-score]')?.dataset.score;
+  if(!score) return;
+  const field=el('guided-rating');
+  field.value=field.value===score?'':score;
+  paintStars();
+  remember();
+};

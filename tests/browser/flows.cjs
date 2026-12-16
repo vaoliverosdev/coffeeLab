@@ -209,7 +209,7 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   const [stock]=await api('stock');
   await api('stock/'+stock.id,'PUT',{current_quantity:120});
   await api('recipes','POST',{name:'Meu V60',method:'V60',coffee_weight:15,water_weight:240,
-    grind_size:'Media fina',water_temp:94,steps:['Bloom de 40s','Duas despejadas circulares']});
+    grind_size:'Media fina',water_temp:94,steps:['Bloom · [+45 g · 40 s]','Completar · [até 240 g · 30 s]']});
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForSelector('#home-start');
   await page.waitForFunction(()=>document.querySelector('#home-moka').classList.contains('home-omitted'));
@@ -220,4 +220,42 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   await page.waitForSelector('#brew-plan');
   assert.equal(await page.inputValue('#brew-grams'),'15');
   assert.equal((await api('stock'))[0].current_quantity,120);
+  await page.click('#brew-bean button');
+  await page.click('#brew-confirm');
+  await page.click('#btn-guided-playpause');
+  assert.equal(await page.inputValue('#guided-water'),'45');
+  await page.click('#brew-settings summary');
+  await page.fill('#stage-seconds','60');
+  await page.click('#stage-apply');
+  await page.check('#brew-left');
+  await page.click('#btn-guided-next');
+  assert.equal(await page.inputValue('#guided-water'),'240');
+  await page.click('#brew-prev');
+  assert.equal(await page.inputValue('#guided-water'),'45');
+  assert.equal(await page.inputValue('#stage-seconds'),'60');
+  await page.waitForFunction(()=>document.querySelector('#guided-timer').innerText!=='00:00');
+  await page.click('#btn-close-guided');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.click('#resume-brew');
+  assert.equal(await page.inputValue('#stage-seconds'),'60');
+  assert.ok(await page.isChecked('#brew-left'));
+  await page.click('#btn-guided-playpause');
+  await page.click('#btn-guided-next');
+  assert.equal(await page.inputValue('#guided-water'),'240');
+  for (const viewport of [{width:320,height:640},{width:740,height:360}]) {
+    await page.setViewportSize(viewport);
+    const rect=await page.locator('#btn-guided-next').boundingBox();
+    assert.ok(rect.height>=58 && rect.x>=0 && rect.y+rect.height<=viewport.height,JSON.stringify(rect));
+  }
+  await page.setViewportSize({width:390,height:800});
+  await page.click('#btn-guided-next');
+  await page.click('#brew-stars [data-score="4"]');
+  await page.fill('#guided-notes','Doce e equilibrado');
+  await page.click('#copy-water');
+  await page.click('#guided-review [value=save]');
+  await page.waitForSelector('#guided-mode-modal',{state:'hidden'});
+  const [record]=await api('extractions');
+  assert.equal(record.rating,4);
+  assert.equal(record.notes,'Doce e equilibrado');
+  assert.equal((await api('stock'))[0].current_quantity,105);
 });

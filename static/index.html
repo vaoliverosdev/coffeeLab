@@ -19,13 +19,13 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.49">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.49">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.49">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.49">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.49">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.49">
-    <link rel="stylesheet" href="/static/css/design-system.css?v=18.49">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.50">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.50">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.50">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.50">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.50">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.50">
+    <link rel="stylesheet" href="/static/css/design-system.css?v=18.50">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -1257,41 +1257,60 @@
         <label for="actual-water">Água usada (g) · opcional</label>
         <div class="actual-row"><input type="number" id="actual-water" inputmode="decimal" min="0.1" max="10000" step="0.1" placeholder="Não medida">
         <button type="button" id="copy-water" class="btn btn-secondary">Usar previsão</button></div>
-        <label>Avaliação opcional<select id="guided-rating"><option value="">Sem nota</option><option value="5">5 · Excelente</option><option value="4">4 · Muito bom</option><option value="3">3 · Bom</option><option value="2">2 · Regular</option><option value="1">1 · Ruim</option></select></label>
+        <div id="brew-stars" role="group" aria-label="Avaliação opcional">
+          <button type="button" data-score="1" aria-label="Nota 1 de 5" aria-pressed="false">★</button><button type="button" data-score="2" aria-label="Nota 2 de 5" aria-pressed="false">★</button><button type="button" data-score="3" aria-label="Nota 3 de 5" aria-pressed="false">★</button><button type="button" data-score="4" aria-label="Nota 4 de 5" aria-pressed="false">★</button><button type="button" data-score="5" aria-label="Nota 5 de 5" aria-pressed="false">★</button>
+        </div>
+        <small id="brew-score" role="status">Sem nota · toque nas estrelas para avaliar</small>
+        <label hidden>Avaliação opcional<select id="guided-rating"><option value="">Sem nota</option><option value="5">5 · Excelente</option><option value="4">4 · Muito bom</option><option value="3">3 · Bom</option><option value="2">2 · Regular</option><option value="1">1 · Ruim</option></select></label>
         <label>Observações<textarea rows="3" maxlength="1000" id="guided-notes" placeholder="O que manter ou mudar na próxima vez?"></textarea></label>
         <button class="btn btn-primary" value="save">Salvar preparo</button>
         <button class="btn btn-secondary" value="cancel" formnovalidate>Voltar ao cronômetro</button>
     </form>
 </dialog>
-<div id="guided-mode-modal" class="modal-overlay hidden">
+<div id="guided-mode-modal" role="dialog" aria-modal="true" aria-labelledby="guided-recipe-title" class="modal-overlay hidden">
     <div class="modal-card" style="max-width: 720px;">
         <div class="modal-header">
             <div>
                 <h2 id="guided-recipe-title">Receita</h2>
                 <p id="guided-method-badge" style="margin:4px 0 0; color:var(--text-secondary); font-size:13px;"></p>
             </div>
+            <button type="button" class="btn btn-secondary" id="brew-expand" hidden>Tela cheia</button>
             <button class="modal-close" id="btn-close-guided" aria-label="Pausar e fechar preparo" type="button">×</button>
         </div>
         <div class="modal-body" style="align-items:center; text-align:center;">
-            <div id="guided-timer" style="font-size:72px; font-family:monospace; font-weight:700;">00:00</div>
+            <div class="brew-clock">
+                <span id="brew-state">Pronto</span>
+                <div id="guided-timer" role="timer" aria-label="Tempo total">00:00</div>
+                <div class="brew-track"><strong id="guided-stage"></strong><span id="stage-time" hidden></span></div>
+                <progress id="stage-progress" hidden aria-label="Tempo desta etapa"></progress>
+            </div>
             <progress id="guided-progress" aria-label="Progresso das etapas"></progress>
-            <strong id="guided-stage"></strong><span id="stage-time" hidden></span>
+
             <div id="repeat-reference" hidden></div>
             <div id="guided-step-indicator" aria-live="polite" style="font-size:18px; color:var(--accent); margin-top:8px;">Pronto para iniciar.</div>
             <div class="guided-next-step-box" id="next-step-box">
                 <strong>Próxima etapa</strong>
                 <p id="guided-next-step-text">-</p>
             </div>
-            <div class="brew-water"><label>Água prevista (g) <input type="number" min="0" max="10000" step="any" id="guided-water" value="0"></label><span id="guided-target"></span>
+            <div class="brew-water"><label>Água acumulada (g) <input inputmode="decimal" type="number" min="0" max="10000" step="any" id="guided-water" value="0"></label><span id="guided-target"></span>
                 <button type="button" class="btn" id="water-add">+50 g</button><small id="water-hint" aria-live="polite"></small></div>
-            <div class="brew-options"><label><input type="checkbox" id="guided-sound"> Som</label>
-            <label><input type="checkbox" id="guided-haptic"> Vibração</label></div>
-            <div class="guided-controls">
+            <details id="brew-settings"><summary>Ajustar etapa e alertas</summary>
+                <div class="stage-tools">
+                  <label>Tempo desta etapa (s)<input type="number" id="stage-seconds" min="0" max="7200" step="1" inputmode="numeric" placeholder="Sem limite"></label>
+                  <button type="button" class="btn btn-secondary" id="stage-apply">Aplicar</button>
+                  <small id="stage-feedback" role="status">Use 0 para remover o alerta. Só vale neste preparo.</small>
+                </div>
+                <div class="brew-options"><label><input type="checkbox" id="guided-sound"> Som</label>
+            <label><input type="checkbox" id="guided-haptic"> Vibração</label>
+                <label><input type="checkbox" id="brew-left"> Mão esquerda</label></div>
+                <small id="wake-status"></small></details>
+            </div>
+        <div class="guided-controls">
                 <button type="button" class="btn btn-primary btn-auto" id="btn-guided-playpause">Iniciar</button>
                 <button type="button" class="btn btn-secondary btn-auto" id="btn-guided-next">Próximo passo</button>
-                <button type="button" class="btn btn-secondary btn-auto" id="btn-guided-reset">Reiniciar</button>
+                <button type="button" class="btn btn-secondary" id="brew-prev">Voltar etapa</button>
+                <button type="button" class="btn btn-secondary btn-auto" id="btn-guided-reset">Zerar</button>
             </div>
-        </div>
     </div>
 </div>
 
@@ -1450,6 +1469,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.49"></script>
+    <script type="module" src="/static/js/app.js?v=18.50"></script>
 </body>
 </html>
