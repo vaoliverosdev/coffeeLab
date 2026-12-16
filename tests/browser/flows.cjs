@@ -373,25 +373,32 @@ test('Revisão mobile das telas da fase 8',async t=>{
   assert.equal(await page.getAttribute('#notifications-toggle','aria-expanded'),'false');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'notifications-toggle');
   const problems=[];
-  for(const name of ['dashboard','coffees','recipes','stock','extractions','sensory','profile','ai','stats','inbox','community','discover','explorer','beverages']){
-    await page.goto(base+'/#/'+name);
-    const sel='#view-'+name;
-    await page.waitForSelector(sel+'.active');
-    const ready={profile:'#barista-info',stats:'.coffee-day-cell',discover:'#discovery-tabs button'};
-    if(ready[name]) await page.waitForSelector(ready[name],{state:'attached'});
-    await page.waitForFunction(()=>document.querySelector('#view-loading').hidden);
-    for(const theme of ['dark','light']){
-      await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
-      problems.push(...await checkScreen(page,sel));
+  for(const theme of ['dark','light']){
+    await page.goto(base+'/#/dashboard');
+    if(await page.getAttribute('html','data-theme')!==theme) {
+      await page.click('#theme-toggle');
+      await page.waitForFunction(()=>!document.documentElement.classList.contains('theme-switching'));
+      assert.equal(await page.getAttribute('html','data-theme'),theme);
+      problems.push(...await checkScreen(page,'#view-dashboard'));
     }
-    if(['coffees','recipes'].includes(name)){
-      const type=name.slice(0,-1);
-      await page.click('#btn-add-'+type);
-      for (const theme of ['dark','light']){
-        await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#home-start');
+    assert.equal(await page.getAttribute('html','data-theme'),theme);
+    for(const name of ['dashboard','coffees','recipes','stock','extractions','sensory','profile','ai','stats','inbox','community','discover','explorer','beverages']){
+      await page.goto(base+'/#/'+name);
+      const sel='#view-'+name;
+      await page.waitForSelector(sel+'.active');
+      const ready={profile:'#barista-info',stats:'.coffee-day-cell',discover:'#discovery-tabs button'};
+      if(ready[name]) await page.waitForSelector(ready[name],{state:'attached'});
+      await page.waitForFunction(()=>document.querySelector('#view-loading').hidden);
+      problems.push(...await checkScreen(page,sel));
+      if(['coffees','recipes'].includes(name)){
+        const type=name.slice(0,-1);
+        await page.click('#btn-add-'+type);
         problems.push(...await checkScreen(page,'#'+type+'-modal'));
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#'+type+'-modal',{state:'hidden'});
       }
-      await page.keyboard.press('Escape');
     }
   }
   await api('coffees','POST',{name:'Controle',origin:'BR',roastery:'Lab'});
