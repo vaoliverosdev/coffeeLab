@@ -98,6 +98,10 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await resume.waitForSelector('[data-finish]');
   assert.match(await resume.innerText('.ice-card'),/Hora de filtrar/);
   assert.ok(await resume.locator('#cold-active .ice-card').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await resume.click('#cold-active [data-detail]');
+  await resume.evaluate(async()=>{const {loadCold}=await import('/static/js/features/cold.js');await loadCold();});
+  assert.ok(await resume.locator('#cold-dialog[open] .ice-detail').isVisible());
+  await resume.click('#ice-close');
   const tab = await resume.context().newPage();
   await tab.goto(base+'/#/dashboard');
   let deliveries = 0;
@@ -221,9 +225,9 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   assert.equal(await page.inputValue('#brew-grams'),'15');
   assert.equal((await api('stock'))[0].current_quantity,120);
   await page.click('#brew-bean button');
-  await checkScreen(page,'#lab-dialog');
+  assert.deepEqual(await checkScreen(page,'#lab-dialog'),[]);
   await page.click('#brew-confirm');
-  await checkScreen(page,'#guided-mode-modal');
+  assert.deepEqual(await checkScreen(page,'#guided-mode-modal'),[]);
   await page.click('#btn-guided-playpause');
   assert.equal(await page.inputValue('#guided-water'),'45');
   await page.click('#brew-settings summary');
@@ -253,7 +257,7 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   await page.setViewportSize({width:390,height:800});
   await page.click('#btn-guided-next');
   await page.click('#brew-stars [data-score="4"]');
-  await checkScreen(page,'#guided-review');
+  assert.deepEqual(await checkScreen(page,'#guided-review'),[]);
   await page.fill('#guided-notes','Doce e equilibrado');
   await page.click('#copy-water');
   await page.click('#guided-review [value=save]');
@@ -350,14 +354,24 @@ test('Revisão mobile das telas da fase 8',async t=>{
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   page.setDefaultTimeout(12000);
-  await account(page,'mobileaudit');
+  const api=await account(page,'mobileaudit');
+  await page.waitForSelector('#ritual-start');
+  await page.click('#notifications-toggle');
+  const bounds=await page.locator('#notifications-panel').boundingBox();
+  assert.ok(bounds && bounds.x>=0 && bounds.x+bounds.width<=361);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getAttribute('#notifications-toggle','aria-expanded'),'false');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'notifications-toggle');
   const problems=[];
   for(const name of ['dashboard','coffees','recipes','stock','extractions','sensory','profile','ai','stats','inbox','community','discover','explorer','beverages']){
     await page.goto(base+'/#/'+name);
     const sel='#view-'+name;
     await page.waitForSelector(sel+'.active');
     await page.waitForFunction(()=>document.querySelector('#view-loading').hidden);
-    problems.push(...await checkScreen(page,sel));
+    for(const theme of ['dark','light']){
+      await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+      problems.push(...await checkScreen(page,sel));
+    }
     if(['coffees','recipes'].includes(name)){
       const type=name.slice(0,-1);
       await page.click('#btn-add-'+type);
@@ -365,5 +379,9 @@ test('Revisão mobile das telas da fase 8',async t=>{
       await page.keyboard.press('Escape');
     }
   }
+  await api('coffees','POST',{name:'Controle',origin:'BR',roastery:'Lab'});
+  await page.goto(base+'/#/dashboard');
+  await page.waitForFunction(()=>document.getElementById('dashboard-next-title').textContent==='Quanto café você tem?');
+  assert.equal(await page.locator('#dashboard-onboarding-steps a[href="#/stock"].done').count(),0);
   assert.deepEqual(problems,[]);
 });

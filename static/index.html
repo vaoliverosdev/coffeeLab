@@ -19,13 +19,13 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.51">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.51">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.51">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.51">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.51">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.51">
-    <link rel="stylesheet" href="/static/css/design-system.css?v=18.51">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.52">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.52">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.52">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.52">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.52">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.52">
+    <link rel="stylesheet" href="/static/css/design-system.css?v=18.52">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -182,11 +182,11 @@
             <div class="topbar-actions">
                 <button id="install-pwa-btn" class="install-pwa-btn hidden" type="button">Instalar Coffee Lab </button>
                 <div class="notification-wrapper">
-                    <button id="notifications-toggle" class="icon-btn notification-btn" type="button" aria-label="Notificações" aria-expanded="false">
+                    <button id="notifications-toggle" class="icon-btn notification-btn" type="button" aria-label="Notificações" aria-controls="notifications-panel" aria-expanded="false">
                         <span aria-hidden="true"><svg class="inline-icon" aria-hidden="true"><use href="#lab-bell"></use></svg></span>
                         <span id="notification-badge" class="notification-badge hidden">0</span>
                     </button>
-                    <div id="notifications-panel" class="notifications-panel hidden">
+                    <div id="notifications-panel" role="region" aria-label="Notificações" class="notifications-panel hidden">
                         <div class="notifications-header">
                             <div>
                                 <strong>Notificações</strong>
@@ -508,7 +508,7 @@
                         </label>
                         <div class="notification-setting-row">
                             <span>
-                                <strong>Horário</strong>
+                                <label for="notify-coffee-time"><strong>Horário</strong></label>
                                 <small>Define quando o lembrete diário aparece.</small>
                             </span>
                             <input type="time" id="notify-coffee-time" value="09:00">
@@ -680,7 +680,7 @@
                     </div>
                 </div>
                 <div id="history-tools">
-                    <div id="brew-picks" aria-label="Destaques de todas as avaliações"></div>
+                    <div id="brew-picks" role="group" aria-label="Destaques de todas as avaliações"></div>
                     <div class="history-tabs" role="group" aria-label="Exibir">
                         <button type="button" data-mode="all" aria-pressed="true">Histórico</button>
                         <button type="button" data-mode="favorites" aria-pressed="false">Favoritos</button>
@@ -874,7 +874,7 @@
     </aside>
 
     <!-- ÁREA PRINCIPAL DO CHAT -->
-    <main class="ai-chat-main">
+    <div class="ai-chat-main">
       
       <!-- 1. TOPO / HEADER (Com botão Hambúrguer ÚNICO + Título) -->
       <div class="ai-chat-header">
@@ -919,7 +919,7 @@
         <button type="submit" class="btn-send">Enviar</button>
       </form>
 
-    </main>
+    </div>
 
   </div>
 </section>
@@ -1491,6 +1491,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.51"></script>
+    <script type="module" src="/static/js/app.js?v=18.52"></script>
 </body>
 </html>

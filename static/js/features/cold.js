@@ -112,7 +112,9 @@ function tick() {
 
 function render() {
   clearInterval(interval);
-  if (dialog.querySelector('.ice-detail')) dialog.close();
+  const detailKey=dialog.querySelector('.ice-detail')?.dataset.iceKey;
+  if (dialog.open && detailKey && (!batches.some(b=>b.key===detailKey) ||
+      getOfflineQueue().some(row=>row.endpoint==='/api/cold/'+detailKey+'/finish'))) dialog.close();
   document.querySelector('.quick-nav [data-view="recipes"]')?.classList.toggle('ice-dot',!!batches.length);
   panel.hidden = prep.hidden = !batches.length;
   panel.innerHTML = batches.map(batch=>{

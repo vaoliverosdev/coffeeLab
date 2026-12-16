@@ -64,7 +64,7 @@ function showRitual({ recent = [], pick, week = [], grams }, token) {
   };
   el('dashboard-subtitle').textContent = pick
     ? pick.name + ' · ' + pick.grams + ' g disponíveis'
-    : 'Escolha uma receita para começar.';
+    : 'Cadastre um café e confira seu estoque.';
   el('home-balance').textContent =
     grams == null ? 'Ver estoque' : grams.toLocaleString('pt-BR') + ' g no total';
   el('home-forecast').textContent = pick
@@ -187,7 +187,11 @@ function renderSummary(summary, token) {
   setText('dashboard-low-stock', summary.low_stock === 1 ? '1 item' : summary.low_stock + ' itens');
   setText('dashboard-recipes-count', String(summary.recipes));
 
-  if (summary.low_stock > 0) {
+  if (summary.coffees && !summary.grams) {
+    setText('dashboard-next-title','Quanto café você tem?');
+    setText('dashboard-next-copy','Informe os gramas disponíveis no estoque para iniciar o preparo.');
+    setHref('dashboard-next-link', '#/stock');
+  } else if (summary.low_stock > 0) {
     setText('dashboard-next-title', 'Revise o estoque antes do próximo preparo');
     setText(
       'dashboard-next-copy',
@@ -243,7 +247,7 @@ function renderSummary(summary, token) {
     setText('dashboard-next-title','Experimente '+summary.pick.name);
     setText('dashboard-next-copy',(summary.pick.favorite?'É um dos seus favoritos. ':'')+'Você tem '+summary.pick.grams.toLocaleString('pt-BR')+' g disponíveis. Escolha uma receita e confira a dose.');
   }
-  if(last?.rating && last.rating < 4 && !summary.low_stock && summary.sensory?.current){
+  if(last?.rating && last.rating < 4 && summary.pick && !summary.low_stock && summary.sensory?.current){
     const {acidity,sweetness}=summary.sensory.current;
     if(acidity>sweetness+1){
       setText('dashboard-next-copy','Na última semana, sua média de acidez foi maior que a de doçura. Se achou a xícara ácida demais, teste uma moagem um pouco mais fina e mantenha a dose.');
@@ -252,7 +256,7 @@ function renderSummary(summary, token) {
   welcome(summary);
   renderOnboardingSteps({
     coffeesCount: summary.coffees,
-    stockCount: summary.stock,
+    stockCount: summary.has_extractions || summary.grams > 0 ? summary.stock : 0,
     recipesCount: summary.recipes,
     extractionsCount: Number(summary.has_extractions),
   });

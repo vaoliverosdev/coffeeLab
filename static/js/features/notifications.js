@@ -369,6 +369,22 @@ function initNotificationSystem() {
     panel.style.maxHeight = Math.max(0, Math.min(500, window.innerHeight - box.top - gutter)) + 'px';
   }
   window.addEventListener('resize', fitPanel);
+  function dismissPanel(){
+    panel?.classList.add('hidden');
+    toggle?.setAttribute('aria-expanded','false');
+  }
+  window.addEventListener('hashchange',dismissPanel);
+  window.addEventListener('coffee:logout',dismissPanel);
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && !event.defaultPrevented && panel && !panel.classList.contains('hidden')){
+      event.preventDefault();
+      dismissPanel();
+      toggle?.focus();
+    }
+  });
+  document.addEventListener('focusin',event=>{
+    if(!event.target.closest('.notification-wrapper')) dismissPanel();
+  });
   toggle?.addEventListener('click', (event) => {
     event.stopPropagation();
     panel?.classList.toggle('hidden');
