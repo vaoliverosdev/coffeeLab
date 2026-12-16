@@ -19,13 +19,13 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.52">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.52">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.52">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.52">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.52">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.52">
-    <link rel="stylesheet" href="/static/css/design-system.css?v=18.52">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.53">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.53">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.53">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.53">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.53">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.53">
+    <link rel="stylesheet" href="/static/css/design-system.css?v=18.53">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -884,10 +884,11 @@
         <span class="moka moka-face" aria-hidden="true"></span>
         <div>
           <h1 style="margin: 0; font-size: 16px; font-weight: 600;">Moka · Barista IA</h1>
-          <p style="margin: 0; font-size: 11px; color: #a1a1aa;">Sua barista no Coffee Lab</p>
+          <button type="button" id="moka-open" aria-haspopup="dialog">Diagnóstico e receitas</button>
         </div>
       </div>
 
+      
       <details class="ai-usage">
         <summary id="ai-usage-summary">Consumo de hoje</summary>
         <div id="ai-usage-detail"></div>
@@ -910,7 +911,10 @@
         <button type="button">Qual moagem usar na prensa francesa?</button>
       </div>
       <label class="ai-personalize"><input type="checkbox" id="ai-use-profile" autocomplete="off">
-        Enviar meu resumo sensorial à IA nesta pergunta
+        Resumo sensorial nesta pergunta
+      </label>
+      <label class="ai-personalize"><input type="checkbox" id="ai-routine" autocomplete="off">
+        Enviar guia, estoque, receitas e preparos à IA nesta pergunta
       </label>
       <div id="ai-feedback" role="status" aria-live="polite"></div>
       <form id="ai-chat-form" class="ai-chat-form">
@@ -1491,6 +1495,12 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.52"></script>
+    <script type="module" src="/static/js/app.js?v=18.53"></script>
+<dialog id="moka-lab" aria-labelledby="moka-title">
+  <form method="dialog"><button>Fechar</button></form>
+  <h2 id="moka-title">Experimentos da Moka</h2>
+  <p>Sugestões locais, sem enviar dados à IA.</p>
+  <div id="moka-content" aria-live="polite"></div>
+</dialog>
 </body>
 </html>

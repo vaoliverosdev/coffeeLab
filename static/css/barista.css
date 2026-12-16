@@ -207,3 +207,13 @@
 #view-ai .ai-chat-form textarea::placeholder {
   color: var(--text-secondary) !important;
 }
+
+#moka-open { background:none;color:inherit;border:0;text-decoration:underline;padding:4px 0;min-height:32px;font:inherit;font-size:.88rem; }
+#moka-lab { width:min(92vw,30rem);max-height:85dvh;overflow:auto;background:var(--surface-raised);color:var(--text);border:1px solid var(--border);padding:1rem;border-radius:20px;overflow-wrap:anywhere; }
+#moka-lab::backdrop { background:#120802aa; }
+#moka-lab form { float:right; }
+#moka-lab :is(button,select) { min-height:44px;padding:.55rem;border-radius:12px;border:1px solid var(--border);background:var(--surface-raised);color:inherit;font:inherit; }
+#moka-lab label,#moka-lab select {display:block;width:100%;margin:.45rem 0;}
+#moka-lab p {margin:.8rem 0;line-height:1.55;white-space:pre-line;}
+#moka-lab h3 {margin-top:1.5rem;}
+#moka-content button {background:var(--action);color:var(--on-action);width:100%;}

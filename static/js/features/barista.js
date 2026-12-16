@@ -1,3 +1,5 @@
+import './moka.js';
+import { mokaGuide } from './onboarding.js';
 import { state } from '../shared/state.js';
 import { showToast, retryHint } from '../shared/ui.js';
 import { apiFetch } from '../shared/api.js';
@@ -56,7 +58,7 @@ window.addEventListener('coffee:moka-draft', ({ detail }) => {
   currentAiSessionId = null;
   chatMessagesContainer.replaceChildren();
   aiChatWrapper.classList.remove('ai-sidebar-open');
-  useProfile.checked = false;
+  useProfile.checked = false; routine.checked = false;
   tastingDraft = true;
   welcome();
   chatInput.value = detail.slice(0, chatInput.maxLength);
@@ -68,6 +70,7 @@ window.addEventListener('coffee:moka-draft', ({ detail }) => {
   });
 });
 
+const routine = document.getElementById('ai-routine');
 const useProfile = document.getElementById('ai-use-profile');
 document.getElementById('ask-profile').addEventListener('click', () => {
   if (aiSending || chatInput.value.trim()) return;
@@ -78,7 +81,7 @@ document.getElementById('ask-profile').addEventListener('click', () => {
 });
 
 window.addEventListener('hashchange', () => {
-  if (location.hash !== '#/ai') useProfile.checked = false;
+  if (location.hash !== '#/ai') useProfile.checked = false; routine.checked = false;
   else requestAnimationFrame(sizeInput);
 });
 
@@ -115,7 +118,7 @@ if (newChatBtn) {
     currentAiSessionId = null;
     if (chatMessagesContainer) chatMessagesContainer.innerHTML = '';
     if (chatInput) chatInput.value = '';
-    useProfile.checked = false;
+    useProfile.checked = false; routine.checked = false;
     sizeInput();
     aiChatWrapper.classList.remove('ai-sidebar-open');
     loadAiSessions(false); // 'false' impede que o chat antigo seja aberto automaticamente
@@ -203,7 +206,7 @@ chatForm?.addEventListener('submit', async (e) => {
     const response = await fetch('/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ session_id: session, message: text, use_profile: useProfile.checked }),
+      body: JSON.stringify({ session_id: session, message: text, use_profile: useProfile.checked, use_routine: routine.checked, routine: routine.checked ? mokaGuide() : undefined }),
     });
     if (state.token !== token) return;
     if (response.status === 401) {
@@ -218,7 +221,7 @@ chatForm?.addEventListener('submit', async (e) => {
     }
     if (currentAiSessionId === session && token === state.token) {
       currentAiSessionId = data.session_id;
-      useProfile.checked = false;
+      useProfile.checked = false; routine.checked = false;
       appendChatMessage('user', text);
       appendChatMessage('assistant', data.response);
       chatInput.value = '';
@@ -384,7 +387,7 @@ async function selectAiSession(sessionId) {
   if (currentAiSessionId !== sessionId && chatInput.value.trim()) {
     if (!confirm('Descartar o rascunho e abrir esta conversa?')) return;
     chatInput.value = '';
-    useProfile.checked = false;
+    useProfile.checked = false; routine.checked = false;
     sizeInput();
   }
   currentAiSessionId = sessionId;
@@ -471,7 +474,7 @@ function resetChat() {
   welcome();
   sessionsListContainer?.replaceChildren();
   if (chatInput) chatInput.value = '';
-  useProfile.checked = false;
+  useProfile.checked = false; routine.checked = false;
   if (aiFeedback) aiFeedback.textContent = '';
   document.getElementById('ai-usage-summary').textContent = 'Consumo de hoje';
   document.getElementById('ai-usage-detail').textContent = '';

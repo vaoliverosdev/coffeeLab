@@ -224,7 +224,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.52" in sw
+    assert "coffee-lab-v18.53" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -948,6 +948,12 @@ def test_sensory_recommendations(monkeypatch):
                                    json={"message": "Sugestão?", "use_profile": enabled})
             assert response.is_success
         assert sent[0] == "Sugestão?"
+        assert client.post("/api/ai/chat", headers=auth, json={
+            "message": "Teste", "use_routine": True,
+            "routine": {"gear": ["Moedor"], "extra": ["ignorar"]},
+        }).is_success
+        assert 'Moedor' in sent[2] and 'ignorar' not in sent[2]
+        assert data["name"] in sent[2] and "privado" not in sent[2]
         assert "Clara" in sent[1] and "Cacau" in sent[1]
         assert "privado" not in sent[1] and "abacaxi" not in sent[1]
         client.put(f"/api/stock/{stock}", headers=auth,

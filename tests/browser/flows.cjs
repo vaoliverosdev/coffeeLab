@@ -266,6 +266,18 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   assert.equal(record.rating,4);
   assert.equal(record.notes,'Doce e equilibrado');
   assert.equal((await api('stock'))[0].current_quantity,105);
+  await page.evaluate(()=>location.hash='#/ai');
+  await page.click('#moka-open');
+  await page.waitForSelector('#moka-change',{timeout:6000});
+  await page.selectOption('#moka-taste','1');
+  assert.match(await page.innerText('#moka-test'),/Afine/);
+  await page.click('#moka-log');
+  assert.match(await page.innerText('#moka-results'),/Melhorou/);
+  await page.selectOption('#moka-variant','2');
+  await page.click('#moka-save');
+  await page.waitForFunction(()=>document.querySelector('#moka-status').textContent.includes('salva'),null,{timeout:5000});
+  assert.ok((await api('recipes')).some(r=>r.name.includes('mais grossa')));
+  assert.equal((await api('stock'))[0].current_quantity,105);
 });
 
 test('Guia da Moka, teclado, preferências, telas estreitas e acessibilidade', async t=>{

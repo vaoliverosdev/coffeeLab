@@ -38,6 +38,7 @@ function answers(data){
   }
   return result;
 }
+export function mokaGuide(){ return answers(read().saved); }
 export function preferredMethod(){
   return answers(read().saved).methods[0];
 }
