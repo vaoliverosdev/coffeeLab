@@ -247,6 +247,9 @@ async function refresh() {
         <small>+10 XP por preparo e +5 por degustação. Datas em UTC. A semana começa na segunda.</small>
         <p>Meus cafés favoritos · ${esc(d.favorites.join(' · ') || 'Marque uma estrela em Cafés')}</p>
       </details>
+      <details open><summary>Relatórios da Moka</summary>
+        <div class="studio-row">${btn('report-week','Semana')}${btn('report-month','Mês')}${btn('report-year','Ano')}</div>
+      </details>
       <details open><summary>Minha retrospectiva</summary>
         <div class="studio-row">${btn('lab-month','Este mês')}${btn('lab-year','Este ano')}</div>
       </details>`;
@@ -255,7 +258,10 @@ async function refresh() {
       popup('Meu perfil público',linkBox);
       shareLink(location.origin+'/?barista='+p.handle);
     };
-    for (const k of ['month','year']) el('lab-'+k).onclick = () => recap(d,k);
+    for (const k of ['week','month','year']) {
+      el('report-'+k).onclick = () => openReport(k);
+      if(k!=='week') el('lab-'+k).onclick = () => openReport(k,true,d);
+    }
     el('barista-info').onsubmit = async e => {
       e.preventDefault();
       const button = e.submitter;
@@ -353,16 +359,17 @@ function avatar() {
 function recap(d,k) {
   const c = artwork('Retrospectiva',true,(ctx,z,ink) => {
     const m = d[k];
-    el('lab-art').setAttribute('aria-label', (k==='year'?'Este ano':'Este mês')+
+    el('lab-art').setAttribute('aria-label', (k==='year'?'Este ano':k==='week'?'Esta semana':'Este mês')+
       ' · '+m.brews+' preparos · '+m.days+' dias ativos · '+m.tastes+' degustações');
-    const period = k === 'year' ? d.today.slice(0,4) : d.today.slice(5,7)+' / '+d.today.slice(0,4);
+    const period = k === 'year' ? d.today.slice(0,4) : k==='week' ?
+      'Semana de '+shortDay(m.start) : d.today.slice(5,7)+' / '+d.today.slice(0,4);
     function line(text,y,size,color=z) {
       ctx.fillStyle=color;
       ctx.font=`bold ${size}px sans-serif`;
       ctx.fillText(text,540,y,940);
     }
     line('Coffee Lab   /   '+period,256,48);
-    line(k === 'year' ? 'Meu ano em café' : 'Meu mês em café',405,101,'#fff9ed');
+    line(k === 'year' ? 'Meu ano em café' : k==='week'?'Semana em café':'Meu mês em café',405,101,'#fff9ed');
     ctx.save();
     ctx.translate(540,850);
     for(let i=0;i<18;i++) {
@@ -395,6 +402,11 @@ function recap(d,k) {
       ctx.fillText(caption,305+i*470,1500,396);
     }
     line('+'+(10*m.brews+5*m.tastes)+' XP NO PERÍODO',1650,48);
+    if(m.rated) {
+      line(fmt(m.score)+' / 5  ·  '+m.rated+' com nota',1760,46,'#fff9ed');
+      const top=m.methods[0];
+      if(top) line(top.name+'  ·  '+fmt(top.score)+' / 5 ('+top.n+')',1830,40);
+    }
   });
   el('lab-use').onclick = () => {
     const a = document.createElement('a');
@@ -402,4 +414,67 @@ function recap(d,k) {
     a.href=c.toDataURL();
     a.click();
   };
+}
+
+const shortDay = day => day.split('-').reverse().join('/');
+const fmt = n => n==null?'sem nota':n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+const evidence = n => n<3?'inicial':n<8?'moderada':'maior';
+function ranking(label,rows) {
+  if(!rows.length) return '';
+  return '<h3>'+label+'</h3><ol>'+rows.map(r=>'<li>'+esc(r.name)+' · '+fmt(r.score)+
+    '/5 · '+r.n+' com nota</li>').join('')+'</ol>';
+}
+function experiment(m) {
+  const top=m.methods[0];
+  if(!top) return 'Nesta semana, prepare o mesmo café duas vezes e dê uma nota a cada xícara para criar uma referência.';
+  const base=m.best[0];
+  const action=/cold brew/i.test(base.method || '')?'reduza a infusão em 30 minutos':'engrosse a moagem um clique';
+  const next=base.rating>=4?'Veja se consegue repetir a nota.':'Compare a doçura e dê outra nota.';
+  return 'Melhor média por método · '+top.name+' ('+fmt(top.score)+'/5). Confiança '+evidence(top.n)+
+    ' pela quantidade de avaliações. Nesta semana, repita o preparo #'+base.id+
+    (base.rating>=4?' sem mudar a receita. ':' e '+action+', mantendo o restante igual. ')+next;
+}
+async function openReport(k,story=false,fallback=null) {
+  popup('Moka · Relatório','<p id="report-loading" role="status">Lendo seus preparos…</p>');
+  const marker=el('report-loading'), token=state.token;
+  const active=()=>dialog.open && marker.isConnected && token===state.token;
+  let m;
+  try { m=await apiFetch('/api/studio/reports/'+k); }
+  catch {
+    if(!active()) return;
+    if(story && fallback) return recap(fallback,k);
+    marker.textContent='Não consegui consultar o relatório. Feche e tente novamente.';
+    return;
+  }
+  if(!active()) return;
+  const share=()=>recap({today:m.end,[k]:m},k);
+  if(story) return share();
+  const trend=m.previous!=null && m.score!=null ?
+    ' · '+(m.score>m.previous?'+':'')+fmt(m.score-m.previous)+' em relação ao intervalo anterior de mesma duração ('+
+      fmt(m.previous)+'/5 em '+m.previous_n+' avaliações).' : ' · Sem notas suficientes para comparar os dois intervalos.';
+  const dims=['Aroma','Acidez','Corpo','Doçura','Finalização'];
+  popup('Moka · '+({week:'Semana',month:'Mês',year:'Ano'})[k],
+    '<section id="moka-report"><p>'+shortDay(m.start)+' a '+shortDay(m.end)+'</p><h3>'+m.brews+
+    ' preparos · '+m.tastes+' degustações</h3><p>'+ (m.rated?fmt(m.score)+'/5 em '+m.rated+' avaliações':'Sem preparos avaliados')+
+    trend+'</p><article><h3>Teste da semana</h3><p>'+esc(experiment(m))+'</p></article>'+
+    (m.best.length?'<h3>Melhores preparos</h3>'+m.best.map(r=>'<p>#'+r.id+' · '+esc(r.coffee || 'Café')+
+      ' · '+esc(r.method || shortDay(r.day))+' · '+r.rating+'/5</p>').join(''):'')+
+    '<h3>Evolução sensorial</h3>'+(m.series.length?
+    '<p>Intensidade média de 1 a 10 nos períodos com degustações. Uma intensidade maior não indica preferência.</p>'+
+    '<label>Atributo<select id="report-dim">'+dims.map(v=>'<option>'+v+'</option>').join('')+'</select></label>'+
+    '<div id="report-bars" aria-live="polite"></div>':'<p>Registre uma degustação no diário para acompanhar as intensidades.</p>')+
+    ranking('Métodos',m.methods)+ranking('Origens',m.origins)+ranking('Processos',m.processes)+
+    '<small>Até cinco por categoria. Origem e processo usam o cadastro atual. A confiança indica volume de avaliações (1–2, 3–7 ou 8+), sem garantia estatística.</small>'+
+    btn('report-share','Criar retrospectiva em PNG')+'</section>');
+  el('report-share').onclick=share;
+  if(!m.series.length) return;
+  const select=el('report-dim');
+  select.onchange=()=>{
+    el('report-bars').innerHTML=m.series.map(b=>{
+      const score=b.scores[select.selectedIndex];
+      const label=k==='year'?shortDay(b.day).slice(3):shortDay(b.day).slice(0,5);
+      return '<div>'+label+' ('+b.n+')<meter aria-label="'+label+'" min="0" max="10" value="'+score+'"></meter>'+fmt(score)+'</div>';
+    }).join('');
+  };
+  select.onchange();
 }

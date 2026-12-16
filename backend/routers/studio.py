@@ -4,7 +4,9 @@ import base64
 from collections import Counter
 from datetime import timedelta
 from secrets import token_urlsafe
-from typing import Annotated
+from typing import Annotated, Literal
+
+from backend.services.reports import report
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -90,6 +92,12 @@ async def public(handle: str, db: Database, response: Response, token: Token):
     if not p:
         raise HTTPException(404, "Perfil indisponível.")
     return card(p)
+
+
+@router.get("/reports/{period}")
+async def private_report(period: Literal["week", "month", "year"], db: Database, token: Token):
+    user = await get_current_user(db, token=token)
+    return report(db, user.id, brew_day(utc_now()), period)
 
 
 @router.get("/me")

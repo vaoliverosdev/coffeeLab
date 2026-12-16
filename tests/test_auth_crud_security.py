@@ -224,7 +224,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.53" in sw
+    assert "coffee-lab-v18.54" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -939,6 +939,12 @@ def test_sensory_recommendations(monkeypatch):
                 assert not profile(auth)["preferred_roast"]
         result = profile(auth)
         assert result["avg_aroma"] == 7.5
+        for period in ("week", "month", "year"):
+            path = "/api/studio/reports/" + period
+            report = client.get(path, headers=auth).json()
+            assert report["score"] == 4.5 and report["best"][0]["rating"] == 5
+            assert report["series"][-1]["scores"][0] == 7.5
+            assert client.get(path, headers=other).json()["best"] == []
         assert result["note_counts"] == {"Mel": 2, "Cacau": 2}
         assert result["preferred_roast"] == "Clara"
         assert result["recommended_coffee"] == data["name"]

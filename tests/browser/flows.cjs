@@ -279,6 +279,12 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   assert.ok((await api('recipes')).some(r=>r.name.includes('mais grossa')));
   await page.click('#moka-lab form button');
   await page.evaluate(()=>location.hash='#/profile');
+  await page.click('#report-week');
+  await page.waitForSelector('#moka-report');
+  assert.match(await page.innerText('#moka-report'),/4\/5/);
+  await page.click('#report-share');
+  await page.waitForSelector('#lab-art');
+  await page.click('#lab-close');
   for(const period of ['month','year']){
     await page.click('#lab-'+period,{timeout:7000});
     const preview=()=>page.locator('#lab-art').evaluate(c=>c.toDataURL());
