@@ -1636,3 +1636,17 @@ html.coffee-lab-mobile #notifications-mark-read {flex:none}
   color:var(--text);
   background:var(--surface-raised);
 }
+
+/* O tema muda em um único quadro, sem misturar cores dos dois modos. */
+html.theme-switching *,html.theme-switching *::before,html.theme-switching *::after {
+  transition:none!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  html:root body *,html:root body *::before,html:root body *::after,
+  html.coffee-lab-mobile #app .sidebar {
+    transition:none!important;
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    scroll-behavior:auto!important;
+  }
+}

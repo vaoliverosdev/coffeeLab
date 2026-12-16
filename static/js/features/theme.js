@@ -19,7 +19,9 @@ function toggleTheme() {
   const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
 
   // Aplica o tema visual
+  root.classList.add('theme-switching');
   root.setAttribute('data-theme', newTheme);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.remove('theme-switching')));
   localStorage.setItem('coffeelab-theme', newTheme);
 
   // Redesenha os gráficos com as cores do novo tema se estiver na página de estatísticas.
