@@ -36,10 +36,14 @@ export function coldPlan(recipe) {
       <option value="-1">Desativados</option><option value="0">Só na filtragem</option>
       <option value="1">A cada hora</option><option value="2">A cada 2 horas</option>
       <option value="4">A cada 4 horas</option></select></label>
-    <label class="ice-notify"><input type="checkbox" id="ice-quiet" checked> Silenciar andamento das 22h às 7h</label>
-    <small>O aviso final toca mesmo no período silencioso.</small>
+    <div id="ice-quiet-options" hidden><label class="ice-notify"><input type="checkbox" id="ice-quiet" checked> Silenciar andamento das 22h às 7h</label>
+    <small>O aviso de filtragem continua ativo nesse período.</small></div>
     <small>Ative o push nas notificações para receber com o app fechado. O café sai do estoque ao iniciar.</small>`;
 }
+
+document.addEventListener('change', event=>{
+  if (event.target.id === 'ice-notify') el('ice-quiet-options').hidden = +event.target.value <= 0;
+});
 
 export function updateEnd() {
   const start = Date.parse(el('ice-start').value);
@@ -100,7 +104,7 @@ function tick() {
       if (node.dataset.phase !== String(phase)) {
         node.dataset.phase = phase;
         node.querySelector('.ice-face').innerHTML = mascot(phase);
-        node.querySelector('.ice-caption').textContent = ['Restantes · em infusão','Restantes · mais da metade','Tempo de infusão concluído'][phase];
+        node.querySelector('.ice-caption').textContent = ['Restantes · em infusão','Restantes · segunda metade','Tempo de infusão concluído'][phase];
       }
     }
   }
