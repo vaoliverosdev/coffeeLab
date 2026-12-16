@@ -109,10 +109,13 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Push messages have no payload. Store only opted-in due times, never coffee or user data.
+function normalizeReminder(value) {
+    return typeof value === "number" ? {time:value,due:value} : value;
+}
 const reminders = '/__cold_times__';
 self.addEventListener('message', event => {
     if (event.data?.type !== 'cold-times') return;
-    const dates = event.data.dates.filter(d=>Number.isFinite(d.time) && d.time>Date.now());
+    const dates = event.data.dates.map(normalizeReminder).filter(d=>Number.isFinite(d.time) && d.time>Date.now());
     event.waitUntil(caches.open('cold-reminders').then(cache =>
         cache.put(reminders, new Response(JSON.stringify(dates)))));
 });
@@ -123,7 +126,7 @@ self.addEventListener("push", event => {
         try {
             const cache = await caches.open('cold-reminders');
             const entry = await cache.match(reminders);
-            const dates = entry ? await entry.json() : [];
+            const dates = entry ? (await entry.json()).map(normalizeReminder) : [];
             const now = Date.now();
             const pending = dates.filter(d=>d.time<=now+5000 && d.time>=now-300000);
             const future = dates.filter(d=>d.time>now+5000);

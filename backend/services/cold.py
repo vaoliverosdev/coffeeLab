@@ -3,6 +3,7 @@ from datetime import timedelta, timezone
 from sqlalchemy.exc import IntegrityError
 
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from backend.cold_schemas import StartCold
 from backend.config import utc_now
 from backend.inventory import record_movement
 from backend.models import BrewSnapshot, Coffee, ColdBatch, Extraction, Recipe, Stock, StockAudit

@@ -87,7 +87,7 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   assert.equal((await api('stock'))[0].current_quantity,150);
   assert.deepEqual(await api('extractions'),[]);
   assert.equal((await api('cold')).length,1);
-  assert.ok(await page.locator('.ice-card img').evaluate(el=>el.naturalWidth>0));
+  assert.ok(await page.locator('#cold-active .ice-card svg.ice-moka').evaluate(el=>el.getBoundingClientRect().width>0));
   const context = page.context();
   await page.close();
 
@@ -97,7 +97,7 @@ test('Cold Brew overnight, offline finish, two tabs and account isolation', asyn
   await resume.goto(base + '/#/dashboard');
   await resume.waitForSelector('[data-finish]');
   assert.match(await resume.innerText('.ice-card'),/Hora de filtrar/);
-  assert.ok(await resume.locator('.ice-card').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  assert.ok(await resume.locator('#cold-active .ice-card').evaluate(el=>el.scrollWidth<=el.clientWidth));
   const tab = await resume.context().newPage();
   await tab.goto(base+'/#/dashboard');
   let deliveries = 0;
