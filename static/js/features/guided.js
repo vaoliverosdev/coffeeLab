@@ -116,6 +116,7 @@ el('resume-brew').onclick = () => {
 };
 el('water-add').onclick = () => {
   el('guided-water').value = Math.min(10000, Number(el('guided-water').value) + 50);
+  el('water-hint').textContent='Meta ajustada manualmente';
   remember();
 };
 el('copy-water').onclick = () => {
@@ -261,8 +262,7 @@ function openGuided(r, restore) {
   previousFocus=document.activeElement;
   durations = restore?.durations || {};
   checkpoints = restore?.checkpoints || [];
-  el('brew-settings').open=false;
-  el('guided-mode-modal').querySelector?.('.modal-body')?.scrollTo(0,0);
+  showClock();
   loadPreferences();
   stageStartMs = restore?.stageStartMs || 0;
   finishedAt = restore?.finishedAt || null;
@@ -335,6 +335,18 @@ function openGuided(r, restore) {
   el('btn-guided-playpause').focus();
 }
 
+function stageLabel(recipe,index) {
+  const raw=recipe.steps[index];
+  if(cold(recipe)) return parseStep(raw).text;
+  const label=scaledStep(raw,recipe);
+  if(durations[index]===undefined) return label;
+  const step=parseStep(label);
+  // Keep the recipe and its history unchanged. Only the session timer changes.
+  const seconds=durations[index];
+  if(step.grams==null && !seconds) return step.text;
+  return encodeStep({...step,seconds});
+}
+
 function updateGuidedStepsDisplay() {
   const r = activeRecipeForExtraction;
   if (!r) return;
@@ -354,10 +366,9 @@ function updateGuidedStepsDisplay() {
   syncBrewControls();
   renderStageTime(accumulatedMs + (isTimerRunning ? Date.now() - startedAt : 0));
   if (currentStepIndex < steps.length) {
-    document.getElementById('guided-step-indicator').innerText = cold(r)
-      ? parseStep(steps[currentStepIndex]).text : scaledStep(steps[currentStepIndex], r);
+    document.getElementById('guided-step-indicator').innerText = stageLabel(r,currentStepIndex);
     if (currentStepIndex + 1 < steps.length) {
-      document.getElementById('guided-next-step-text').innerText = cold(r) ? parseStep(steps[currentStepIndex + 1]).text : scaledStep(steps[currentStepIndex + 1], r);
+      document.getElementById('guided-next-step-text').innerText = stageLabel(r,currentStepIndex + 1);
     } else {
       document.getElementById('guided-next-step-text').innerText = 'Finalizar Extração';
     }
@@ -659,6 +670,8 @@ el('stage-apply').onclick=()=>{
   if(!activeRecipeForExtraction || cold(activeRecipeForExtraction) || !input.reportValidity()) return;
   const seconds=Number(input.value);
   durations[currentStepIndex]=seconds;
+  if(activeRecipeForExtraction.steps?.[currentStepIndex])
+    el('guided-step-indicator').innerText=stageLabel(activeRecipeForExtraction,currentStepIndex);
   stageSignalled=false;
   renderGuidedTime();
   el('stage-feedback').textContent=seconds?'Meta ajustada para '+seconds+' s desde o início da etapa.':'Alerta removido desta etapa.';
@@ -709,3 +722,13 @@ el('brew-stars').onclick=event=>{
   paintStars();
   remember();
 };
+
+el('brew-settings').addEventListener('toggle',()=>{
+  if(el('brew-settings').open) el('brew-settings').scrollIntoView({block:'nearest'});
+});
+el('guided-mode-modal').addEventListener('keydown',event=>{
+  if(event.key==='Escape' && !document.fullscreenElement && !savingExtraction) {
+    event.preventDefault();
+    el('btn-close-guided').click();
+  }
+});

@@ -227,6 +227,7 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   await page.click('#brew-settings summary');
   await page.fill('#stage-seconds','60');
   await page.click('#stage-apply');
+  assert.match(await page.innerText('#guided-step-indicator'),/60 s/);
   await page.check('#brew-left');
   await page.click('#btn-guided-next');
   assert.equal(await page.inputValue('#guided-water'),'240');
