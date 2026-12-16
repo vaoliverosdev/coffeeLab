@@ -221,7 +221,9 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   assert.equal(await page.inputValue('#brew-grams'),'15');
   assert.equal((await api('stock'))[0].current_quantity,120);
   await page.click('#brew-bean button');
+  await checkScreen(page,'#lab-dialog');
   await page.click('#brew-confirm');
+  await checkScreen(page,'#guided-mode-modal');
   await page.click('#btn-guided-playpause');
   assert.equal(await page.inputValue('#guided-water'),'45');
   await page.click('#brew-settings summary');
@@ -251,6 +253,7 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   await page.setViewportSize({width:390,height:800});
   await page.click('#btn-guided-next');
   await page.click('#brew-stars [data-score="4"]');
+  await checkScreen(page,'#guided-review');
   await page.fill('#guided-notes','Doce e equilibrado');
   await page.click('#copy-water');
   await page.click('#guided-review [value=save]');
@@ -328,4 +331,39 @@ test('Guia da Moka, teclado, preferências, telas estreitas e acessibilidade', a
     assert.ok(await page.locator('.topbar').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   }
   assert.deepEqual(await api('extractions'),[]);
+});
+
+async function checkScreen(page,selector){
+  if(!await page.evaluate(()=>Boolean(window.axe))) await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+  const issues=await page.evaluate(async selector=>{
+    const node=document.querySelector(selector);
+    const report=await window.axe.run(node,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});
+    const problems=report.violations.map(v=>[v.id,v.nodes.map(n=>n.target)]);
+    if(node.scrollWidth>node.clientWidth+2) problems.push(['overflow',node.clientWidth,node.scrollWidth]);
+    return problems;
+  },selector);
+  console.log('Audit',selector,JSON.stringify(issues));
+  return issues;
+}
+test('Revisão mobile das telas da fase 8',async t=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  page.setDefaultTimeout(12000);
+  await account(page,'mobileaudit');
+  const problems=[];
+  for(const name of ['dashboard','coffees','recipes','stock','extractions','sensory','profile','ai','stats','inbox','community','discover','explorer','beverages']){
+    await page.goto(base+'/#/'+name);
+    const sel='#view-'+name;
+    await page.waitForSelector(sel+'.active');
+    await page.waitForFunction(()=>document.querySelector('#view-loading').hidden);
+    problems.push(...await checkScreen(page,sel));
+    if(['coffees','recipes'].includes(name)){
+      const type=name.slice(0,-1);
+      await page.click('#btn-add-'+type);
+      problems.push(...await checkScreen(page,'#'+type+'-modal'));
+      await page.keyboard.press('Escape');
+    }
+  }
+  assert.deepEqual(problems,[]);
 });
