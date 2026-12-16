@@ -455,12 +455,16 @@ html.coffee-lab-mobile .toolbar select,
 html.coffee-lab-mobile .toolbar button,
 html.coffee-lab-mobile input,
 html.coffee-lab-mobile select,
-html.coffee-lab-mobile textarea,
+html.coffee-lab-mobile textarea {
+  min-height: var(--touch) !important;
+  font-size: var(--type-body) !important;
+}
+
 html.coffee-lab-mobile .btn,
 html.coffee-lab-mobile .btn-sm,
 html.coffee-lab-mobile .icon-btn,
 html.coffee-lab-mobile .nav-link {
-  min-height: 42px !important;
+  min-height: var(--touch) !important;
   font-size: .95rem !important;
 }
 
@@ -507,7 +511,7 @@ html.coffee-lab-mobile .coffee-card-actions .btn,
 html.coffee-lab-mobile .coffee-card-actions .btn-sm,
 html.coffee-lab-mobile .coffee-card-actions .btn-danger-text {
   width: 100% !important;
-  min-height: 42px !important;
+  min-height: var(--touch) !important;
   font-size: .92rem !important;
   white-space: normal !important;
 }
@@ -563,13 +567,13 @@ html.coffee-lab-mobile .recipe-toolbar input {
 }
 
 html.coffee-lab-mobile .recipe-toolbar select {
-  min-height: 42px !important;
+  min-height: var(--touch) !important;
 }
 
 html.coffee-lab-mobile .recipe-toolbar .icon-btn {
   width: 42px !important;
   min-width: 42px !important;
-  min-height: 42px !important;
+  min-height: var(--touch) !important;
 }
 
 html.coffee-lab-mobile .stock-table,
@@ -722,7 +726,7 @@ html.coffee-lab-mobile .stock-actions-cell .btn,
 html.coffee-lab-mobile .coffee-card-actions .btn,
 html.coffee-lab-mobile .coffee-card-actions .btn-sm,
 html.coffee-lab-mobile .coffee-card-actions .btn-danger-text {
-  min-height: 40px !important;
+  min-height: var(--touch) !important;
   padding: 8px 10px !important;
   font-size: .9rem !important;
   line-height: 1.15 !important;
@@ -763,7 +767,7 @@ html.coffee-lab-mobile .flavor-grid {
 }
 
 html.coffee-lab-mobile .flavor-btn {
-  min-height: 40px !important;
+  min-height: var(--touch) !important;
   padding: 8px 10px !important;
   font-size: .88rem !important;
 }
