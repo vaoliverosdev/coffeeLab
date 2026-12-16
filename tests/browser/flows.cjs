@@ -280,8 +280,8 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   await page.check('#ai-routine');
   await page.check('#ai-use-profile');
   await page.fill('#ai-chat-input','Teste de permissões');
-  await page.click('#ai-chat-form button');
-  await page.waitForFunction(()=>!document.querySelector('#ai-routine').disabled);
+  await page.locator('#ai-chat-form').evaluate(form=>form.requestSubmit());
+  await page.waitForFunction(()=>window.testConsent && !document.querySelector('#ai-routine').disabled);
   const sent=await page.evaluate(()=>window.testConsent);
   assert.ok(sent?.use_profile && sent?.use_routine,await page.innerText('#ai-feedback'));
   assert.equal(await page.isChecked('#ai-routine'),false);
