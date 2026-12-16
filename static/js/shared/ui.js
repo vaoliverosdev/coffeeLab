@@ -137,7 +137,7 @@ const dialogs = [];
 document.querySelectorAll('.modal-overlay').forEach((modal) => {
   const close = modal.querySelector('.modal-close');
   if (!close) return;
-  close.setAttribute('aria-label', 'Fechar');
+  if (!close.hasAttribute('aria-label')) close.setAttribute('aria-label', 'Fechar');
   const title = modal.querySelector('h1,h2,h3,h4');
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
@@ -152,10 +152,15 @@ document.querySelectorAll('.modal-overlay').forEach((modal) => {
     if (open && index === -1) {
       trigger = document.activeElement;
       dialogs.push(modal);
+      if (['coffee-modal','recipe-modal'].includes(modal.id)) document.getElementById('app').inert=true;
       close.focus({ preventScroll: true });
     } else if (!open && index !== -1) {
       dialogs.splice(index, 1);
-      if (index === dialogs.length) trigger?.focus();
+      if (['coffee-modal','recipe-modal'].includes(modal.id)) {
+        document.getElementById('app').inert=dialogs.some(d=>['coffee-modal','recipe-modal','guided-mode-modal'].includes(d.id));
+      }
+      if (index === dialogs.length && trigger?.isConnected) trigger.focus({preventScroll:true});
+      trigger=null;
     }
   }).observe(modal, { attributes: true, attributeFilter: ['class', 'style'] });
 });
