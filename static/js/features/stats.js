@@ -114,8 +114,8 @@ function renderCoffeeActivityCalendar(countsByDay, date) {
   container.innerHTML = days
     .map((day) => {
       const label = day.date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', timeZone: 'UTC' });
-      const title = `${label}: ${day.count} café(s)`;
-      return `<div class="coffee-day-cell ${day.count ? `level-${day.level}` : 'empty'}" data-count="${day.count || ''}" title="${title}">${day.date.getUTCDate()}</div>`;
+      const title = `${label}: ${day.count} ${day.count===1?'café':'cafés'}`;
+      return `<div class="coffee-day-cell ${day.count ? `level-${day.level}` : 'empty'}" data-count="${day.count || ''}" title="${title}"><span aria-hidden="true">${day.date.getUTCDate()}</span><span class="lab-sr">${title}</span></div>`;
     })
     .join('');
 }

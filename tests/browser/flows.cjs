@@ -371,6 +371,8 @@ test('Revisão mobile das telas da fase 8',async t=>{
     await page.goto(base+'/#/'+name);
     const sel='#view-'+name;
     await page.waitForSelector(sel+'.active');
+    const ready={profile:'#barista-info',stats:'.coffee-day-cell',discover:'#discovery-tabs button'};
+    if(ready[name]) await page.waitForSelector(ready[name],{state:'attached'});
     await page.waitForFunction(()=>document.querySelector('#view-loading').hidden);
     for(const theme of ['dark','light']){
       await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
@@ -379,7 +381,10 @@ test('Revisão mobile das telas da fase 8',async t=>{
     if(['coffees','recipes'].includes(name)){
       const type=name.slice(0,-1);
       await page.click('#btn-add-'+type);
-      problems.push(...await checkScreen(page,'#'+type+'-modal'));
+      for (const theme of ['dark','light']){
+        await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+        problems.push(...await checkScreen(page,'#'+type+'-modal'));
+      }
       await page.keyboard.press('Escape');
     }
   }

@@ -94,12 +94,12 @@
 .calendar-summary-pill { padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
 .coffee-activity-calendar { display: grid; grid-template-columns: repeat(7, minmax(28px, 1fr)); gap: 8px; }
 .coffee-day-cell { min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); display: flex; align-items: center; justify-content: center; color: var(--text-secondary); font-size: 12px; position: relative; overflow: hidden; }
-.coffee-day-cell::after { content: attr(data-count); position: absolute; right: 6px; bottom: 4px; font-size: 10px; opacity: .78; }
-.coffee-day-cell.empty { opacity: .35; }
-.coffee-day-cell.level-1 { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+.coffee-day-cell::after { content: attr(data-count); position: absolute; right: 6px; bottom: 4px; font-size: 10px; font-weight: 650; }
+.coffee-day-cell.empty { color:var(--text-secondary); background:var(--surface-raised); border-style:dashed; }
+.coffee-day-cell.level-1 { color:var(--text); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
 .coffee-day-cell.level-2 { background: color-mix(in srgb, var(--accent) 34%, var(--surface)); color: var(--text); }
-.coffee-day-cell.level-3 { background: color-mix(in srgb, var(--accent-2) 52%, var(--surface)); color: #fff; }
-.coffee-day-cell.level-4 { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 10px 24px var(--glow); }
+.coffee-day-cell.level-3 { background: #94532b; color: #fff; }
+.coffee-day-cell.level-4 { background: #502719; color: #fff; box-shadow: 0 10px 24px var(--glow); }
 
 /* Modais de Cobertura Overlay */
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 20px; backdrop-filter: blur(4px); }
