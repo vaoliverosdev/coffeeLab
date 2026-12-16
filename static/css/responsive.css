@@ -1627,3 +1627,12 @@ html.coffee-lab-mobile #notifications-mark-read {flex:none}
 #view-profile #studio details :is(label,p,div:not(.lab-level)) {color:var(--text)}
 #discovery-tabs button:not([aria-pressed=true]) {color:var(--text);min-height:44px}
 #discovery-tabs button[aria-pressed=true] {min-height:44px}
+
+#view-profile .profile-card,#view-explorer .card,#discovery-tabs {
+  color:var(--text);
+  background:var(--surface-raised);
+}
+#discovery-tabs button[aria-pressed=false] {
+  color:var(--text);
+  background:var(--surface-raised);
+}

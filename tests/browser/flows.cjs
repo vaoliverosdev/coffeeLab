@@ -341,8 +341,9 @@ async function checkScreen(page,selector){
   if(!await page.evaluate(()=>Boolean(window.axe))) await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
   const issues=await page.evaluate(async selector=>{
     const node=document.querySelector(selector);
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const report=await window.axe.run(node,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});
-    const problems=report.violations.map(v=>[v.id,v.nodes.map(n=>n.target)]);
+    const problems=report.violations.map(v=>[v.id,v.nodes[0].failureSummary,v.nodes.map(n=>n.target)]);
     if(node.scrollWidth>node.clientWidth+2) problems.push(['overflow',node.clientWidth,node.scrollWidth]);
     return problems;
   },selector);
