@@ -1610,3 +1610,15 @@ html.coffee-lab-mobile .topbar .icon-btn {width:44px!important;height:44px!impor
   .quick-nav a.active,#ritual-options label:has(:checked) {outline:2px solid Highlight;outline-offset:-3px}
   :is(a,button,input,textarea,select):focus-visible {outline:3px solid Highlight!important}
 }
+
+/* No celular, o painel acompanha a largura da barra, não a posição do sino. */
+html.coffee-lab-mobile .notification-wrapper {position:static}
+html.coffee-lab-mobile #notifications-panel:not(.hidden) {
+  top:calc(100% + 4px);
+  right:12px!important;
+  width:min(360px,calc(100% - 24px));
+  max-height:min(500px,calc(100dvh - 92px));
+  overflow-x:hidden;
+}
+html.coffee-lab-mobile .notifications-header>div {min-width:0}
+html.coffee-lab-mobile #notifications-mark-read {flex:none}

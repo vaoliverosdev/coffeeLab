@@ -357,8 +357,12 @@ test('Revisão mobile das telas da fase 8',async t=>{
   const api=await account(page,'mobileaudit');
   await page.waitForSelector('#ritual-start');
   await page.click('#notifications-toggle');
-  const bounds=await page.locator('#notifications-panel').boundingBox();
-  assert.ok(bounds && bounds.x>=0 && bounds.x+bounds.width<=361);
+  await page.waitForSelector('#notifications-panel');
+  for(const width of [320,390,820,360]){
+    await page.setViewportSize({width,height:740});
+    const bounds=await page.locator('#notifications-panel').boundingBox();
+    assert.ok(bounds && bounds.x>=0 && bounds.x+bounds.width<=width+1,JSON.stringify({width,bounds}));
+  }
   await page.keyboard.press('Escape');
   assert.equal(await page.getAttribute('#notifications-toggle','aria-expanded'),'false');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'notifications-toggle');
