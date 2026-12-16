@@ -353,6 +353,8 @@ function avatar() {
 function recap(d,k) {
   const c = artwork('Retrospectiva',true,(ctx,z,ink) => {
     const m = d[k];
+    el('lab-art').setAttribute('aria-label', (k==='year'?'Este ano':'Este mês')+
+      ' · '+m.brews+' preparos · '+m.days+' dias ativos · '+m.tastes+' degustações');
     const period = k === 'year' ? d.today.slice(0,4) : d.today.slice(5,7)+' / '+d.today.slice(0,4);
     function line(text,y,size,color=z) {
       ctx.fillStyle=color;
@@ -368,7 +370,7 @@ function recap(d,k) {
       ctx.strokeStyle = i%3 ? z : '#fff9ed';
       ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.ellipse(0,0,630-i*14,194+i*7,0,Math.PI*2);
+      ctx.ellipse(0,0,630-i*14,194+i*7,0,0,Math.PI*2);
       ctx.stroke();
     }
     ctx.restore();

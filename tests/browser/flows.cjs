@@ -277,6 +277,19 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   await page.click('#moka-save');
   await page.waitForFunction(()=>document.querySelector('#moka-status').textContent.includes('salva'),null,{timeout:5000});
   assert.ok((await api('recipes')).some(r=>r.name.includes('mais grossa')));
+  await page.click('#moka-lab form button');
+  await page.evaluate(()=>location.hash='#/profile');
+  for(const period of ['month','year']){
+    await page.click('#lab-'+period,{timeout:7000});
+    const preview=()=>page.locator('#lab-art').evaluate(c=>c.toDataURL());
+    const original=await preview();
+    await page.selectOption('#lab-palette',{index:2});
+    assert.ok(original!==await preview());
+    const [download]=await Promise.all([page.waitForEvent('download',{timeout:6000}),page.click('#lab-use')]);
+    assert.equal(download.suggestedFilename(),'Coffee-Lab-'+period+'.png');
+    assert.equal(await download.failure(),null);
+    await page.click('#lab-close');
+  }
   assert.equal((await api('stock'))[0].current_quantity,105);
 });
 
