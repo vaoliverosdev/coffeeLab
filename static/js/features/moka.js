@@ -48,7 +48,7 @@ function suggestion(stock, history, guide, publicRecipes) {
   return choices.sort((a,b)=>b.score-a.score);
 }
 
-function diagnose(e,bitter,variable) {
+function diagnose(e,bitter) {
   const cold = !!e.cold_result || e.recipe?.method==='Cold Brew';
   const secs = cold ? 1800 : e.recipe?.method==='Espresso' ? 2 : 10;
   const amount = cold ? '30 min' : secs+' s';
@@ -58,19 +58,25 @@ function diagnose(e,bitter,variable) {
     moagem: bitter ? 'Engrosse a moagem um clique para reduzir a extração.' : 'Afine a moagem um clique para aumentar a extração.',
     tempo: (bitter?'Encurte':'Prolongue')+' o contato em '+amount+' para '+(bitter?'reduzir':'aumentar')+' a extração.',
   };
+  const nextTime = e.total_time + (bitter ? -secs : secs);
+  if (!e.total_time || nextTime < (cold ? 900 : 1) || (cold && nextTime > 172800)) delete changes.tempo;
   if (!cold && temp>=80 && temp<=98)
     changes.temperatura = 'Passe de '+temp+' para '+(temp+(bitter?-2:2))+' °C para '+(bitter?'extrair menos':'favorecer a extração')+'.';
-  if (water>0 && e.recipe?.method!=='Espresso')
+  if (water>=11 && water*(bitter?0.95:1.05)<=10000 && e.recipe?.method!=='Espresso')
     changes.proporção = 'Com a mesma dose, use '+Math.round(water*(bitter?0.95:1.05))+' g de água em vez de '+water+' g para '+(bitter?'limitar':'aumentar')+' a extração.';
   return changes;
 }
 
-function render([stock,history,community]) {
+function render([stock,history,community], source) {
+  if(source) history=history.filter(e=>e.id===source.id);
   const guide = mokaGuide();
   const list = suggestion(stock,history,guide,community?.recipes || []);
   const key = 'moka-tests-v1-'+state.user.id;
   let results = [];
-  try { results = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+  try {
+    const saved=JSON.parse(localStorage.getItem(key) || '[]');
+    if(Array.isArray(saved)) results=saved.filter(v=>typeof v==='string').slice(0,20);
+  } catch {}
   const select = (label,id,items) => '<label>'+label+'<select id="'+id+'">'+items.map((s,i)=>'<option value="'+i+'">'+esc(s)+'</option>').join('')+'</select></label>';
   content.innerHTML = '<h3>Próxima xícara</h3>'+(list.length ?
     select('Café e receita','moka-pick',list.map(({bean,recipe:r})=>bean.coffee.name+' · '+r.name+(r.description?' · Comunidade':'')))+
@@ -84,7 +90,7 @@ function render([stock,history,community]) {
     '<div id="moka-options"></div><p id="moka-test"></p>'+
     select('Depois de testar','moka-result',['Melhorou','Igual','Piorou'])+
     '<button id="moka-log">Registrar resultado neste aparelho</button><p id="moka-results"></p>' :
-    '<p>Finalize um preparo para testar um ajuste por vez.</p>');
+    '<p>Não encontrei um preparo para analisar. Confira seu histórico.</p>');
   if(list.length) {
     let draft;
     function preview(){
@@ -129,8 +135,8 @@ function render([stock,history,community]) {
   const show=()=>byId('moka-results').textContent=results.slice(0,5).join('\n');
   show();
   byId('moka-log').onclick=()=>{
-    const result='#'+history[byId('moka-brew').selectedIndex].id+' · '+byId('moka-result').selectedOptions[0].text+' · '+byId('moka-test').textContent;
-    const next=[result,...results].slice(0,20);
+    const result=new Date().toLocaleDateString('pt-BR')+' · #'+history[byId('moka-brew').selectedIndex].id+' · '+byId('moka-result').selectedOptions[0].text+' · '+byId('moka-test').textContent;
+    const next=[result,...results.filter(r=>r!==result)].slice(0,20);
     try { localStorage.setItem(key,JSON.stringify(next)); results=next; show(); }
     catch { byId('moka-results').textContent='O navegador não permitiu salvar.'; }
   };
@@ -139,13 +145,17 @@ function render([stock,history,community]) {
 let revision=0;
 lab.onclose=()=>{ revision++; content.replaceChildren(); };
 window.addEventListener('coffee:logout',()=>lab.close());
-byId('moka-open').onclick=async()=>{
+byId('moka-open').onclick=()=>openLab();
+window.addEventListener('coffee:diagnose',event=>openLab(event.detail));
+async function openLab(source){
+  if(lab.open) return;
+  if(source && !Number.isSafeInteger(source.id)) return;
   const id=++revision;
   lab.showModal();
   content.textContent='Consultando seus preparos…';
   try {
-    const data=await Promise.all([apiFetch('/api/stock'),apiFetch('/api/extractions?limit=20'),
+    const data=await Promise.all([apiFetch('/api/stock'),apiFetch(source ? '/api/extractions?extraction_id='+source.id : '/api/extractions?limit=20'),
       apiFetch('/api/community/discover?q=').catch(()=>null)]);
-    if(id===revision && lab.open) render(data);
+    if(id===revision && lab.open) render(data,source);
   } catch { if(id===revision) content.textContent='Não consegui consultar seus dados. Abra de novo para tentar.'; }
 };

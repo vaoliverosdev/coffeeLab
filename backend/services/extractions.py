@@ -26,7 +26,7 @@ from backend.schemas import (
 from backend.services.errors import ServiceError
 
 
-def get_extractions(db: Session, user_id: int, limit, offset):
+def get_extractions(db: Session, user_id: int, limit, offset, extraction_id=None):
     extractions = (
         db.query(Extraction, ExtractionReceipt.deducted)
         .outerjoin(
@@ -38,7 +38,11 @@ def get_extractions(db: Session, user_id: int, limit, offset):
             joinedload(Extraction.snapshot), joinedload(Extraction.coffee), joinedload(Extraction.recipe).joinedload(Recipe.coffee)
         )
         .filter(Extraction.user_id == user_id)
-        .order_by(desc(Extraction.extraction_date), Extraction.id.desc())
+    )
+    if extraction_id is not None:
+        extractions = extractions.filter(Extraction.id == extraction_id)
+    extractions = (
+        extractions.order_by(desc(Extraction.extraction_date), Extraction.id.desc())
         .offset(offset)
         .limit(limit)
         .all()

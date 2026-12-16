@@ -14,11 +14,12 @@ router = APIRouter()
 async def get_extractions(
     limit: Annotated[int | None, Query(ge=1, le=100)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
+    extraction_id: Annotated[int | None, Query(gt=0)] = None,
     authorization: Annotated[str | None, Depends(get_token_from_header)] = None,
     db: Session = Depends(get_db),
 ):
     uid = (await get_current_user(db, token=authorization)).id
-    return service.get_extractions(db, uid, limit, offset)
+    return service.get_extractions(db, uid, limit, offset, extraction_id)
 
 
 @router.get("/api/extractions/{source_id}/repeat")

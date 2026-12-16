@@ -425,24 +425,27 @@ function ranking(label,rows) {
     '/5 · '+r.n+' com nota</li>').join('')+'</ol>';
 }
 function experiment(m) {
-  const top=m.methods[0];
-  if(!top) return 'Nesta semana, prepare o mesmo café duas vezes e dê uma nota a cada xícara para criar uma referência.';
-  const base=m.best[0];
-  const action=/cold brew/i.test(base.method || '')?'reduza a infusão em 30 minutos':'engrosse a moagem um clique';
-  const next=base.rating>=4?'Veja se consegue repetir a nota.':'Compare a doçura e dê outra nota.';
-  return 'Melhor média por método · '+top.name+' ('+fmt(top.score)+'/5). Confiança '+evidence(top.n)+
-    ' pela quantidade de avaliações. Nesta semana, repita o preparo #'+base.id+
-    (base.rating>=4?' sem mudar a receita. ':' e '+action+', mantendo o restante igual. ')+next;
+  const top=m.methods[0], base=m.best[0];
+  if(!base) return 'Prepare o mesmo café duas vezes e dê uma nota a cada xícara para criar uma referência.';
+  const lead=top?'Melhor média por método · '+top.name+' ('+fmt(top.score)+'/5). Confiança '+evidence(top.n)+
+    ' pela quantidade de avaliações. ':'';
+  return lead+'Preparo #'+base.id+(base.rating>=4?
+    ' · Repita sem mudar a receita e veja se a nota se mantém.':
+    ' · O que incomodou na xícara? Abra o diagnóstico para escolher um ajuste e compare as notas.');
 }
 async function openReport(k,story=false,fallback=null) {
   popup('Moka · Relatório','<p id="report-loading" role="status">Lendo seus preparos…</p>');
   const marker=el('report-loading'), token=state.token;
   const active=()=>dialog.open && marker.isConnected && token===state.token;
   let m;
-  try { m=await apiFetch('/api/studio/reports/'+k); }
+  try { m=await apiFetch('/api/studio/reports/'+k,{cache:'no-store'}); }
   catch {
     if(!active()) return;
-    if(story && fallback) return recap(fallback,k);
+    if(story && fallback) {
+      recap(fallback,k);
+      el('lab-status').textContent='Resumo do perfil sem notas. Não foi possível atualizar o relatório.';
+      return;
+    }
     marker.textContent='Não consegui consultar o relatório. Feche e tente novamente.';
     return;
   }
@@ -458,7 +461,7 @@ async function openReport(k,story=false,fallback=null) {
     ' preparos · '+m.tastes+' degustações</h3><p>'+ (m.rated?fmt(m.score)+'/5 em '+m.rated+' avaliações':'Sem preparos avaliados')+
     trend+'</p><article><h3>Teste da semana</h3><p>'+esc(experiment(m))+'</p></article>'+
     (m.best.length?'<h3>Melhores preparos</h3>'+m.best.map(r=>'<p>#'+r.id+' · '+esc(r.coffee || 'Café')+
-      ' · '+esc(r.method || shortDay(r.day))+' · '+r.rating+'/5</p>').join(''):'')+
+      ' · '+esc(r.method || shortDay(r.day))+' · '+r.rating+'/5</p>'+btn('report-test-'+r.id,'Diagnosticar #'+r.id)).join(''):'')+
     '<h3>Evolução sensorial</h3>'+(m.series.length?
     '<p>Intensidade média de 1 a 10 nos períodos com degustações. Uma intensidade maior não indica preferência.</p>'+
     '<label>Atributo<select id="report-dim">'+dims.map(v=>'<option>'+v+'</option>').join('')+'</select></label>'+
@@ -467,6 +470,11 @@ async function openReport(k,story=false,fallback=null) {
     '<small>Até cinco por categoria. Origem e processo usam o cadastro atual. A confiança indica volume de avaliações (1–2, 3–7 ou 8+), sem garantia estatística.</small>'+
     btn('report-share','Criar retrospectiva em PNG')+'</section>');
   el('report-share').onclick=share;
+  for(const {id} of m.best) el('report-test-'+id).onclick=()=>{
+    if(token!==state.token) return;
+    dialog.close();
+    window.dispatchEvent(new CustomEvent('coffee:diagnose',{detail:{id}}));
+  };
   if(!m.series.length) return;
   const select=el('report-dim');
   select.onchange=()=>{

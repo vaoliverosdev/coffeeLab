@@ -197,6 +197,10 @@ chatForm?.addEventListener('submit', async (e) => {
   const token = state.token;
   const session = currentAiSessionId;
   const button = chatForm.querySelector('button[type=submit]');
+  const consent = {use_profile:useProfile.checked, use_routine:routine.checked};
+  if (consent.use_routine) consent.routine = mokaGuide();
+  useProfile.checked = routine.checked = false;
+  useProfile.disabled = routine.disabled = true;
   aiSending = button.disabled = chatInput.readOnly = true;
   const thinking = document.createElement('span');
   thinking.className = 'moka moka-think';
@@ -209,7 +213,7 @@ chatForm?.addEventListener('submit', async (e) => {
     const response = await fetch('/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ session_id: session, message: text, use_profile: useProfile.checked, use_routine: routine.checked, routine: routine.checked ? mokaGuide() : undefined }),
+      body: JSON.stringify({ session_id: session, message: text, ...consent }),
     });
     if (state.token !== token) return;
     if (response.status === 401) {
@@ -239,6 +243,7 @@ chatForm?.addEventListener('submit', async (e) => {
           ? 'Conexão interrompida. Confira o histórico antes de reenviar.'
           : err.message;
   } finally {
+    useProfile.disabled = routine.disabled = false;
     aiSending = button.disabled = chatInput.readOnly = false;
     welcome();
     if (token === state.token) refreshAiUsage();
