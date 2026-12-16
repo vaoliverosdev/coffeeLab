@@ -226,8 +226,6 @@ select.input option {
   }
 }
 
-:root { --action: #824b2f; --on-action: white; --focus-ring: #905026; }
-[data-theme="dark"] { --action: #efac78; --on-action: #29160d; --focus-ring: #ffbf86; }
 a.btn { text-decoration: none; }
 #logout-btn { color: #a62c24; }
 [data-theme="dark"] #logout-btn { color: #ff938a; }
@@ -295,7 +293,7 @@ body:has(.modal-overlay:not(.hidden)), body:has(#app.mobile-sidebar-open) { over
   stroke-linecap: round; stroke-linejoin: round;
 }
 .inline-icon.filled, [aria-pressed="true"] .inline-icon { fill: currentColor; }
-.icon-btn .inline-icon, .btn-hamburger .inline-icon { width: 21px; height: 21px; }
+.icon-btn .inline-icon, .btn-hamburger .inline-icon { width: var(--icon-size); height: var(--icon-size); }
 #app .coffee-card-fav, #app .recipe-card-icon, #app .empty-state-icon,
 #app .placeholder-icon { color: var(--text); }
 #app { --icon-ink: #191919; --icon-selected: #fff; }

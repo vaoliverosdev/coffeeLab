@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coffee Lab · Biblioteca visual</title>
+<link rel="stylesheet" href="../static/css/style.css">
+<link rel="stylesheet" href="../static/css/catalog.css">
+<link rel="stylesheet" href="../static/css/preparation.css">
+<link rel="stylesheet" href="../static/css/barista.css">
+<link rel="stylesheet" href="../static/css/components.css">
+<link rel="stylesheet" href="../static/css/responsive.css">
+<link rel="stylesheet" href="../static/css/design-system.css">
+<style>
+body {height:auto;padding:clamp(12px,4vw,48px);min-height:100vh}
+main {max-width:960px;margin:auto}
+section {display:grid;gap:16px;padding:clamp(16px,3vw,32px);background:var(--bg);color:var(--text);border-radius:22px;margin-block:24px}
+.row {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.swatch {padding:14px;border-radius:12px;font-size:.875rem}
+h2,h3,p {margin:0}code {overflow-wrap:anywhere}
+</style>
+<main><header class="view-header"><h1>Coffee Lab · Biblioteca visual</h1></header>
+<p>Abra este arquivo no navegador a partir do repositório. As amostras usam as folhas de estilo do app. Os controles são demonstrativos.</p>
+<section data-theme="light">
+<h2>Torra clara</h2>
+<div class="row"><span class="swatch" style="background:var(--action);color:var(--on-action)">--action</span><span class="swatch" style="background:var(--surface);color:var(--text)">--surface</span><span class="swatch" style="background:var(--surface-raised);color:var(--text)">--surface-raised</span><span class="swatch" style="background:var(--positive);color:var(--bg)">--positive</span><span class="swatch" style="background:var(--danger);color:var(--bg)">--danger</span><span class="swatch" style="background:var(--info);color:var(--bg)">--info</span></div>
+<div class="card">
+<div class="dashboard-kicker">PRÓXIMO PREPARO</div><h3>Prisma · V60</h3>
+<p>15 g de café · 250 g de água</p>
+<div class="row"><button class="btn btn-primary">Preparar café</button><button class="btn btn-secondary">Ver receita</button><button class="btn btn-primary" disabled>Salvando…</button></div></div>
+<div class="modal-card" style="position:static;transform:none;max-width:100%;width:100%;margin:0">
+<div class="modal-header"><h3>Adicionar café</h3><button class="modal-close" aria-label="Fechar">×</button></div>
+<div class="modal-body"><div class="form-group"><label for="coffee0">Nome do café</label><input type="text" id="coffee0" placeholder="Ex. Prisma"></div>
+<div class="form-group"><label for="dose0">Dose (g)</label><input type="number" id="dose0" value="-1" aria-invalid="true" aria-describedby="hint0"><small id="hint0" style="color:var(--danger)">Informe uma dose positiva.</small></div></div>
+<div class="modal-footer"><button class="btn btn-secondary">Cancelar</button><button class="btn btn-primary">Salvar</button></div></div>
+<div class="row"><div class="toast success" role="status">Receita salva.</div><div class="toast error" role="alert">Erro ao salvar. Tente novamente.</div></div>
+</section><section data-theme="dark">
+<h2>Torra escura</h2>
+<div class="row"><span class="swatch" style="background:var(--action);color:var(--on-action)">--action</span><span class="swatch" style="background:var(--surface);color:var(--text)">--surface</span><span class="swatch" style="background:var(--surface-raised);color:var(--text)">--surface-raised</span><span class="swatch" style="background:var(--positive);color:var(--bg)">--positive</span><span class="swatch" style="background:var(--danger);color:var(--bg)">--danger</span><span class="swatch" style="background:var(--info);color:var(--bg)">--info</span></div>
+<div class="card">
+<div class="dashboard-kicker">PRÓXIMO PREPARO</div><h3>Prisma · V60</h3>
+<p>15 g de café · 250 g de água</p>
+<div class="row"><button class="btn btn-primary">Preparar café</button><button class="btn btn-secondary">Ver receita</button><button class="btn btn-primary" disabled>Salvando…</button></div></div>
+<div class="modal-card" style="position:static;transform:none;max-width:100%;width:100%;margin:0">
+<div class="modal-header"><h3>Adicionar café</h3><button class="modal-close" aria-label="Fechar">×</button></div>
+<div class="modal-body"><div class="form-group"><label for="coffee1">Nome do café</label><input type="text" id="coffee1" placeholder="Ex. Prisma"></div>
+<div class="form-group"><label for="dose1">Dose (g)</label><input type="number" id="dose1" value="-1" aria-invalid="true" aria-describedby="hint1"><small id="hint1" style="color:var(--danger)">Informe uma dose positiva.</small></div></div>
+<div class="modal-footer"><button class="btn btn-secondary">Cancelar</button><button class="btn btn-primary">Salvar</button></div></div>
+<div class="row"><div class="toast success" role="status">Receita salva.</div><div class="toast error" role="alert">Erro ao salvar. Tente novamente.</div></div>
+</section>
+<h2>Uso dos componentes</h2>
+<ul><li>Reserve <code>.btn.btn-primary</code> para a ação principal. Use <code>.btn.btn-secondary</code> para alternativas.</li>
+<li>Escala de espaços de 4 a 24 px em passos de 4. Use <code>--space-1</code> até <code>--space-6</code>. Títulos fluidos, campos de 1 rem e rótulos de 0,8125 rem.</li>
+<li>Use <code>.inline-icon</code> com os símbolos <code>#lab-*</code> do app e nome acessível no botão. Ícones decorativos usam aria-hidden.</li>
+<li>Teste Tab e foco visível, erros com texto, estado desativado e redução de movimento. Use showToast para mensagens e associe erros ao campo com aria-describedby.</li></ul>
+</main></html>

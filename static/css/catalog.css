@@ -34,16 +34,16 @@
 .btn-sm { padding: 7px 10px; font-size: 12px; border-radius: var(--radius-sm); width: auto; font-weight: 600; min-height: 32px; }
 .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
 .btn-secondary:hover { background: var(--surface); }
-.btn-danger-text { background: transparent; border: none; color: #ff4d4d; cursor: pointer; font-size: 12px; font-weight: 600; margin-left: auto; padding: 7px 10px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; }
+.btn-danger-text { background: transparent; border: none; color: var(--danger); cursor: pointer; font-size: 12px; font-weight: 600; margin-left: auto; padding: 7px 10px; min-height: 32px; display: inline-flex; align-items: center; justify-content: center; }
 .btn-share { background: color-mix(in srgb, var(--accent-3) 18%, transparent); border: 1px solid color-mix(in srgb, var(--accent-3) 45%, var(--border)); color: var(--text); }
 .btn-share:hover { background: color-mix(in srgb, var(--accent-3) 28%, transparent); }
-.btn-prepare { background: linear-gradient(135deg, #16a34a, #22c55e); color: #fff; }
+.btn-prepare { background: var(--action); color: var(--on-action); }
 .recipe-card-content { padding-top: 28px; gap: 0; }
 .recipe-coffee-bind { font-size: 13px; color: var(--text-secondary); margin: 6px 0 12px; line-height: 1.35; }
 .recipe-meta-grid > div { min-width: 0; overflow-wrap: anywhere; }
 .recipe-card-icon { display: inline-flex; width: 1.15em; justify-content: center; margin-right: 3px; color: var(--accent-3); }
 .recipe-card-description { font-size: 12px; margin: 8px 0; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
-.recipe-card-actions .btn-danger-text { border: 1px solid color-mix(in srgb, #ff4d4d 35%, var(--border)); border-radius: var(--radius-sm); margin-left: 0; }
+.recipe-card-actions .btn-danger-text { border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border)); border-radius: var(--radius-sm); margin-left: 0; }
 
 .share-export-card {
   width: 1080px;
@@ -146,7 +146,7 @@
 
 .recipe-step-entry { display: flex; gap: 8px; align-items: center; }
 .recipe-step-entry input { flex: 1; }
-.btn-remove-step { background: transparent; border: none; color: #ff4d4d; cursor: pointer; font-size: 16px; padding: 4px 8px; }
+.btn-remove-step { background: transparent; border: none; color: var(--danger); cursor: pointer; font-size: 16px; padding: 4px 8px; }
 
 .recipe-preview-steps { background: var(--surface); border-radius: var(--radius-sm); padding: 10px 14px; margin-top: 10px; list-style: decimal inside; font-size: 12px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 4px;
 }

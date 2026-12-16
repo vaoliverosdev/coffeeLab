@@ -853,9 +853,9 @@ html.coffee-lab-mobile .dashboard-mini-card strong { font-size: 20px; }
   background: color-mix(in srgb,var(--tone) 30%,var(--surface-raised));
 }
 .view .view-header p { line-height: 1.5; }
-.view .card, .auth-card, .modal-card, .coffee-card, .onboarding-panel { border-radius: 20px; }
+.view .card, .auth-card, .modal-card, .coffee-card, .onboarding-panel { border-radius: var(--radius-panel); }
 .view .card, .coffee-card { box-shadow: 0 5px 20px #391a0909; }
-#main .btn-primary, .modal-card .btn-primary, .auth-form .btn { border-radius: 999px; min-height: 42px; padding-inline: 20px; }
+#main .btn-primary, .modal-card .btn-primary, .auth-form .btn { border-radius: var(--radius-pill); min-height: var(--touch); padding-inline: var(--space-5); }
 .auth-card { border-top: 4px solid var(--action); }
 #view-dashboard .dashboard-hero {
   isolation: isolate; position: relative; overflow: hidden; border: 0; border-radius: 24px;
