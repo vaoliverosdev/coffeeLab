@@ -286,6 +286,14 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   assert.ok(sent?.use_profile && sent?.use_routine,await page.innerText('#ai-feedback'));
   assert.equal(await page.isChecked('#ai-routine'),false);
   assert.equal(await page.isChecked('#ai-use-profile'),false);
+  await page.evaluate(()=>{window.testConsent=null;});
+  await page.fill('#ai-chat-input','Segunda pergunta sem contexto');
+  await page.locator('#ai-chat-form button').tap();
+  await page.waitForFunction(()=>window.testConsent && !document.querySelector('#ai-routine').disabled);
+  const retry=await page.evaluate(()=>window.testConsent);
+  assert.equal(retry.use_profile,false);
+  assert.equal(retry.use_routine,false);
+  assert.ok(!retry.routine);
   await page.click('#moka-open');
   await page.waitForSelector('#moka-change',{timeout:6000});
   await page.selectOption('#moka-taste','1');
