@@ -267,17 +267,23 @@ test('Painel personalizado, estoque e preparo rápido',async t=>{
   assert.equal(record.notes,'Doce e equilibrado');
   assert.equal((await api('stock'))[0].current_quantity,105);
   await page.evaluate(()=>location.hash='#/ai');
-  const sent=[];
-  await page.route('**/api/ai/chat',async route=>{
-    sent.push(route.request().postDataJSON());
-    await route.fulfill({status:503,json:{detail:'Teste indisponível'}});
+  await page.evaluate(()=>{
+    const original=window.fetch;
+    window.fetch=async (url,options)=>{
+      if(String(url).endsWith('/ai/chat')){
+        window.testConsent=JSON.parse(options.body);
+        return Response.json({detail:'Teste indisponível'},{status:503});
+      }
+      return original(url,options);
+    };
   });
   await page.check('#ai-routine');
   await page.check('#ai-use-profile');
   await page.fill('#ai-chat-input','Teste de permissões');
   await page.click('#ai-chat-form button');
   await page.waitForFunction(()=>!document.querySelector('#ai-routine').disabled);
-  assert.ok(sent[0].use_profile && sent[0].use_routine);
+  const sent=await page.evaluate(()=>window.testConsent);
+  assert.ok(sent?.use_profile && sent?.use_routine,await page.innerText('#ai-feedback'));
   assert.equal(await page.isChecked('#ai-routine'),false);
   assert.equal(await page.isChecked('#ai-use-profile'),false);
   await page.click('#moka-open');
