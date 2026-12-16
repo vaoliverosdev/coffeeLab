@@ -81,7 +81,10 @@ document.getElementById('ask-profile').addEventListener('click', () => {
 });
 
 window.addEventListener('hashchange', () => {
-  if (location.hash !== '#/ai') useProfile.checked = false; routine.checked = false;
+  if (location.hash !== '#/ai') {
+    useProfile.checked = false;
+    routine.checked = false;
+  }
   else requestAnimationFrame(sizeInput);
 });
 
