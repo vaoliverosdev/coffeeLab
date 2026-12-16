@@ -44,6 +44,29 @@ async function fetchAndRenderRecipes() {
 function renderRecipeGrid() {
   if (!recipeGrid) return;
   if (state.recipes.length === 0) {
+    const search=document.getElementById('recipe-search');
+    const method=document.getElementById('filter-recipe-method');
+    if(search.value || method.value || state.recipeFilterFav){
+      recipeGrid.innerHTML=emptyStateHTML({
+        title:'Nenhuma receita encontrada',
+        copy:'Tente outro método ou limpe os filtros para ver suas receitas.'
+      });
+      const reset=document.createElement('button');
+      reset.className='btn btn-secondary';
+      reset.type='button';
+      reset.textContent='Limpar filtros';
+      reset.onclick=()=>{
+        search.value=method.value='';
+        state.recipeFilterFav=false;
+        const fav=document.getElementById('btn-filter-recipe-fav');
+        fav.setAttribute('aria-pressed','false');
+        fav.classList.remove('active');
+        search.focus();
+        fetchAndRenderRecipes();
+      };
+      recipeGrid.firstElementChild.append(reset);
+      return;
+    }
     recipeGrid.innerHTML = emptyStateHTML({
       title: 'Nenhuma receita calibrada ainda',
       copy: 'Escolha o método e defina a dose e a água. Você seleciona o café ao tocar em Preparar.',

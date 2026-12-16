@@ -266,6 +266,9 @@ test('Guia da Moka, teclado, preferências, telas estreitas e acessibilidade', a
   t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:320,height:700},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
   page.setDefaultTimeout(12000);
+  await page.goto(base+'/');
+  await page.waitForSelector('#login-email');
+  await audit('#auth-screen');
   const api=await account(page,'ritualguide');
   async function audit(selector){
     await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
@@ -279,6 +282,7 @@ test('Guia da Moka, teclado, preferências, telas estreitas e acessibilidade', a
   }
   await page.waitForSelector('#ritual-start');
   await audit('.quick-nav');
+  await audit('#view-dashboard');
   await page.click('#ritual-start');
   await page.check('#ritual-options input >> nth=0');
   await page.click('#ritual-next');
@@ -299,10 +303,22 @@ test('Guia da Moka, teclado, preferências, telas estreitas e acessibilidade', a
   assert.match(await page.innerText('#ritual-options'),/Chemex/);
   await page.click('#ritual-next');
   await page.click('.quick-nav [data-view="recipes"]');
+  await page.fill('#recipe-search','semresultados');
+  await page.locator('#recipe-grid').getByText('Limpar filtros').click();
+  assert.equal(await page.inputValue('#recipe-search'),'');
   await page.click('#btn-add-recipe');
   assert.equal(await page.inputValue('#recipe-method-input'),'Chemex');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#recipe-modal',{state:'hidden'});
+  await page.click('.quick-nav [data-view="coffees"]');
+  await page.waitForSelector('#coffee-search');
+  await audit('#view-coffees');
+  await page.locator('#btn-add-coffee').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#modal-coffee-title');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#coffee-modal',{state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'btn-add-coffee');
   await page.locator('#skip-main').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'main');
