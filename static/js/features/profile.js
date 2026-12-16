@@ -11,6 +11,15 @@ const profileNameDisplay = document.getElementById('profile-name-display');
 
 const profileEmailDisplay = document.getElementById('profile-email-display');
 
+export function greet(user = state.user) {
+  const hour = Number(new Intl.DateTimeFormat('pt-BR', {
+    timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'
+  }).format(new Date()));
+  const hello = hour < 5 || hour >= 18 ? 'Boa noite' : hour < 12 ? 'Bom dia' : 'Boa tarde';
+  const name = user?.name?.trim().split(/\s+/)[0];
+  if (welcomeTitle) welcomeTitle.textContent = hello+', '+(name && !name.includes('@') ? name : 'Barista')+'!';
+}
+
 function updateUserDOM(user = state.user) {
   const avatarImgs = [
     document.getElementById('user-avatar-mini'),
@@ -18,9 +27,7 @@ function updateUserDOM(user = state.user) {
   ].filter(Boolean);
   if (avatarImgs.length === 0) return;
 
-  if (welcomeTitle && user?.name) {
-    welcomeTitle.innerText = `Bem-vindo, ${user.name}!`;
-  }
+  greet(user);
   if (profileNameDisplay && user?.name) {
     profileNameDisplay.innerText = user.name;
   }

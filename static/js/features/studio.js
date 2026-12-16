@@ -33,10 +33,10 @@ window.addEventListener('coffee:logout', () => {
 });
 
 window.addEventListener('coffee:repeat-cold', ({detail})=>plan(detail.recipe.id, detail));
-export const plan = async (id, source) => {
+export const plan = async (id, source, selectedRecipe) => {
   const previous = source?.recipe ? source : null;
   const r = previous ? {...previous.recipe,coffee_weight:previous.dose,water_weight:previous.water} :
-    state.recipes.find(item => item.id === id);
+    selectedRecipe ?? state.recipes.find(item => item.id === id);
   if (!r) return;
   const cold = r.method === 'Cold Brew';
   popup(r.name, `<p>${esc(r.method)} · ${esc(r.grind_size || 'Moagem livre')} ${r.water_temp ? '· '+r.water_temp+' °C' : ''}</p>
@@ -119,7 +119,7 @@ export const plan = async (id, source) => {
       startExtraction(id, {
         coffee_id: bean().coffee_id, selectedName: bean().coffee.name,
         coffee_weight: +dose.value, water_weight: +water.value,
-      });
+      },selectedRecipe);
     };
   } catch (err) { fail(err); }
 };

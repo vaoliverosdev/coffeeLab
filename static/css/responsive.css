@@ -1494,3 +1494,32 @@ html.coffee-lab-mobile :is(#main, #app-sidebar, #menu-shade) {
 #privacy-card input { min-width:0; width:100%; }
 #erase-form button { background:#a32828; color:white; }
 #privacy-status:empty { display:none; }
+
+#home-widgets .home-omitted {display:none!important}
+.home-heading,#home-tools header,#home-choices>div,#home-choices label {display:flex;align-items:center;gap:var(--space-2)}
+.home-heading,#home-tools header {justify-content:space-between}
+.home-heading {margin-block:var(--space-5) var(--space-3)}
+.home-heading h2,#home-tools h2 {margin:0;font-size:1.15rem;letter-spacing:-.03em}
+#home-date {letter-spacing:.07em;font-size:.75rem}
+#dashboard-subtitle,#home-senses,#home-moka,#home-choices button {overflow-wrap:anywhere}
+#home-tools {width:min(92vw,480px);padding:var(--space-4);max-height:85dvh;background:var(--surface-raised);color:var(--text);border:1px solid var(--border)}
+#home-tools header {margin-bottom:12px}
+#home-choices,#home-choices section,#home-alerts,#home-scores {display:grid;gap:10px}
+#home-choices section {max-height:45dvh;overflow:auto;padding:5px;min-width:0}
+#home-choices section button {text-align:left;justify-content:flex-start;min-width:0;white-space:normal;width:100%}
+#home-choices label {flex:1;min-height:44px;font-size:.9rem}
+#home-choices input[type=checkbox] {min-height:20px!important;width:20px;flex:none;margin:0}
+#home-choices>div button,#home-close {width:44px;flex:none;padding:0}
+#home-choices p,#home-baseline,#home-forecast {color:var(--text-secondary);font-size:.88rem;margin:0;line-height:1.5}
+#home-widgets .home-trends {margin-block:14px}
+#home-alerts:not(:empty),#home-scores:not(:empty) {margin-top:16px}
+#home-alerts span {border-inline-start:3px solid var(--action);padding-left:10px;font-size:.875rem;line-height:1.5}
+#home-senses {display:block;color:var(--text);text-decoration:none;margin-block:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--action) 8%,var(--surface-raised)),var(--surface-raised))}
+#home-senses h3,.home-trends h3 {margin:8px 0}
+#home-scores div {display:grid;grid-template-columns:5.4rem minmax(0,1fr) 4rem;align-items:center;gap:10px;font-size:.85rem;font-variant-numeric:tabular-nums}
+#home-scores progress {width:100%;min-width:0;accent-color:var(--action)}
+#home-moka {border-inline-start:4px solid var(--action)}
+#home-week progress {height:54px}
+#home-week span:last-child {color:var(--action);font-weight:700}
+#home-widgets,#home-widgets>* {min-width:0}
+@media(min-width:960px){#home-scores {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}}

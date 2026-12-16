@@ -224,7 +224,7 @@ def test_pwa_shell_and_production_config_guards(monkeypatch):
             image = client.get(url)
             assert image.headers["content-type"] == "image/png"
             assert image.content.startswith(b"\x89PNG")
-    assert "coffee-lab-v18.48" in sw
+    assert "coffee-lab-v18.49" in sw
     assert 'url.pathname.startsWith("/api/")' in sw
 
     monkeypatch.setenv("APP_ENV", "production")
@@ -526,6 +526,15 @@ def test_dashboard_and_history_pages(monkeypatch):
         assert "app;dur=" in summary.headers["server-timing"]
         assert summary.json()["today"] == summary.json()["coffees"] == 3
         assert summary.json()["favorite"] is None
+        assert summary.json()["sensory"] == {}
+        assert summary.json()["alert_count"] == 3
+        assert len(summary.json()["alerts"]) == 3
+        log = client.post("/api/sensory-logs", headers=headers,
+                          json={"coffee_id":coffee["id"],"aroma_score":9,"body_score":6})
+        assert log.is_success
+        stats = client.get("/api/dashboard",headers=headers).json()["sensory"]
+        assert stats["current"]["aroma"] == 9 and stats["current"]["count"] == 1
+        assert client.get("/api/dashboard",headers=other).json()["sensory"] == {}
         chosen = client.put(f"/api/coffees/{coffee['id']}", headers=headers, json={"is_favorite": True})
         assert chosen.is_success
         assert client.get("/api/dashboard", headers=headers).json()["favorite"] == coffee["name"]

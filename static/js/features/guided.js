@@ -152,8 +152,8 @@ let activeRecipeForExtraction = null;
 
 let isTimerRunning = false;
 
-export const startExtraction = (id, selection) => {
-  const r = state.recipes.find((item) => item.id === id);
+export const startExtraction = (id, selection, selectedRecipe) => {
+  const r = selectedRecipe ?? state.recipes.find((item) => item.id === id);
   if (r) openGuided(selection ? { ...r, ...selection, baseDose: r.coffee_weight, baseWater: r.water_weight } : r);
 };
 

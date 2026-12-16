@@ -19,13 +19,13 @@
             if (coarsePointer || compactScreen) document.documentElement.classList.add("coffee-lab-mobile");
         })();
     </script>
-    <link rel="stylesheet" href="/static/css/style.css?v=18.48">
-    <link rel="stylesheet" href="/static/css/catalog.css?v=18.48">
-    <link rel="stylesheet" href="/static/css/preparation.css?v=18.48">
-    <link rel="stylesheet" href="/static/css/barista.css?v=18.48">
-    <link rel="stylesheet" href="/static/css/components.css?v=18.48">
-    <link rel="stylesheet" href="/static/css/responsive.css?v=18.48">
-    <link rel="stylesheet" href="/static/css/design-system.css?v=18.48">
+    <link rel="stylesheet" href="/static/css/style.css?v=18.49">
+    <link rel="stylesheet" href="/static/css/catalog.css?v=18.49">
+    <link rel="stylesheet" href="/static/css/preparation.css?v=18.49">
+    <link rel="stylesheet" href="/static/css/barista.css?v=18.49">
+    <link rel="stylesheet" href="/static/css/components.css?v=18.49">
+    <link rel="stylesheet" href="/static/css/responsive.css?v=18.49">
+    <link rel="stylesheet" href="/static/css/design-system.css?v=18.49">
 
     <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head><body>
@@ -254,11 +254,11 @@
                         </g>
                     </svg>
                     <div>
-                        <span class="dashboard-kicker">Coffee Lab</span>
+                        <span class="dashboard-kicker" id="home-date">Coffee Lab</span>
                         <h1 id="welcome-title">Bem-vindo, Barista!</h1>
                         <p id="dashboard-subtitle">Do grão à xícara, acompanhe seu ritual.</p>
                     </div>
-                    <a href="#/recipes" class="btn btn-primary btn-auto">Preparar café</a>
+                    <button type="button" id="home-start" class="btn btn-primary btn-auto"><svg class="inline-icon" aria-hidden="true"><use href="#lab-recipes"></use></svg>Preparar café</button>
                 </div>
                 <section id="cold-active" aria-label="Infusões de Cold Brew" hidden></section>
                 <div class="card" id="guided-resume" hidden><p></p><button class="btn btn-primary" id="resume-brew">Retomar preparo</button> <button class="btn btn-secondary" id="discard-brew">Descartar</button></div>
@@ -268,7 +268,13 @@
                     <p role="alert"></p>
                     <button class="btn btn-secondary" type="button">Tentar novamente</button>
                 </div>
-                <div class="dashboard-grid">
+                <div class="home-heading"><h2>Meu painel</h2><button id="home-edit" class="btn btn-secondary" type="button">Personalizar</button></div>
+                <dialog id="home-tools" aria-labelledby="home-tools-title">
+                    <header><h2 id="home-tools-title"></h2><button id="home-close" type="button" aria-label="Fechar" class="btn btn-secondary">×</button></header>
+                    <div id="home-choices"></div>
+                </dialog>
+                <div id="home-widgets">
+                <div class="dashboard-grid" id="home-daily">
                     <div class="card dashboard-spotlight">
                         <span class="dashboard-label">Preparos de hoje</span>
                         <strong id="dashboard-main-metric">0</strong>
@@ -287,19 +293,24 @@
                         <strong id="dashboard-recipes-count">0</strong>
                     </a>
                 </div>
-                <div class="home-trends">
-                    <a class="card" href="#/stock"><span class="dashboard-label">Estoque e previsão</span><h3 id="home-balance"></h3><p id="home-forecast"></p></a>
-                    <a class="card" href="#/stats"><span class="dashboard-label">Últimos 7 dias · UTC</span><h3 id="home-count"></h3><div id="home-week"></div></a>
+                <div class="home-trends" id="home-trends">
+                    <a class="card" href="#/stock"><span class="dashboard-label">Estoque e previsão</span><h3 id="home-balance"></h3><p id="home-forecast"></p><div id="home-alerts"></div></a>
+                    <a class="card" href="#/stats"><span class="dashboard-label">Últimos 7 dias</span><h3 id="home-count"></h3><div id="home-week"></div></a>
                 </div>
-                <div class="card dashboard-next-card">
+                <div class="card dashboard-next-card" id="home-moka">
                     <div>
-                        <span class="dashboard-label">Próximo passo</span>
+                        <span class="dashboard-label"><svg class="inline-icon" aria-hidden="true"><use href="#lab-ai"></use></svg> Dica da Moka</span>
                         <h3 id="dashboard-next-title">Monte sua bancada</h3>
                         <p id="dashboard-next-copy">Cadastre um café, crie uma receita e registre a extração para o Coffee Lab começar a gerar histórico útil.</p>
                     </div>
                     <a id="dashboard-next-link" href="#/coffees" class="btn btn-secondary btn-auto">Continuar</a>
                 </div>
+                <a class="card" id="home-senses" href="#/sensory">
+                    <span class="dashboard-label">Evolução sensorial</span>
+                    <h3 id="home-tastings"></h3><p id="home-baseline"></p><div id="home-scores"></div>
+                </a>
                 <div class="card" id="home-activity" hidden><span class="dashboard-label">Atividades recentes</span><div></div></div>
+                </div>
                 <div id="dashboard-onboarding" class="onboarding-panel">
                     <div class="onboarding-copy">
                         <span class="dashboard-label">Primeiros passos</span>
@@ -1439,6 +1450,6 @@
     </script>
     <dialog id="social-dialog" aria-labelledby="social-title"></dialog>
     <dialog id="lab-dialog" aria-labelledby="lab-title"></dialog>
-    <script type="module" src="/static/js/app.js?v=18.48"></script>
+    <script type="module" src="/static/js/app.js?v=18.49"></script>
 </body>
 </html>

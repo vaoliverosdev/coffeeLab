@@ -193,3 +193,31 @@ test('installed app reopens without hosting and does not cache API responses', a
     return (await cache.keys()).every(req=>!new URL(req.url).pathname.startsWith('/api/'));
   }));
 });
+
+test('Painel personalizado, estoque e preparo rápido',async t=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:760},isMobile:true,hasTouch:true});
+  page.setDefaultTimeout(10000);
+  const api=await account(page,'ritual');
+  await page.waitForSelector('#home-edit');
+  await page.click('#home-edit');
+  await page.getByRole('button',{name:'Subir Evolução sensorial'}).click();
+  await page.getByLabel('Dica da Moka',{exact:true}).uncheck();
+  await page.getByRole('button',{name:'Salvar painel'}).click();
+  await api('coffees','POST',{name:'Prisma',origin:'BR',roastery:'Lab'});
+  const [stock]=await api('stock');
+  await api('stock/'+stock.id,'PUT',{current_quantity:120});
+  await api('recipes','POST',{name:'Meu V60',method:'V60',coffee_weight:15,water_weight:240,
+    grind_size:'Media fina',water_temp:94,steps:['Bloom de 40s','Duas despejadas circulares']});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#home-start');
+  await page.waitForFunction(()=>document.querySelector('#home-moka').classList.contains('home-omitted'));
+  assert.equal(await page.locator('#home-widgets > :nth-child(3)').getAttribute('id'),'home-senses');
+  assert.match(await page.innerText('#welcome-title'),/ritual/i);
+  assert.ok(await page.locator('#home-widgets').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.click('#home-start');
+  await page.waitForSelector('#brew-plan');
+  assert.equal(await page.inputValue('#brew-grams'),'15');
+  assert.equal((await api('stock'))[0].current_quantity,120);
+});
